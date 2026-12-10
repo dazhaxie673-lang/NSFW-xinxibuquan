@@ -73,13 +73,19 @@ function renderWorldOptions(config) {
     const select = $('#nsfw_gen_world');
     if (!select) return;
     select.innerHTML = '';
+
     if (state.worldBooks.length === 0) {
         select.append(new Option('（没有找到世界书）', ''));
         return;
     }
-    for (const name of state.worldBooks) select.append(new Option(name, name));
-    const preferred = config.worldBook || snapshotCharacter()?.world || '';
-    if (preferred && state.worldBooks.includes(preferred)) select.value = preferred;
+
+    // 完全自选：只认用户自己选过的那本，绝不回落到角色卡绑定的世界书
+    select.append(new Option('— 选一本世界书 —', ''));
+    const sorted = [...state.worldBooks].sort((a, b) => a.localeCompare(b, 'zh'));
+    for (const name of sorted) select.append(new Option(name, name));
+
+    const saved = String(config.worldBook ?? '');
+    select.value = state.worldBooks.includes(saved) ? saved : '';
 }
 
 function renderCharacter() {
@@ -442,6 +448,10 @@ export async function mountPanel() {
     for (const tier of TIERS) {
         $(`#nsfw_gen_tier_${tier.id}`)?.addEventListener('change', syncTierButtons);
     }
+    $('#nsfw_gen_world')?.addEventListener('change', async event => {
+        state.config.worldBook = event.target.value;
+        await saveConfig(state.config);
+    });
 
     const ctx = globalThis.SillyTavern?.getContext?.();
     if (ctx?.eventSource?.on && ctx?.eventTypes) {
@@ -460,9 +470,4 @@ export async function mountPanel() {
     }
 
     await refreshWorldBooks();
-    const character = snapshotCharacter();
-    if (character?.world && !state.config.worldBook) {
-        state.config.worldBook = character.world;
-        renderWorldOptions(state.config);
-    }
 }
