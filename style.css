@@ -1,185 +1,438 @@
-.nsfw-gen {
-    margin-bottom: 10px;
-}
+/* A24 · 黑场 + 片名巨字 + 等宽元数据。只在扩展面板内部生效，不污染宿主。 */
 
-.nsfw-gen .nsfw-char {
-    font-size: 0.9em;
-    opacity: 0.85;
-    margin-bottom: 8px;
-}
+.nsfw-a24 {
+    --a24-house: #0A0A0A;
+    --a24-screen: #F2F0EA;
+    --a24-i2: #8C8A85;
+    --a24-i3: #4A4946;
+    --a24-rule: #262624;
+    --a24-mono: ui-monospace, "SF Mono", "Courier New", monospace;
 
-.nsfw-gen .nsfw-char[data-tone='warn'] {
-    opacity: 1;
-    color: var(--warning, #e0a030);
-}
-
-.nsfw-gen .nsfw-sub {
-    margin: 12px 0 6px;
-    font-weight: 600;
-    font-size: 0.9em;
-    opacity: 0.8;
-    border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.25));
-    padding-bottom: 3px;
-}
-
-.nsfw-gen .nsfw-field {
+    background: var(--a24-house);
+    color: var(--a24-screen);
+    border-radius: 10px;
+    padding: 14px 14px 0;
+    margin-bottom: 12px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-bottom: 8px;
+    max-height: 78vh;
 }
 
-.nsfw-gen .nsfw-field > span {
-    font-size: 0.85em;
-    opacity: 0.8;
+.nsfw-a24 * {
+    box-sizing: border-box;
 }
 
-.nsfw-gen .nsfw-inline {
+.nsfw-a24 .mono {
+    font-family: var(--a24-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* ── 片头 ───────────────────────────────── */
+
+.nsfw-a24 .nsfw-top {
     display: flex;
-    gap: 6px;
-    align-items: center;
+    justify-content: space-between;
+    align-items: baseline;
+    font-family: var(--a24-mono);
+    font-size: 9.5px;
+    letter-spacing: 1px;
+    color: var(--a24-i3);
+    text-transform: uppercase;
 }
 
-.nsfw-gen .nsfw-inline select,
-.nsfw-gen .nsfw-inline input {
-    flex: 1;
-    min-width: 0;
-}
-
-.nsfw-gen .nsfw-inline .menu_button {
-    flex: none;
-    width: auto;
-    white-space: nowrap;
-}
-
-.nsfw-gen .nsfw-tiers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 12px;
-    margin-bottom: 6px;
-}
-
-.nsfw-gen .nsfw-actions {
-    display: flex;
-    gap: 8px;
-    margin: 10px 0;
-    flex-wrap: wrap;
-}
-
-.nsfw-gen .nsfw-actions .menu_button {
-    flex: 1;
-    min-width: 120px;
-}
-
-.nsfw-gen .nsfw-danger {
-    background-color: var(--crimson, #b13a3a) !important;
-    color: #fff !important;
-}
-
-.nsfw-gen .nsfw-status {
-    font-size: 0.85em;
-    min-height: 1.2em;
-    opacity: 0.85;
-    margin-bottom: 8px;
+.nsfw-a24 .nsfw-name {
+    margin: 18px 0 0;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -1.2px;
+    line-height: 1.06;
+    color: var(--a24-screen);
     word-break: break-word;
 }
 
-.nsfw-gen .nsfw-status[data-tone='error'] {
-    color: var(--crimson, #c04040);
-    opacity: 1;
-}
-
-.nsfw-gen .nsfw-status[data-tone='warn'] {
-    color: var(--warning, #d09020);
-    opacity: 1;
-}
-
-.nsfw-gen .nsfw-status[data-tone='ok'] {
-    color: var(--ok, #4f9a5f);
-    opacity: 1;
-}
-
-.nsfw-gen .nsfw-preview {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-height: 60vh;
-    overflow-y: auto;
-}
-
-.nsfw-gen .nsfw-empty {
-    opacity: 0.6;
-    font-size: 0.85em;
-    padding: 6px 0;
-}
-
-.nsfw-gen .nsfw-card {
-    border: 1px solid var(--border-color, rgba(128, 128, 128, 0.3));
-    border-radius: 6px;
-    padding: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    background: var(--black50a, rgba(0, 0, 0, 0.15));
-}
-
-.nsfw-gen .nsfw-card-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.nsfw-gen .nsfw-card-head .nsfw-comment {
-    flex: 1;
-    min-width: 0;
-    font-weight: 600;
-}
-
-.nsfw-gen .nsfw-tier {
-    font-size: 0.72em;
-    padding: 2px 6px;
-    border-radius: 10px;
-    border: 1px solid currentColor;
-    opacity: 0.85;
-    white-space: nowrap;
-}
-
-.nsfw-gen .nsfw-tier[data-tier='light'] {
-    color: #4f9a5f;
-}
-
-.nsfw-gen .nsfw-tier[data-tier='medium'] {
-    color: #d09020;
-}
-
-.nsfw-gen .nsfw-tier[data-tier='heavy'] {
-    color: #c04040;
-}
-
-.nsfw-gen .nsfw-content {
-    width: 100%;
-    resize: vertical;
-    font-size: 0.9em;
+.nsfw-a24 .nsfw-name small {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--a24-i2);
     line-height: 1.5;
 }
 
-.nsfw-gen .nsfw-card-foot {
+.nsfw-a24 .nsfw-name small.empty {
+    color: var(--a24-i3);
+}
+
+.nsfw-a24 .nsfw-sub {
+    margin-top: 8px;
+}
+
+.nsfw-a24 .nsfw-sub small {
+    font-size: 13px;
+    color: var(--a24-i2);
+    line-height: 1.5;
+}
+
+.nsfw-a24 .nsfw-sub small.empty {
+    color: var(--a24-i3);
+}
+
+/* ── 门厅：世界书 + 档位 ─────────────────── */
+
+.nsfw-a24 .nsfw-door {
     display: flex;
     align-items: center;
-    gap: 12px;
-    font-size: 0.85em;
+    gap: 8px;
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--a24-rule);
+    font-size: 11px;
+    color: var(--a24-i2);
     flex-wrap: wrap;
 }
 
-.nsfw-gen .nsfw-depth {
-    width: 60px;
+.nsfw-a24 .nsfw-door select,
+.nsfw-a24 .nsfw-door .nsfw-tier-btn {
+    font: inherit;
+    color: var(--a24-screen);
+    background: transparent;
+    border: 1px solid var(--a24-rule);
+    border-radius: 0;
+    padding: 4px 8px;
+    min-width: 0;
+}
+
+.nsfw-a24 .nsfw-door select {
+    flex: 1;
+    min-width: 90px;
+    max-width: 190px;
+}
+
+.nsfw-a24 .nsfw-tier-group {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.nsfw-a24 .nsfw-tier-btn {
+    cursor: pointer;
+    color: var(--a24-i3);
+    padding: 4px 9px;
+    line-height: 1.4;
+}
+
+.nsfw-a24 .nsfw-tier-btn[data-on='true'] {
+    color: var(--a24-house);
+    background: var(--a24-screen);
+    border-color: var(--a24-screen);
+    font-weight: 600;
+}
+
+/* ── 接口设置（折叠，默认收起）──────────── */
+
+.nsfw-a24 .nsfw-setup {
+    margin-top: 14px;
+    border-top: 1px solid var(--a24-rule);
+}
+
+.nsfw-a24 .nsfw-setup > summary {
+    cursor: pointer;
+    list-style: none;
+    padding: 9px 0 0;
+    font-family: var(--a24-mono);
+    font-size: 9.5px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--a24-i3);
+}
+
+.nsfw-a24 .nsfw-setup > summary::-webkit-details-marker {
+    display: none;
+}
+
+.nsfw-a24 .nsfw-setup > summary::before {
+    content: '+ ';
+}
+
+.nsfw-a24 .nsfw-setup[open] > summary::before {
+    content: '− ';
+}
+
+.nsfw-a24 .nsfw-setup-body {
+    display: grid;
+    gap: 6px;
+    padding: 10px 0 4px;
+}
+
+.nsfw-a24 .nsfw-setup-body label {
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--a24-i2);
+}
+
+.nsfw-a24 .nsfw-setup-body label.wide {
+    grid-template-columns: 74px 1fr auto;
+}
+
+.nsfw-a24 .nsfw-setup-body input,
+.nsfw-a24 .nsfw-setup-body textarea {
+    font: inherit;
+    font-size: 12px;
+    color: var(--a24-screen);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--a24-rule);
+    border-radius: 0;
+    padding: 5px 0;
+    width: 100%;
+}
+
+.nsfw-a24 .nsfw-setup-body input:focus,
+.nsfw-a24 .nsfw-setup-body textarea:focus {
+    outline: none;
+    border-bottom-color: var(--a24-screen);
+}
+
+.nsfw-a24 .nsfw-setup-body .nsfw-mini {
+    font-family: var(--a24-mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--a24-i2);
+    background: transparent;
+    border: 1px solid var(--a24-rule);
+    border-radius: 0;
+    padding: 5px 8px;
+    cursor: pointer;
+}
+
+.nsfw-a24 .nsfw-setup-body .nsfw-check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--a24-i2);
+}
+
+.nsfw-a24 .nsfw-setup-body input[type='range'] {
+    border-bottom: none;
+    padding: 0;
+}
+
+/* ── PREVIEW 区 ─────────────────────────── */
+
+.nsfw-a24 .nsfw-sec {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 16px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--a24-rule);
+    font-family: var(--a24-mono);
+    font-size: 9.5px;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: var(--a24-i2);
+}
+
+.nsfw-a24 .nsfw-status {
+    margin-top: 9px;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--a24-i2);
+    min-height: 1.2em;
+    word-break: break-word;
+}
+
+.nsfw-a24 .nsfw-status[data-tone='error'] { color: #E06B5A; }
+.nsfw-a24 .nsfw-status[data-tone='warn']  { color: #D9A63C; }
+.nsfw-a24 .nsfw-status[data-tone='ok']    { color: #8FB08A; }
+
+.nsfw-a24 .nsfw-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px 0 0;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+.nsfw-a24 .nsfw-empty {
+    color: var(--a24-i3);
+    font-size: 11.5px;
+    padding: 4px 0 10px;
+}
+
+.nsfw-a24 .nsfw-scene {
+    display: grid;
+    grid-template-columns: 18px 1fr;
+    gap: 0 8px;
+}
+
+.nsfw-a24 .nsfw-scene > input[type='checkbox'] {
+    align-self: start;
+    margin-top: 6px;
+    accent-color: var(--a24-screen);
+}
+
+.nsfw-a24 .nsfw-scene-meta {
+    font-family: var(--a24-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.8px;
+    color: var(--a24-i3);
+    text-transform: uppercase;
+}
+
+.nsfw-a24 .nsfw-scene-meta b {
+    color: var(--a24-i2);
+    font-weight: 400;
+}
+
+.nsfw-a24 .nsfw-scene h3 {
+    margin: 3px 0 0;
+}
+
+.nsfw-a24 .nsfw-scene h3 input {
+    font: inherit;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: var(--a24-screen);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    width: 100%;
+    padding: 0 0 2px;
+}
+
+.nsfw-a24 .nsfw-scene h3 input:focus {
+    outline: none;
+    border-bottom-color: var(--a24-rule);
+}
+
+.nsfw-a24 .nsfw-scene textarea {
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--a24-i2);
+    background: transparent;
+    border: none;
+    border-left: 2px solid var(--a24-rule);
+    padding: 4px 0 4px 10px;
+    width: 100%;
+    margin-top: 6px;
+    resize: vertical;
+    min-height: 96px;
+}
+
+.nsfw-a24 .nsfw-scene textarea:focus {
+    outline: none;
+    border-left-color: var(--a24-screen);
+    color: var(--a24-screen);
+}
+
+.nsfw-a24 .nsfw-scene-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 7px;
+    font-family: var(--a24-mono);
+    font-size: 9px;
+    letter-spacing: 0.8px;
+    color: var(--a24-i3);
+    text-transform: uppercase;
+}
+
+.nsfw-a24 .nsfw-scene-foot input[type='text'] {
+    font: inherit;
+    letter-spacing: 0.8px;
+    font-size: 9.5px;
+    color: var(--a24-i2);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--a24-rule);
+    flex: 1;
+    min-width: 80px;
+    padding: 2px 0;
+}
+
+.nsfw-a24 .nsfw-scene-foot input[type='number'] {
+    font: inherit;
+    letter-spacing: 0.8px;
+    font-size: 9.5px;
+    color: var(--a24-i2);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--a24-rule);
+    width: 34px;
+    padding: 2px 0;
+    text-align: center;
+}
+
+.nsfw-a24 .nsfw-scene-foot label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+
+/* ── 片尾：操作 ─────────────────────────── */
+
+.nsfw-a24 .nsfw-foot {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    margin-top: 12px;
+    border-top: 1px solid var(--a24-rule);
+}
+
+.nsfw-a24 .nsfw-foot button {
+    flex: 1;
+    font: inherit;
+    font-family: var(--a24-mono);
+    font-size: 11px;
+    letter-spacing: 0.6px;
+    padding: 15px 0;
+    background: transparent;
+    color: var(--a24-screen);
+    border: none;
+    cursor: pointer;
+}
+
+.nsfw-a24 .nsfw-foot button.ghost {
+    color: var(--a24-i2);
+}
+
+.nsfw-a24 .nsfw-foot button.solid {
+    background: var(--a24-screen);
+    color: var(--a24-house);
+    font-weight: 600;
+}
+
+.nsfw-a24 .nsfw-foot button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.nsfw-a24 .nsfw-foot button.nsfw-danger {
+    color: #E06B5A;
+}
+
+.nsfw-a24 .nsfw-foot button + button {
+    border-left: 1px solid var(--a24-rule);
 }
 
 @media (max-width: 600px) {
-    .nsfw-gen .nsfw-preview {
-        max-height: 50vh;
+    .nsfw-a24 {
+        max-height: 82vh;
+        padding: 12px 12px 0;
     }
-    .nsfw-gen .nsfw-card-head {
-        flex-wrap: wrap;
-    }
+    .nsfw-a24 .nsfw-name { font-size: 30px; }
+    .nsfw-a24 .nsfw-door select { max-width: 140px; }
 }
