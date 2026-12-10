@@ -1,0 +1,185 @@
+.nsfw-gen {
+    margin-bottom: 10px;
+}
+
+.nsfw-gen .nsfw-char {
+    font-size: 0.9em;
+    opacity: 0.85;
+    margin-bottom: 8px;
+}
+
+.nsfw-gen .nsfw-char[data-tone='warn'] {
+    opacity: 1;
+    color: var(--warning, #e0a030);
+}
+
+.nsfw-gen .nsfw-sub {
+    margin: 12px 0 6px;
+    font-weight: 600;
+    font-size: 0.9em;
+    opacity: 0.8;
+    border-bottom: 1px solid var(--border-color, rgba(128, 128, 128, 0.25));
+    padding-bottom: 3px;
+}
+
+.nsfw-gen .nsfw-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.nsfw-gen .nsfw-field > span {
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
+.nsfw-gen .nsfw-inline {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.nsfw-gen .nsfw-inline select,
+.nsfw-gen .nsfw-inline input {
+    flex: 1;
+    min-width: 0;
+}
+
+.nsfw-gen .nsfw-inline .menu_button {
+    flex: none;
+    width: auto;
+    white-space: nowrap;
+}
+
+.nsfw-gen .nsfw-tiers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+}
+
+.nsfw-gen .nsfw-actions {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0;
+    flex-wrap: wrap;
+}
+
+.nsfw-gen .nsfw-actions .menu_button {
+    flex: 1;
+    min-width: 120px;
+}
+
+.nsfw-gen .nsfw-danger {
+    background-color: var(--crimson, #b13a3a) !important;
+    color: #fff !important;
+}
+
+.nsfw-gen .nsfw-status {
+    font-size: 0.85em;
+    min-height: 1.2em;
+    opacity: 0.85;
+    margin-bottom: 8px;
+    word-break: break-word;
+}
+
+.nsfw-gen .nsfw-status[data-tone='error'] {
+    color: var(--crimson, #c04040);
+    opacity: 1;
+}
+
+.nsfw-gen .nsfw-status[data-tone='warn'] {
+    color: var(--warning, #d09020);
+    opacity: 1;
+}
+
+.nsfw-gen .nsfw-status[data-tone='ok'] {
+    color: var(--ok, #4f9a5f);
+    opacity: 1;
+}
+
+.nsfw-gen .nsfw-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.nsfw-gen .nsfw-empty {
+    opacity: 0.6;
+    font-size: 0.85em;
+    padding: 6px 0;
+}
+
+.nsfw-gen .nsfw-card {
+    border: 1px solid var(--border-color, rgba(128, 128, 128, 0.3));
+    border-radius: 6px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--black50a, rgba(0, 0, 0, 0.15));
+}
+
+.nsfw-gen .nsfw-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.nsfw-gen .nsfw-card-head .nsfw-comment {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+}
+
+.nsfw-gen .nsfw-tier {
+    font-size: 0.72em;
+    padding: 2px 6px;
+    border-radius: 10px;
+    border: 1px solid currentColor;
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+.nsfw-gen .nsfw-tier[data-tier='light'] {
+    color: #4f9a5f;
+}
+
+.nsfw-gen .nsfw-tier[data-tier='medium'] {
+    color: #d09020;
+}
+
+.nsfw-gen .nsfw-tier[data-tier='heavy'] {
+    color: #c04040;
+}
+
+.nsfw-gen .nsfw-content {
+    width: 100%;
+    resize: vertical;
+    font-size: 0.9em;
+    line-height: 1.5;
+}
+
+.nsfw-gen .nsfw-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85em;
+    flex-wrap: wrap;
+}
+
+.nsfw-gen .nsfw-depth {
+    width: 60px;
+}
+
+@media (max-width: 600px) {
+    .nsfw-gen .nsfw-preview {
+        max-height: 50vh;
+    }
+    .nsfw-gen .nsfw-card-head {
+        flex-wrap: wrap;
+    }
+}

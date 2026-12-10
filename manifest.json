@@ -1,0 +1,12 @@
+{
+    "display_name": "NSFW 世界书补全",
+    "loading_order": 120,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "dazhaxie673-lang",
+    "version": "0.1.0",
+    "description": "选择世界书 + 自定义 OpenAI 兼容 API，自动为当前角色生成 NSFW 设定并写入世界书。",
+    "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
+}
