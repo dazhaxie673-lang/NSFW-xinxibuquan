@@ -570,8 +570,8 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
 }
 
 #nsfw_gen_panel #nsfw_gen_mods .nsfw-setup-body {
-    /* 18 个模块摊开会把大输入栏顶出屏幕，这里自己滚 */
-    max-height: 260px;
+    /* 16 个模块摊开会把大输入栏顶出屏幕，这里自己滚 */
+    max-height: 280px;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 2px;
