@@ -63,17 +63,6 @@ function syncFieldCount() {
     countEl.textContent = state.config.autoPick ? `全部 ${ALL_FIELDS.length}（自动判断）` : `${n} / ${ALL_FIELDS.length}`;
 }
 
-function syncTierButtons() {
-    for (const tier of TIERS) {
-        const tierKeys = tier.fields.map(field => field.key);
-        const on = tierKeys.every(key => $(`#nsfw_gen_field_${key}`)?.checked);
-        const label = $(`#nsfw_gen_tier_${tier.id}`)?.closest('.nsfw-tier-btn');
-        if (label) label.dataset.on = String(on);
-        const input = $(`#nsfw_gen_tier_${tier.id}`);
-        if (input) input.checked = on;
-    }
-}
-
 function readForm() {
     const config = { ...state.config };
     config.baseURL = $('#nsfw_gen_base')?.value.trim() ?? config.baseURL;
@@ -113,7 +102,6 @@ function applyForm(config) {
         const el = $(`#nsfw_gen_field_${field.key}`);
         if (el) el.checked = chosen.has(field.key);
     }
-    syncTierButtons();
     syncFieldCount();
     syncAutoPickState();
 }
@@ -277,7 +265,7 @@ async function refreshWorldBooks() {
     try {
         state.worldBooks = await listWorldBooks();
         renderWorldOptions(state.config);
-        setStatus(`世界书 ${state.worldBooks.length} 本`, 'ok');
+        if (state.worldBooks.length === 0) setStatus('没找到任何世界书', 'warn');
     } catch (error) {
         setStatus(`读取世界书失败：${error.message}`, 'error');
     }
@@ -378,6 +366,10 @@ async function onGenerate() {
             return;
         }
 
+        // 生成完先把设置区收起来，让人直接看到结果
+        collapseSetups();
+        $('#nsfw_gen_preview')?.scrollIntoView({ block: 'nearest' });
+
         const missing = config.autoPick ? [] : kept.filter(field => !items.some(item => item.fieldKey === field.key));
         const note = missing.length > 0 ? `，缺 ${missing.length} 条` : '';
         setStatus(`生成 ${items.length} 条${note}${skipped.length > 0 ? `，跳过 ${skipped.length} 条已有` : ''}`, 'ok');
@@ -453,6 +445,13 @@ async function onFetchModels() {
     }
 }
 
+function collapseSetups() {
+    for (const id of ['nsfw_gen_fields', 'nsfw_gen_setup', 'nsfw_gen_promptbox']) {
+        const el = document.getElementById(id);
+        if (el) el.open = false;
+    }
+}
+
 function openSetup(id) {
     const details = document.getElementById(id);
     if (details) details.open = true;
@@ -481,12 +480,9 @@ function buildPanelHtml(config) {
         <div class="nsfw-door">
             <select id="nsfw_gen_world" aria-label="目标世界书"></select>
             <button id="nsfw_gen_refresh" class="mono nsfw-tier-btn" title="刷新世界书列表" aria-label="刷新世界书列表">↻</button>
-            <div class="nsfw-tier-group">
-                ${TIERS.map(tier => `<label class="nsfw-tier-btn mono" title="全选${tier.label}"><input id="nsfw_gen_tier_${tier.id}" type="checkbox" hidden>${TIER_LABEL[tier.id]}</label>`).join('')}
-            </div>
         </div>
 
-        <details class="nsfw-setup" id="nsfw_gen_fields" open>
+        <details class="nsfw-setup" id="nsfw_gen_fields">
             <summary>字段 <span class="nsfw-setup-count" id="nsfw_gen_field_count"></span></summary>
             <div class="nsfw-setup-body">
                 <label class="nsfw-check nsfw-autopick">
@@ -584,23 +580,9 @@ export async function mountPanel() {
         await saveConfig(state.config);
     });
 
-    // 档位按钮 = 全选/取消这一档的字段
-    for (const tier of TIERS) {
-        $(`#nsfw_gen_tier_${tier.id}`)?.addEventListener('change', event => {
-            const on = Boolean(event.target.checked);
-            for (const field of tier.fields) {
-                const el = $(`#nsfw_gen_field_${field.key}`);
-                if (el) el.checked = on;
-            }
-            syncTierButtons();
-            syncFieldCount();
-        });
-    }
-
     // 单个字段勾选后同步档位块的状态
     for (const field of ALL_FIELDS) {
         $(`#nsfw_gen_field_${field.key}`)?.addEventListener('change', () => {
-            syncTierButtons();
             syncFieldCount();
         });
     }
@@ -610,7 +592,6 @@ export async function mountPanel() {
             const el = $(`#nsfw_gen_field_${field.key}`);
             if (el) el.checked = true;
         }
-        syncTierButtons();
         syncFieldCount();
     });
     $('#nsfw_gen_fields_none')?.addEventListener('click', () => {
@@ -618,7 +599,6 @@ export async function mountPanel() {
             const el = $(`#nsfw_gen_field_${field.key}`);
             if (el) el.checked = false;
         }
-        syncTierButtons();
         syncFieldCount();
     });
     $('#nsfw_gen_autopick')?.addEventListener('change', () => {

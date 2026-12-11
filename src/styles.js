@@ -15,9 +15,12 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     border-radius: 10px;
     padding: 14px 14px 0;
     margin-bottom: 12px;
-    display: flex;
-    flex-direction: column;
+    display: block;
+    /* 面板必须自己收住高度：字段列表很长时，内容溢出会盖到宿主后面的扩展行上 */
     max-height: 78vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
 
 #nsfw_gen_panel * {
@@ -287,9 +290,6 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     flex-direction: column;
     gap: 14px;
     padding: 12px 0 0;
-    overflow-y: auto;
-    flex: 1;
-    min-height: 0;
 }
 
 #nsfw_gen_panel .nsfw-empty {
@@ -420,6 +420,11 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     gap: 0;
     margin-top: 12px;
     border-top: 1px solid var(--a24-rule);
+    /* 面板自己滚动时，操作条钉在底部 */
+    position: sticky;
+    bottom: 0;
+    background: var(--a24-house);
+    z-index: 2;
 }
 
 #nsfw_gen_panel .nsfw-foot button {
@@ -460,7 +465,6 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
 
 @media (max-width: 600px) {
     #nsfw_gen_panel {
-        max-height: 82vh;
         padding: 12px 12px 0;
     }
     #nsfw_gen_panel .nsfw-name { font-size: 30px; }

@@ -91,7 +91,7 @@ export const DEFAULT_SYSTEM_PROMPT = `你是一位深谙成人文学与角色心
 
 【输出格式】
 只输出一个合法的 JSON 数组，不要代码块标记，不要任何解释文字。形如：
-[{"field_key":"erogenous_zones","comment":"[NSFW:轻] 敏感带与前戏开关","keys":["耳","颈","舔"],"content":"正文"}]`;
+[{"field_key":"erogenous_zones","comment":"[NSFW] 敏感带与前戏开关","keys":["耳","颈","舔"],"content":"正文"}]`;
 
 const AUTO_PICK_RULE = `【本次任务】
 不要 blindly 全部重写。先看上面「现有 NSFW 条目」，逐条判断：

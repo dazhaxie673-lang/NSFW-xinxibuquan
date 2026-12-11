@@ -68,7 +68,7 @@ export const ENTRY_TEMPLATE = {
     triggers: [],
 };
 
-/** 按档位给 order：轻 110 / 中 120 / 重 130，保证重度设定排在后面不被挤掉。 */
+/** 按分组给 order：感官 110 / 性癖 120 / 开发 130，只是排序，不影响触发。 */
 export const TIER_ORDER = { light: 110, medium: 120, heavy: 130 };
 
-export const TIER_LABEL = { light: '轻度', medium: '中度', heavy: '重度' };
+export const TIER_LABEL = { light: '感官', medium: '性癖', heavy: '开发' };
