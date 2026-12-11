@@ -183,3 +183,6 @@ export function fieldsOfTiers(tierIds) {
     }
     return out;
 }
+
+/** 全部 18 个字段的扁平列表（保留 tier 归属）。 */
+export const ALL_FIELDS = TIERS.flatMap(tier => tier.fields.map(field => ({ ...field, tier: tier.id })));

@@ -14,17 +14,44 @@ function authHeaders(apiKey) {
 }
 
 /**
+ * 解析自定义标头：一行一个 `Name: value`，`#` 开头是注释。
+ * 非法名字直接丢掉，别因为一个错字把整个请求弄崩。
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseHeaderLines(text) {
+    const out = {};
+    for (const line of String(text ?? '').split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed === '' || trimmed.startsWith('#')) continue;
+        const colon = trimmed.indexOf(':');
+        if (colon <= 0) continue;
+        const name = trimmed.slice(0, colon).trim();
+        const value = trimmed.slice(colon + 1).trim();
+        if (name === '' || value === '') continue;
+        try {
+            new Headers([[name, value]]);
+        } catch {
+            continue;
+        }
+        out[name] = value;
+    }
+    return out;
+}
+
+/**
  * 调一次补全，返回纯文本。
  * @param {{ baseURL: string, apiKey: string, model: string, temperature?: number,
  *           maxTokens?: number, messages: Array<{role:string,content:string}>, signal?: AbortSignal }} options
  */
-export async function chatComplete({ baseURL, apiKey, model, temperature, maxTokens, messages, signal }) {
+export async function chatComplete({ baseURL, apiKey, model, temperature, maxTokens, messages, signal, headers }) {
     if (!String(model ?? '').trim()) throw new Error('请先填写模型名');
     const response = await fetch(chatEndpoint(baseURL), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             ...authHeaders(apiKey),
+            ...(headers ?? {}),
         },
         body: JSON.stringify({
             model,
@@ -55,11 +82,11 @@ export async function chatComplete({ baseURL, apiKey, model, temperature, maxTok
 }
 
 /** 拉模型列表，失败就当不支持（很多中转没有 /models）。 */
-export async function listModels(baseURL, apiKey) {
+export async function listModels(baseURL, apiKey, headers) {
     const base = String(baseURL ?? '').trim().replace(/\/+$/, '');
     if (base === '') throw new Error('请先填写 Base URL');
     const url = base.endsWith('/models') ? base : `${base}/models`;
-    const response = await fetch(url, { headers: { ...authHeaders(apiKey) } });
+    const response = await fetch(url, { headers: { ...authHeaders(apiKey), ...(headers ?? {}) } });
     if (!response.ok) throw new Error(`/models 返回 ${response.status}`);
     const data = await response.json().catch(() => null);
     const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];

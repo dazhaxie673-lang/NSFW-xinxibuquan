@@ -1,10 +1,11 @@
 /** 上下文裁剪 + Prompt 组装。 */
 
-import { existingFieldKeys, findEntryByFieldKey } from './worldbook.js';
+import { existingFieldKeys, findEntryByFieldKey, fingerprintOf } from './worldbook.js';
 
 const CHAR_BUDGET = 2000;
 const FIRST_MES_BUDGET = 400;
 const WORLD_BUDGET = 1500;
+const EXISTING_ENTRY_BUDGET = 900;
 
 function ctx() {
     return globalThis.SillyTavern?.getContext?.() ?? null;
@@ -58,7 +59,28 @@ function summarizeWorld(entries, budget = WORLD_BUDGET) {
     return parts.join('\n');
 }
 
-const SYSTEM_PROMPT = `你是一位深谙成人文学与角色心理的资深情色设定师。你的工作是基于角色设定与现有世界书，为这个角色补全床笫之间的隐秘表现，写成能直接用于角色扮演的设定条目。
+/** 已经收录过的 NSFW 条目：自动判断模式下要看的"现状"。 */
+function listExistingNsfw(entries, budget = EXISTING_ENTRY_BUDGET) {
+    const parts = [];
+    let used = 0;
+    for (const entry of Object.values(entries ?? {})) {
+        if (!entry || entry.disable) continue;
+        const fieldKey = fingerprintOf(entry?.comment);
+        if (!fieldKey) continue;
+        const content = String(entry.content ?? '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 260);
+        const line = `- ${fieldKey}（${entry.comment.replace(/\s*\([a-z0-9_]+\)\s*$/i, '')}）：${content}`;
+        if (used + line.length > budget) break;
+        parts.push(line);
+        used += line.length;
+    }
+    return parts.join('\n');
+}
+
+export const DEFAULT_SYSTEM_PROMPT = `你是一位深谙成人文学与角色心理的资深情色设定师。你的工作是基于角色设定与现有世界书，为这个角色补全床笫之间的隐秘表现，写成能直接用于角色扮演的设定条目。
 
 【写作铁律】
 1. 反差与人设锚定：所有色情反应必须根植于角色的性格、身份与心理防线。高傲者写尊严崩塌前的挣扎与身体背叛；害羞者写忍耐与失控；强势者写主导欲或反被压制的战栗。
@@ -71,6 +93,13 @@ const SYSTEM_PROMPT = `你是一位深谙成人文学与角色心理的资深情
 只输出一个合法的 JSON 数组，不要代码块标记，不要任何解释文字。形如：
 [{"field_key":"erogenous_zones","comment":"[NSFW:轻] 敏感带与前戏开关","keys":["耳","颈","舔"],"content":"正文"}]`;
 
+const AUTO_PICK_RULE = `【本次任务】
+不要 blindly 全部重写。先看上面「现有 NSFW 条目」，逐条判断：
+- 缺失的字段 → 新增；
+- 已有的但内容空泛、跑题、与角色卡矛盾、或明显和别的条目重复的 → 重写；
+- 已经贴合角色的 → 不要动，别输出它。
+只输出需要处理的字段。如果全都已经够好，输出空数组 []。`;
+
 function fieldBlock(fields) {
     return fields
         .map(field => `- field_key: ${field.key} | comment: ${field.comment}\n  写作要求：${field.requirement}`)
@@ -79,15 +108,31 @@ function fieldBlock(fields) {
 
 /**
  * 组装 system/user 两条消息。
- * @returns {{ messages: Array<{role:string,content:string}>, kept: object[], skipped: string[] }}
+ * @param {{ character: object, entries: object, fields: object[], extraRequirement?: string,
+ *           worldBookName?: string, autoPick?: boolean, systemPrompt?: string }} options
+ * @returns {{ messages: Array<{role:string,content:string}>|null, kept: object[], skipped: string[] }}
  */
-export function buildMessages({ character, entries, fields, extraRequirement, worldBookName }) {
+export function buildMessages({ character, entries, fields, extraRequirement, worldBookName, autoPick = false, skipExisting = true, systemPrompt = '' }) {
     const existing = existingFieldKeys(entries);
-    const kept = fields.filter(field => !existing.has(field.key));
-    const skipped = fields.filter(field => existing.has(field.key)).map(field => field.key);
+    let kept;
+    let skipped = [];
+
+    if (autoPick) {
+        // 自动判断：目录给全，是否改写由模型决定
+        kept = fields;
+    } else if (skipExisting) {
+        kept = fields.filter(field => !existing.has(field.key));
+        skipped = fields.filter(field => existing.has(field.key)).map(field => field.key);
+    } else {
+        kept = fields;
+    }
+
     if (kept.length === 0) return { messages: null, kept, skipped };
 
     const summary = summarizeWorld(entries);
+    const existingNsfw = listExistingNsfw(entries);
+    const head = String(systemPrompt ?? '').trim() || DEFAULT_SYSTEM_PROMPT;
+
     const user = [
         '## 角色基础设定',
         `- 姓名：${character.name}`,
@@ -98,19 +143,24 @@ export function buildMessages({ character, entries, fields, extraRequirement, wo
         '',
         `## 现有世界书背景（《${worldBookName || '未选择'}》节选）`,
         summary || '（这本世界书里还没有可用条目）',
+        autoPick ? '\n## 现有 NSFW 条目' : '',
+        autoPick ? existingNsfw || '（尚未收录任何 NSFW 条目）' : '',
+        autoPick ? AUTO_PICK_RULE : '',
         '',
-        '## 本次需要生成的字段',
+        '## 本次可用的字段',
         fieldBlock(kept),
         extraRequirement ? `\n## 额外要求（优先级最高）\n${extraRequirement}` : '',
         '',
-        `请为「${character.name}」生成上面 ${kept.length} 个字段，输出 JSON 数组，数组长度必须等于 ${kept.length}。`,
+        autoPick
+            ? `请为「${character.name}」判断并输出需要新增或重写的字段，输出 JSON 数组；没有需要处理的就输出 []。`
+            : `请为「${character.name}」生成上面 ${kept.length} 个字段，输出 JSON 数组，数组长度必须等于 ${kept.length}。`,
     ]
         .filter(line => line !== '')
         .join('\n');
 
     return {
         messages: [
-            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'system', content: head },
             { role: 'user', content: user },
         ],
         kept,
@@ -151,6 +201,7 @@ export function normalizeItems(rawItems, keptFields, entries = {}) {
             position: Number.isInteger(previous?.position) ? previous.position : 4,
             depth: Number.isInteger(previous?.depth) ? previous.depth : 4,
             wrapTag: true,
+            reason: String(raw?.reason ?? '').trim(),
         });
     }
     return out;

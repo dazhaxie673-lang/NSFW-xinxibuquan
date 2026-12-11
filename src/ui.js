@@ -1,12 +1,14 @@
 /** 设置面板与预览 UI —— A24 版式（黑场 / 片名巨字 / 等宽元数据）。 */
 
 import { DEFAULT_CONFIG, EXT_ID, TIER_LABEL } from './const.js';
-import { chatComplete, extractJsonArray, listModels } from './llm.js';
-import { buildMessages, normalizeItems, snapshotCharacter } from './prompt.js';
-import { TIERS, fieldsOfTiers } from './schema.js';
-import { PANEL_CSS } from './styles.js';
+import { chatComplete, extractJsonArray, listModels, parseHeaderLines } from './llm.js';
+import { DEFAULT_SYSTEM_PROMPT, buildMessages, normalizeItems, snapshotCharacter } from './prompt.js';
+import { ALL_FIELDS, TIERS, fieldsOfTiers } from './schema.js';
 import { loadApiKey, loadConfig, saveApiKey, saveConfig } from './store.js';
-import { existingFieldKeys, getWorldBook, listWorldBooks, writeItems } from './worldbook.js';
+import { PANEL_CSS } from './styles.js';
+import { getWorldBook, listWorldBooks, writeItems } from './worldbook.js';
+
+const STYLE_ID = 'nsfw-gen-inline-style';
 
 const state = {
     config: { ...DEFAULT_CONFIG },
@@ -21,20 +23,6 @@ const state = {
 };
 
 const $ = selector => document.querySelector(selector);
-const STYLE_ID = 'nsfw-gen-inline-style';
-
-/**
- * 宿主有时会静默丢掉扩展的 <link rel=stylesheet>（加载超时/缓存/路径失败），
- * 面板就会变成一排裸控件。这里自己抓一份 CSS 注入 <style>，跟 manifest 里的
- * 样式表互为兜底，重复加载也不会互相影响。
- */
-function ensureStyles() {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement('style');
-    style.id = STYLE_ID;
-    style.textContent = PANEL_CSS;
-    document.head.append(style);
-}
 
 function toast(kind, message) {
     const fn = globalThis.toastr?.[kind];
@@ -42,9 +30,13 @@ function toast(kind, message) {
     else console.log(`[${EXT_ID}] ${message}`);
 }
 
-function worldLabel(id) {
-    const hit = state.worldBooks.find(book => book.id === id);
-    return hit ? hit.label : String(id ?? '');
+/** 宿主有时会静默丢掉扩展的 <link rel=stylesheet>，这里直接注入保证面板有样式。 */
+function ensureStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = PANEL_CSS;
+    document.head.append(style);
 }
 
 function setStatus(text, tone = '') {
@@ -54,6 +46,34 @@ function setStatus(text, tone = '') {
     el.dataset.tone = tone;
 }
 
+function worldLabel(id) {
+    const hit = state.worldBooks.find(book => book.id === id);
+    return hit ? hit.label : String(id ?? '');
+}
+
+/** 当前勾选的字段 key 列表。 */
+function selectedFieldKeys() {
+    return ALL_FIELDS.map(field => field.key).filter(key => $(`#nsfw_gen_field_${key}`)?.checked);
+}
+
+function syncFieldCount() {
+    const countEl = $('#nsfw_gen_field_count');
+    if (!countEl) return;
+    const n = state.config.autoPick ? ALL_FIELDS.length : selectedFieldKeys().length;
+    countEl.textContent = state.config.autoPick ? `全部 ${ALL_FIELDS.length}（自动判断）` : `${n} / ${ALL_FIELDS.length}`;
+}
+
+function syncTierButtons() {
+    for (const tier of TIERS) {
+        const tierKeys = tier.fields.map(field => field.key);
+        const on = tierKeys.every(key => $(`#nsfw_gen_field_${key}`)?.checked);
+        const label = $(`#nsfw_gen_tier_${tier.id}`)?.closest('.nsfw-tier-btn');
+        if (label) label.dataset.on = String(on);
+        const input = $(`#nsfw_gen_tier_${tier.id}`);
+        if (input) input.checked = on;
+    }
+}
+
 function readForm() {
     const config = { ...state.config };
     config.baseURL = $('#nsfw_gen_base')?.value.trim() ?? config.baseURL;
@@ -61,18 +81,14 @@ function readForm() {
     config.temperature = Number($('#nsfw_gen_temp')?.value ?? config.temperature);
     config.maxTokens = Number($('#nsfw_gen_maxtokens')?.value ?? config.maxTokens) || 4096;
     config.skipExisting = Boolean($('#nsfw_gen_skip')?.checked);
+    config.autoPick = Boolean($('#nsfw_gen_autopick')?.checked);
     config.worldBook = $('#nsfw_gen_world')?.value ?? config.worldBook;
     config.extraRequirement = $('#nsfw_gen_extra')?.value ?? '';
-    config.tiers = TIERS.filter(tier => $(`#nsfw_gen_tier_${tier.id}`)?.checked).map(tier => tier.id);
+    config.headers = $('#nsfw_gen_headers')?.value ?? '';
+    config.systemPrompt = $('#nsfw_gen_sysprompt')?.value ?? '';
+    config.fields = state.config.autoPick ? [] : selectedFieldKeys();
+    config.tiers = TIERS.filter(tier => tier.fields.every(field => config.fields.includes(field.key))).map(tier => tier.id);
     return config;
-}
-
-function syncTierButtons() {
-    for (const tier of TIERS) {
-        const input = $(`#nsfw_gen_tier_${tier.id}`);
-        const label = input?.closest('.nsfw-tier-btn');
-        if (label) label.dataset.on = String(Boolean(input.checked));
-    }
 }
 
 function applyForm(config) {
@@ -82,12 +98,30 @@ function applyForm(config) {
     if ($('#nsfw_gen_temp_val')) $('#nsfw_gen_temp_val').textContent = String(config.temperature);
     if ($('#nsfw_gen_maxtokens')) $('#nsfw_gen_maxtokens').value = String(config.maxTokens);
     if ($('#nsfw_gen_skip')) $('#nsfw_gen_skip').checked = Boolean(config.skipExisting);
+    if ($('#nsfw_gen_autopick')) $('#nsfw_gen_autopick').checked = Boolean(config.autoPick);
     if ($('#nsfw_gen_extra')) $('#nsfw_gen_extra').value = config.extraRequirement ?? '';
-    for (const tier of TIERS) {
-        const el = $(`#nsfw_gen_tier_${tier.id}`);
-        if (el) el.checked = (config.tiers ?? []).includes(tier.id);
+    if ($('#nsfw_gen_headers')) $('#nsfw_gen_headers').value = config.headers ?? '';
+    if ($('#nsfw_gen_sysprompt')) $('#nsfw_gen_sysprompt').value = config.systemPrompt ?? '';
+
+    // 字段：没有显式选择时按档位展开
+    const chosen = new Set(
+        Array.isArray(config.fields) && config.fields.length > 0
+            ? config.fields
+            : fieldsOfTiers(config.tiers ?? []).map(field => field.key),
+    );
+    for (const field of ALL_FIELDS) {
+        const el = $(`#nsfw_gen_field_${field.key}`);
+        if (el) el.checked = chosen.has(field.key);
     }
     syncTierButtons();
+    syncFieldCount();
+    syncAutoPickState();
+}
+
+function syncAutoPickState() {
+    const auto = Boolean($('#nsfw_gen_autopick')?.checked);
+    const box = $('#nsfw_gen_fields');
+    if (box) box.dataset.dim = String(auto);
 }
 
 function renderWorldOptions(config) {
@@ -138,7 +172,7 @@ function collectItems() {
             ...item,
             comment: card.querySelector('.nsfw-comment')?.value.trim() || item.comment,
             keys: String(card.querySelector('.nsfw-keys')?.value ?? '')
-                .split(/[,，、]/)
+                .split(/[,，、/]/)
                 .map(part => part.trim())
                 .filter(Boolean),
             content: card.querySelector('.nsfw-content')?.value.trim() || item.content,
@@ -179,11 +213,13 @@ function renderPreview() {
         scene.className = 'nsfw-scene';
         scene.dataset.idx = String(idx);
         const no = String(idx + 1).padStart(3, '0');
+        const reason = item.reason ? `<div class="nsfw-scene-reason">${escapeHtml(item.reason)}</div>` : '';
         scene.innerHTML = `
             <input type="checkbox" class="nsfw-pick" checked aria-label="收录这条">
             <div>
                 <div class="nsfw-scene-meta">SCENE ${no} — <b>${TIER_LABEL[item.tier] ?? item.tier}</b></div>
                 <h3><input type="text" class="nsfw-comment" value="${escapeAttr(item.comment)}"></h3>
+                ${reason}
                 <textarea class="nsfw-content">${escapeHtml(item.content)}</textarea>
                 <div class="nsfw-scene-foot">
                     <input type="text" class="nsfw-keys" value="${escapeAttr(item.keys.join(' / '))}" placeholder="触发词">
@@ -273,15 +309,17 @@ async function onGenerate() {
         toast('warning', '先选一本世界书');
         return;
     }
-    if (config.tiers.length === 0) {
-        toast('warning', '至少勾一个档位');
+    if (!config.autoPick && config.fields.length === 0) {
+        toast('warning', '至少勾一个字段，或者打开「让模型判断」');
         return;
     }
     if (!config.model) {
         toast('warning', '接口设置里还差模型名');
-        openSetup();
+        openSetup('nsfw_gen_setup');
         return;
     }
+
+    const fields = config.autoPick ? ALL_FIELDS : ALL_FIELDS.filter(field => config.fields.includes(field.key));
 
     state.controller = new AbortController();
     setBusy(true, '0s');
@@ -292,13 +330,16 @@ async function onGenerate() {
         state.resolvedWorld = worldId;
         const { data } = await getWorldBook(worldId);
         const entries = data?.entries ?? {};
-        const fields = fieldsOfTiers(config.tiers);
+
         const { messages, kept, skipped } = buildMessages({
             character,
             entries,
             fields,
             extraRequirement: config.extraRequirement,
-            worldBookName: config.worldBook,
+            worldBookName: worldLabel(config.worldBook),
+            autoPick: config.autoPick,
+            skipExisting: config.skipExisting,
+            systemPrompt: config.systemPrompt,
         });
 
         if (!messages) {
@@ -306,7 +347,7 @@ async function onGenerate() {
             return;
         }
 
-        setStatus(`生成中 · ${kept.length} 个字段`, 'busy');
+        setStatus(config.autoPick ? `模型判断中 · 候选 ${kept.length} 个字段` : `生成中 · ${kept.length} 个字段`, 'busy');
         const raw = await chatComplete({
             baseURL: config.baseURL,
             apiKey: state.apiKey,
@@ -315,6 +356,7 @@ async function onGenerate() {
             maxTokens: config.maxTokens,
             messages,
             signal: state.controller.signal,
+            headers: parseHeaderLines(config.headers),
         });
 
         const parsed = extractJsonArray(raw);
@@ -322,9 +364,14 @@ async function onGenerate() {
         state.items = items;
         renderPreview();
 
-        const missing = kept.filter(field => !items.some(item => item.fieldKey === field.key));
+        if (items.length === 0) {
+            setStatus(config.autoPick ? '模型认为现有条目都够了，没有要改的' : '模型没返回可用条目', 'warn');
+            return;
+        }
+
+        const missing = config.autoPick ? [] : kept.filter(field => !items.some(item => item.fieldKey === field.key));
         const note = missing.length > 0 ? `，缺 ${missing.length} 条` : '';
-        setStatus(`生成 ${items.length} 条${note}${skipped.length > 0 ? `，跳过 ${skipped.length} 条已有` : ''}`, items.length > 0 ? 'ok' : 'warn');
+        setStatus(`生成 ${items.length} 条${note}${skipped.length > 0 ? `，跳过 ${skipped.length} 条已有` : ''}`, 'ok');
     } catch (error) {
         if (error?.name === 'AbortError') setStatus('已取消', 'warn');
         else if (error instanceof TypeError && /fetch/i.test(error.message)) setStatus('请求失败：接口可能不允许浏览器跨域（CORS）', 'error');
@@ -376,7 +423,7 @@ async function onFetchModels() {
     const config = readForm();
     try {
         setStatus('拉取模型列表…', 'busy');
-        const models = await listModels(config.baseURL, state.apiKey);
+        const models = await listModels(config.baseURL, state.apiKey, parseHeaderLines(config.headers));
         const modelInput = $('#nsfw_gen_model');
         if (models.length > 0 && modelInput) {
             const listId = 'nsfw_gen_model_list';
@@ -397,9 +444,21 @@ async function onFetchModels() {
     }
 }
 
-function openSetup() {
-    const details = document.getElementById('nsfw_gen_setup');
+function openSetup(id) {
+    const details = document.getElementById(id);
     if (details) details.open = true;
+}
+
+function buildFieldGroups() {
+    return TIERS.map(tier => `
+        <div class="nsfw-field-group">
+            <div class="nsfw-field-group-head mono">${tier.label}</div>
+            ${tier.fields.map(field => `
+                <label class="nsfw-field-row">
+                    <input id="nsfw_gen_field_${field.key}" type="checkbox" data-field="${field.key}">
+                    <span>${field.comment.replace(/^\[NSFW:[^\]]+\]\s*/, '')}</span>
+                </label>`).join('')}
+        </div>`).join('');
 }
 
 function buildPanelHtml(config) {
@@ -414,9 +473,24 @@ function buildPanelHtml(config) {
             <select id="nsfw_gen_world" aria-label="目标世界书"></select>
             <button id="nsfw_gen_refresh" class="mono nsfw-tier-btn" title="刷新世界书列表" aria-label="刷新世界书列表">↻</button>
             <div class="nsfw-tier-group">
-                ${TIERS.map(tier => `<label class="nsfw-tier-btn mono" title="${tier.label}"><input id="nsfw_gen_tier_${tier.id}" type="checkbox" hidden>${TIER_LABEL[tier.id]}</label>`).join('')}
+                ${TIERS.map(tier => `<label class="nsfw-tier-btn mono" title="全选${tier.label}"><input id="nsfw_gen_tier_${tier.id}" type="checkbox" hidden>${TIER_LABEL[tier.id]}</label>`).join('')}
             </div>
         </div>
+
+        <details class="nsfw-setup" id="nsfw_gen_fields" open>
+            <summary>字段 <span class="nsfw-setup-count" id="nsfw_gen_field_count"></span></summary>
+            <div class="nsfw-setup-body">
+                <label class="nsfw-check nsfw-autopick">
+                    <input id="nsfw_gen_autopick" type="checkbox">
+                    <span>让模型自己判断要改哪些（先看已有条目，只重写不合格的）</span>
+                </label>
+                <div class="nsfw-field-actions">
+                    <button id="nsfw_gen_fields_all" class="nsfw-mini mono" type="button">全选</button>
+                    <button id="nsfw_gen_fields_none" class="nsfw-mini mono" type="button">清空</button>
+                </div>
+                ${buildFieldGroups()}
+            </div>
+        </details>
 
         <details class="nsfw-setup" id="nsfw_gen_setup">
             <summary>接口设置</summary>
@@ -426,8 +500,19 @@ function buildPanelHtml(config) {
                 <label class="wide">模型 <input id="nsfw_gen_model" type="text" placeholder="model-name"><button id="nsfw_gen_models" class="nsfw-mini" type="button">拉取</button></label>
                 <label>温度 <input id="nsfw_gen_temp" type="range" min="0" max="1.4" step="0.05" value="0.85"><span id="nsfw_gen_temp_val" class="mono" style="font-size:9px">0.85</span></label>
                 <label>上限 <input id="nsfw_gen_maxtokens" type="number" min="256" max="32000" step="256" value="4096"></label>
+                <label>标头 <textarea id="nsfw_gen_headers" rows="2" placeholder="一行一个，例如&#10;X-Api-Key: sk-xxx&#10;HTTP-Referer: https://example.com"></textarea></label>
                 <label class="nsfw-check"><input id="nsfw_gen_skip" type="checkbox" checked> 跳过已收录的字段</label>
-                <label>附加 <textarea id="nsfw_gen_extra" rows="2" placeholder="可写一句额外要求，优先级最高"></textarea></label>
+            </div>
+        </details>
+
+        <details class="nsfw-setup" id="nsfw_gen_promptbox">
+            <summary>提示词</summary>
+            <div class="nsfw-setup-body">
+                <label>附加 <textarea id="nsfw_gen_extra" rows="2" placeholder="这次想强调什么，优先级最高"></textarea></label>
+                <label>系统 <textarea id="nsfw_gen_sysprompt" rows="6" placeholder="留空使用内置提示词"></textarea></label>
+                <div class="nsfw-field-actions">
+                    <button id="nsfw_gen_prompt_reset" class="nsfw-mini mono" type="button">填入内置提示词</button>
+                </div>
             </div>
         </details>
 
@@ -484,12 +569,58 @@ export async function mountPanel() {
         await saveApiKey(state.apiKey);
         setStatus('Key 已保存到本机', 'ok');
     });
-    for (const tier of TIERS) {
-        $(`#nsfw_gen_tier_${tier.id}`)?.addEventListener('change', syncTierButtons);
-    }
     $('#nsfw_gen_world')?.addEventListener('change', async event => {
         state.config.worldBook = event.target.value;
         await saveConfig(state.config);
+    });
+
+    // 档位按钮 = 全选/取消这一档的字段
+    for (const tier of TIERS) {
+        $(`#nsfw_gen_tier_${tier.id}`)?.addEventListener('change', event => {
+            const on = Boolean(event.target.checked);
+            for (const field of tier.fields) {
+                const el = $(`#nsfw_gen_field_${field.key}`);
+                if (el) el.checked = on;
+            }
+            syncTierButtons();
+            syncFieldCount();
+        });
+    }
+
+    // 单个字段勾选后同步档位块的状态
+    for (const field of ALL_FIELDS) {
+        $(`#nsfw_gen_field_${field.key}`)?.addEventListener('change', () => {
+            syncTierButtons();
+            syncFieldCount();
+        });
+    }
+
+    $('#nsfw_gen_fields_all')?.addEventListener('click', () => {
+        for (const field of ALL_FIELDS) {
+            const el = $(`#nsfw_gen_field_${field.key}`);
+            if (el) el.checked = true;
+        }
+        syncTierButtons();
+        syncFieldCount();
+    });
+    $('#nsfw_gen_fields_none')?.addEventListener('click', () => {
+        for (const field of ALL_FIELDS) {
+            const el = $(`#nsfw_gen_field_${field.key}`);
+            if (el) el.checked = false;
+        }
+        syncTierButtons();
+        syncFieldCount();
+    });
+    $('#nsfw_gen_autopick')?.addEventListener('change', () => {
+        syncAutoPickState();
+        syncFieldCount();
+    });
+    $('#nsfw_gen_prompt_reset')?.addEventListener('click', () => {
+        const el = $('#nsfw_gen_sysprompt');
+        if (el) {
+            el.value = DEFAULT_SYSTEM_PROMPT;
+            setStatus('已填入内置提示词，可直接改', 'ok');
+        }
     });
 
     const ctx = globalThis.SillyTavern?.getContext?.();
