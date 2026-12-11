@@ -1,6 +1,8 @@
-/* A24 · 黑场 + 片名巨字 + 等宽元数据。只在扩展面板内部生效，不污染宿主。 */
+/** a24.css 的内联副本：宿主有时会静默丢掉扩展的 <link rel=stylesheet>，
+ * 直接注入 <style> 就不依赖网络/内容类型/缓存。改样式请同时改 a24.css。 */
+export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。只在扩展面板内部生效，不污染宿主。 */
 
-.nsfw-a24 {
+#nsfw_gen_panel {
     --a24-house: #0A0A0A;
     --a24-screen: #F2F0EA;
     --a24-i2: #8C8A85;
@@ -18,11 +20,11 @@
     max-height: 78vh;
 }
 
-.nsfw-a24 * {
+#nsfw_gen_panel * {
     box-sizing: border-box;
 }
 
-.nsfw-a24 .mono {
+#nsfw_gen_panel .mono {
     font-family: var(--a24-mono);
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -30,7 +32,7 @@
 
 /* ── 片头 ───────────────────────────────── */
 
-.nsfw-a24 .nsfw-top {
+#nsfw_gen_panel .nsfw-top {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -41,7 +43,7 @@
     text-transform: uppercase;
 }
 
-.nsfw-a24 .nsfw-name {
+#nsfw_gen_panel .nsfw-name {
     margin: 18px 0 0;
     font-size: 34px;
     font-weight: 700;
@@ -51,7 +53,7 @@
     word-break: break-word;
 }
 
-.nsfw-a24 .nsfw-name small {
+#nsfw_gen_panel .nsfw-name small {
     display: block;
     margin-top: 6px;
     font-size: 13px;
@@ -61,27 +63,27 @@
     line-height: 1.5;
 }
 
-.nsfw-a24 .nsfw-name small.empty {
+#nsfw_gen_panel .nsfw-name small.empty {
     color: var(--a24-i3);
 }
 
-.nsfw-a24 .nsfw-sub {
+#nsfw_gen_panel .nsfw-sub {
     margin-top: 8px;
 }
 
-.nsfw-a24 .nsfw-sub small {
+#nsfw_gen_panel .nsfw-sub small {
     font-size: 13px;
     color: var(--a24-i2);
     line-height: 1.5;
 }
 
-.nsfw-a24 .nsfw-sub small.empty {
+#nsfw_gen_panel .nsfw-sub small.empty {
     color: var(--a24-i3);
 }
 
 /* ── 门厅：世界书 + 档位 ─────────────────── */
 
-.nsfw-a24 .nsfw-door {
+#nsfw_gen_panel .nsfw-door {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -93,8 +95,8 @@
     flex-wrap: wrap;
 }
 
-.nsfw-a24 .nsfw-door select,
-.nsfw-a24 .nsfw-door .nsfw-tier-btn {
+#nsfw_gen_panel .nsfw-door select,
+#nsfw_gen_panel .nsfw-door .nsfw-tier-btn {
     font: inherit;
     color: var(--a24-screen);
     background: transparent;
@@ -104,26 +106,26 @@
     min-width: 0;
 }
 
-.nsfw-a24 .nsfw-door select {
+#nsfw_gen_panel .nsfw-door select {
     flex: 1;
     min-width: 90px;
     max-width: 190px;
 }
 
-.nsfw-a24 .nsfw-tier-group {
+#nsfw_gen_panel .nsfw-tier-group {
     display: flex;
     gap: 4px;
     margin-left: auto;
 }
 
-.nsfw-a24 .nsfw-tier-btn {
+#nsfw_gen_panel .nsfw-tier-btn {
     cursor: pointer;
     color: var(--a24-i3);
     padding: 4px 9px;
     line-height: 1.4;
 }
 
-.nsfw-a24 .nsfw-tier-btn[data-on='true'] {
+#nsfw_gen_panel .nsfw-tier-btn[data-on='true'] {
     color: var(--a24-house);
     background: var(--a24-screen);
     border-color: var(--a24-screen);
@@ -132,12 +134,12 @@
 
 /* ── 接口设置（折叠，默认收起）──────────── */
 
-.nsfw-a24 .nsfw-setup {
+#nsfw_gen_panel .nsfw-setup {
     margin-top: 14px;
     border-top: 1px solid var(--a24-rule);
 }
 
-.nsfw-a24 .nsfw-setup > summary {
+#nsfw_gen_panel .nsfw-setup > summary {
     cursor: pointer;
     list-style: none;
     padding: 9px 0 0;
@@ -148,25 +150,25 @@
     color: var(--a24-i3);
 }
 
-.nsfw-a24 .nsfw-setup > summary::-webkit-details-marker {
+#nsfw_gen_panel .nsfw-setup > summary::-webkit-details-marker {
     display: none;
 }
 
-.nsfw-a24 .nsfw-setup > summary::before {
+#nsfw_gen_panel .nsfw-setup > summary::before {
     content: '+ ';
 }
 
-.nsfw-a24 .nsfw-setup[open] > summary::before {
+#nsfw_gen_panel .nsfw-setup[open] > summary::before {
     content: '− ';
 }
 
-.nsfw-a24 .nsfw-setup-body {
+#nsfw_gen_panel .nsfw-setup-body {
     display: grid;
     gap: 6px;
     padding: 10px 0 4px;
 }
 
-.nsfw-a24 .nsfw-setup-body label {
+#nsfw_gen_panel .nsfw-setup-body label {
     display: grid;
     grid-template-columns: 74px 1fr;
     align-items: center;
@@ -175,12 +177,12 @@
     color: var(--a24-i2);
 }
 
-.nsfw-a24 .nsfw-setup-body label.wide {
+#nsfw_gen_panel .nsfw-setup-body label.wide {
     grid-template-columns: 74px 1fr auto;
 }
 
-.nsfw-a24 .nsfw-setup-body input,
-.nsfw-a24 .nsfw-setup-body textarea {
+#nsfw_gen_panel .nsfw-setup-body input,
+#nsfw_gen_panel .nsfw-setup-body textarea {
     font: inherit;
     font-size: 12px;
     color: var(--a24-screen);
@@ -192,13 +194,13 @@
     width: 100%;
 }
 
-.nsfw-a24 .nsfw-setup-body input:focus,
-.nsfw-a24 .nsfw-setup-body textarea:focus {
+#nsfw_gen_panel .nsfw-setup-body input:focus,
+#nsfw_gen_panel .nsfw-setup-body textarea:focus {
     outline: none;
     border-bottom-color: var(--a24-screen);
 }
 
-.nsfw-a24 .nsfw-setup-body .nsfw-mini {
+#nsfw_gen_panel .nsfw-setup-body .nsfw-mini {
     font-family: var(--a24-mono);
     font-size: 9px;
     letter-spacing: 1px;
@@ -210,7 +212,7 @@
     cursor: pointer;
 }
 
-.nsfw-a24 .nsfw-setup-body .nsfw-check {
+#nsfw_gen_panel .nsfw-setup-body .nsfw-check {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -218,14 +220,14 @@
     color: var(--a24-i2);
 }
 
-.nsfw-a24 .nsfw-setup-body input[type='range'] {
+#nsfw_gen_panel .nsfw-setup-body input[type='range'] {
     border-bottom: none;
     padding: 0;
 }
 
 /* ── PREVIEW 区 ─────────────────────────── */
 
-.nsfw-a24 .nsfw-sec {
+#nsfw_gen_panel .nsfw-sec {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -239,7 +241,7 @@
     color: var(--a24-i2);
 }
 
-.nsfw-a24 .nsfw-status {
+#nsfw_gen_panel .nsfw-status {
     margin-top: 9px;
     font-size: 11.5px;
     line-height: 1.6;
@@ -248,11 +250,11 @@
     word-break: break-word;
 }
 
-.nsfw-a24 .nsfw-status[data-tone='error'] { color: #E06B5A; }
-.nsfw-a24 .nsfw-status[data-tone='warn']  { color: #D9A63C; }
-.nsfw-a24 .nsfw-status[data-tone='ok']    { color: #8FB08A; }
+#nsfw_gen_panel .nsfw-status[data-tone='error'] { color: #E06B5A; }
+#nsfw_gen_panel .nsfw-status[data-tone='warn']  { color: #D9A63C; }
+#nsfw_gen_panel .nsfw-status[data-tone='ok']    { color: #8FB08A; }
 
-.nsfw-a24 .nsfw-preview {
+#nsfw_gen_panel .nsfw-preview {
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -262,25 +264,25 @@
     min-height: 0;
 }
 
-.nsfw-a24 .nsfw-empty {
+#nsfw_gen_panel .nsfw-empty {
     color: var(--a24-i3);
     font-size: 11.5px;
     padding: 4px 0 10px;
 }
 
-.nsfw-a24 .nsfw-scene {
+#nsfw_gen_panel .nsfw-scene {
     display: grid;
     grid-template-columns: 18px 1fr;
     gap: 0 8px;
 }
 
-.nsfw-a24 .nsfw-scene > input[type='checkbox'] {
+#nsfw_gen_panel .nsfw-scene > input[type='checkbox'] {
     align-self: start;
     margin-top: 6px;
     accent-color: var(--a24-screen);
 }
 
-.nsfw-a24 .nsfw-scene-meta {
+#nsfw_gen_panel .nsfw-scene-meta {
     font-family: var(--a24-mono);
     font-size: 9.5px;
     letter-spacing: 0.8px;
@@ -288,16 +290,16 @@
     text-transform: uppercase;
 }
 
-.nsfw-a24 .nsfw-scene-meta b {
+#nsfw_gen_panel .nsfw-scene-meta b {
     color: var(--a24-i2);
     font-weight: 400;
 }
 
-.nsfw-a24 .nsfw-scene h3 {
+#nsfw_gen_panel .nsfw-scene h3 {
     margin: 3px 0 0;
 }
 
-.nsfw-a24 .nsfw-scene h3 input {
+#nsfw_gen_panel .nsfw-scene h3 input {
     font: inherit;
     font-size: 19px;
     font-weight: 700;
@@ -310,12 +312,12 @@
     padding: 0 0 2px;
 }
 
-.nsfw-a24 .nsfw-scene h3 input:focus {
+#nsfw_gen_panel .nsfw-scene h3 input:focus {
     outline: none;
     border-bottom-color: var(--a24-rule);
 }
 
-.nsfw-a24 .nsfw-scene textarea {
+#nsfw_gen_panel .nsfw-scene textarea {
     font: inherit;
     font-size: 13px;
     line-height: 1.8;
@@ -330,13 +332,13 @@
     min-height: 96px;
 }
 
-.nsfw-a24 .nsfw-scene textarea:focus {
+#nsfw_gen_panel .nsfw-scene textarea:focus {
     outline: none;
     border-left-color: var(--a24-screen);
     color: var(--a24-screen);
 }
 
-.nsfw-a24 .nsfw-scene-foot {
+#nsfw_gen_panel .nsfw-scene-foot {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -349,7 +351,7 @@
     text-transform: uppercase;
 }
 
-.nsfw-a24 .nsfw-scene-foot input[type='text'] {
+#nsfw_gen_panel .nsfw-scene-foot input[type='text'] {
     font: inherit;
     letter-spacing: 0.8px;
     font-size: 9.5px;
@@ -362,7 +364,7 @@
     padding: 2px 0;
 }
 
-.nsfw-a24 .nsfw-scene-foot input[type='number'] {
+#nsfw_gen_panel .nsfw-scene-foot input[type='number'] {
     font: inherit;
     letter-spacing: 0.8px;
     font-size: 9.5px;
@@ -375,7 +377,7 @@
     text-align: center;
 }
 
-.nsfw-a24 .nsfw-scene-foot label {
+#nsfw_gen_panel .nsfw-scene-foot label {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -384,7 +386,7 @@
 
 /* ── 片尾：操作 ─────────────────────────── */
 
-.nsfw-a24 .nsfw-foot {
+#nsfw_gen_panel .nsfw-foot {
     display: flex;
     align-items: stretch;
     gap: 0;
@@ -392,7 +394,7 @@
     border-top: 1px solid var(--a24-rule);
 }
 
-.nsfw-a24 .nsfw-foot button {
+#nsfw_gen_panel .nsfw-foot button {
     flex: 1;
     font: inherit;
     font-family: var(--a24-mono);
@@ -405,34 +407,35 @@
     cursor: pointer;
 }
 
-.nsfw-a24 .nsfw-foot button.ghost {
+#nsfw_gen_panel .nsfw-foot button.ghost {
     color: var(--a24-i2);
 }
 
-.nsfw-a24 .nsfw-foot button.solid {
+#nsfw_gen_panel .nsfw-foot button.solid {
     background: var(--a24-screen);
     color: var(--a24-house);
     font-weight: 600;
 }
 
-.nsfw-a24 .nsfw-foot button:disabled {
+#nsfw_gen_panel .nsfw-foot button:disabled {
     opacity: 0.35;
     cursor: default;
 }
 
-.nsfw-a24 .nsfw-foot button.nsfw-danger {
+#nsfw_gen_panel .nsfw-foot button.nsfw-danger {
     color: #E06B5A;
 }
 
-.nsfw-a24 .nsfw-foot button + button {
+#nsfw_gen_panel .nsfw-foot button + button {
     border-left: 1px solid var(--a24-rule);
 }
 
 @media (max-width: 600px) {
-    .nsfw-a24 {
+    #nsfw_gen_panel {
         max-height: 82vh;
         padding: 12px 12px 0;
     }
-    .nsfw-a24 .nsfw-name { font-size: 30px; }
-    .nsfw-a24 .nsfw-door select { max-width: 140px; }
+    #nsfw_gen_panel .nsfw-name { font-size: 30px; }
+    #nsfw_gen_panel .nsfw-door select { max-width: 140px; }
 }
+`;

@@ -4,6 +4,7 @@ import { DEFAULT_CONFIG, EXT_ID, TIER_LABEL } from './const.js';
 import { chatComplete, extractJsonArray, listModels } from './llm.js';
 import { buildMessages, normalizeItems, snapshotCharacter } from './prompt.js';
 import { TIERS, fieldsOfTiers } from './schema.js';
+import { PANEL_CSS } from './styles.js';
 import { loadApiKey, loadConfig, saveApiKey, saveConfig } from './store.js';
 import { existingFieldKeys, getWorldBook, listWorldBooks, writeItems } from './worldbook.js';
 
@@ -20,6 +21,20 @@ const state = {
 };
 
 const $ = selector => document.querySelector(selector);
+const STYLE_ID = 'nsfw-gen-inline-style';
+
+/**
+ * 宿主有时会静默丢掉扩展的 <link rel=stylesheet>（加载超时/缓存/路径失败），
+ * 面板就会变成一排裸控件。这里自己抓一份 CSS 注入 <style>，跟 manifest 里的
+ * 样式表互为兜底，重复加载也不会互相影响。
+ */
+function ensureStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = PANEL_CSS;
+    document.head.append(style);
+}
 
 function toast(kind, message) {
     const fn = globalThis.toastr?.[kind];
@@ -436,6 +451,7 @@ export async function mountPanel() {
     }
     if (document.getElementById('nsfw_gen_panel')) return;
 
+    ensureStyles();
     state.config = await loadConfig();
     state.apiKey = await loadApiKey();
 
