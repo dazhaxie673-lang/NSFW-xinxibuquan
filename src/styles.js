@@ -598,8 +598,8 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     color: var(--a24-screen);
 }
 
-#nsfw_gen_panel .nsfw-block {
-    min-height: 120px;
+#nsfw_gen_panel .nsfw-result {
+    min-height: 240px;
     margin-top: 0;
 }
 

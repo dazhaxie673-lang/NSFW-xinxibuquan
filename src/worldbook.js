@@ -94,8 +94,30 @@ export function listEntries(data) {
 }
 
 /**
- * 往指定条目的 content 末尾追加一块内容，不新建条目、不覆盖原文。
+ * 用新文本整篇替换指定条目的 content（不改 uid、触发词、顺序等其它字段）。
  * 写入前重新读一次世界书，避免盖掉这期间在宿主里做的其它修改。
+ * @returns {Promise<{ uid: number, before: number, after: number, beforeText: string }>}
+ */
+export async function replaceEntryContent({ worldBook, uid, content }) {
+    if (!worldBook) throw new Error('没有选择世界书');
+    if (!Number.isInteger(Number(uid))) throw new Error('没有选择目标条目');
+    const text = String(content ?? '').trim();
+    if (text === '') throw new Error('内容为空，不能写入');
+
+    const { data } = await getWorldBook(worldBook);
+    const entries = data?.entries ?? {};
+    const key = String(uid);
+    const entry = entries[key];
+    if (!entry) throw new Error(`世界书里已经没有 uid=${uid} 的条目了，刷新后重选`);
+
+    const beforeText = String(entry.content ?? '');
+    entries[key] = { ...entry, content: text };
+    await saveWorldBook(worldBook, data);
+    return { uid: Number(uid), before: beforeText.length, after: text.length, beforeText };
+}
+
+/**
+ * 往指定条目的 content 末尾追加一块内容，不新建条目、不覆盖原文。
  * @returns {Promise<{ uid: number, before: number, after: number }>}
  */
 export async function appendToEntry({ worldBook, uid, block }) {
