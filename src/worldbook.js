@@ -21,13 +21,37 @@ async function postJson(path, body) {
     return response;
 }
 
-/** 列出数据目录里的所有世界书名字。 */
+/**
+ * 列出数据目录里的所有世界书。
+ * TauriTavern 返回的是 [{ file_id, name, extensions }]，原版 SillyTavern 返回 { world_names: [...] }。
+ * 读写的 key 一律用 file_id（文件主名），name 只用来显示。
+ * @returns {Promise<Array<{ id: string, label: string }>>}
+ */
 export async function listWorldBooks() {
     const response = await postJson('/api/worldinfo/list', {});
-    const data = await response.json().catch(() => ({}));
-    if (Array.isArray(data)) return data.map(String);
-    if (Array.isArray(data?.world_names)) return data.world_names.map(String);
-    return [];
+    const data = await response.json().catch(() => null);
+    const raw = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.world_names)
+            ? data.world_names
+            : [];
+
+    const seen = new Set();
+    const out = [];
+    for (const item of raw) {
+        let id = '';
+        let label = '';
+        if (typeof item === 'string') {
+            id = label = item.trim();
+        } else if (item && typeof item === 'object') {
+            id = String(item.file_id ?? item.fileId ?? item.name ?? '').trim();
+            label = String(item.name ?? item.file_name ?? id).trim();
+        }
+        if (id === '' || seen.has(id)) continue;
+        seen.add(id);
+        out.push({ id, label: label || id });
+    }
+    return out;
 }
 
 /** 读取整本世界书，返回 { name, data }，data.entries 是 { uid: entry }。 */

@@ -12,6 +12,7 @@ const state = {
     apiKey: '',
     worldBooks: [],
     items: [],
+    resolvedWorld: '',
     busy: false,
     controller: null,
     startedAt: 0,
@@ -24,6 +25,11 @@ function toast(kind, message) {
     const fn = globalThis.toastr?.[kind];
     if (typeof fn === 'function') fn(message);
     else console.log(`[${EXT_ID}] ${message}`);
+}
+
+function worldLabel(id) {
+    const hit = state.worldBooks.find(book => book.id === id);
+    return hit ? hit.label : String(id ?? '');
 }
 
 function setStatus(text, tone = '') {
@@ -81,11 +87,11 @@ function renderWorldOptions(config) {
 
     // 完全自选：只认用户自己选过的那本，绝不回落到角色卡绑定的世界书
     select.append(new Option('— 选一本世界书 —', ''));
-    const sorted = [...state.worldBooks].sort((a, b) => a.localeCompare(b, 'zh'));
-    for (const name of sorted) select.append(new Option(name, name));
+    const sorted = [...state.worldBooks].sort((a, b) => a.label.localeCompare(b.label, 'zh'));
+    for (const book of sorted) select.append(new Option(book.label, book.id));
 
     const saved = String(config.worldBook ?? '');
-    select.value = state.worldBooks.includes(saved) ? saved : '';
+    select.value = state.worldBooks.some(book => book.id === saved) ? saved : '';
 }
 
 function renderCharacter() {
@@ -201,6 +207,21 @@ function setBusy(busy, label = '') {
     }
 }
 
+/**
+ * 有些书的文件名和内部 name 不一样：先用 file_id 读，读不到再拿显示名试一次。
+ * 返回真正能读到条目的那个 key，写入时复用它。
+ */
+async function resolveWorldBook(id) {
+    const label = worldLabel(id);
+    const first = await getWorldBook(id).catch(() => null);
+    const firstCount = Object.keys(first?.data?.entries ?? {}).length;
+    if (firstCount > 0 || label === id) return id;
+
+    const second = await getWorldBook(label).catch(() => null);
+    const secondCount = Object.keys(second?.data?.entries ?? {}).length;
+    return secondCount > 0 ? label : id;
+}
+
 async function refreshWorldBooks() {
     try {
         state.worldBooks = await listWorldBooks();
@@ -252,7 +273,9 @@ async function onGenerate() {
     setStatus('读取世界书…', 'busy');
 
     try {
-        const { data } = await getWorldBook(config.worldBook);
+        const worldId = await resolveWorldBook(config.worldBook);
+        state.resolvedWorld = worldId;
+        const { data } = await getWorldBook(worldId);
         const entries = data?.entries ?? {};
         const fields = fieldsOfTiers(config.tiers);
         const { messages, kept, skipped } = buildMessages({
@@ -317,7 +340,7 @@ async function onWrite() {
     setStatus('写入世界书…', 'busy');
     try {
         const result = await writeItems({
-            worldBook: config.worldBook,
+            worldBook: state.resolvedWorld || config.worldBook,
             items: picked,
             charName: character.name,
             overwrite: true,
@@ -325,7 +348,7 @@ async function onWrite() {
         state.items = [];
         renderPreview();
         setStatus(`收录完成：新增 ${result.added.length} · 更新 ${result.updated.length}`, 'ok');
-        toast('success', `已收录进《${config.worldBook}》`);
+        toast('success', `已收录进《${worldLabel(config.worldBook)}》`);
     } catch (error) {
         setStatus(`写入失败：${error.message}`, 'error');
         toast('error', `写入失败：${error.message}`);
