@@ -9,22 +9,46 @@ function ctx() {
     return globalThis.SillyTavern?.getContext?.() ?? null;
 }
 
-/** 当前角色卡快照；没有选中角色就返回 null。 */
+/**
+ * 当前角色卡快照。
+ * 不同宿主/时机下 getContext() 给的东西不一样，所以按三步兜底：
+ * 1. characters[characterId]
+ * 2. 用 name2 反查一遍 characters
+ * 3. 只拿到 name2 时，用这个名字造一个空壳，至少让提示词能拼出来
+ * @returns {{ id: any, name: string, description: string, personality: string, scenario: string,
+ *            firstMes: string, tags: string[], partial: boolean } | null}
+ */
 export function snapshotCharacter() {
-    const context = ctx();
-    if (!context) return null;
-    const id = context.characterId;
-    const character = id === undefined ? null : context.characters?.[id];
-    if (!character) return null;
-    return {
-        id,
-        name: String(character.name ?? ''),
-        description: String(character.description ?? ''),
-        personality: String(character.personality ?? ''),
-        scenario: String(character.scenario ?? ''),
-        firstMes: String(character.first_mes ?? ''),
-        tags: Array.isArray(character.tags) ? character.tags : [],
-    };
+    try {
+        const context = ctx();
+        if (!context) return null;
+
+        const id = context.characterId;
+        const list = Array.isArray(context.characters) ? context.characters : [];
+        let character = id !== undefined && id !== null ? list[id] : null;
+
+        const name2 = String(context.name2 ?? '').trim();
+        if (!character && name2 !== '') {
+            character = list.find(item => String(item?.name ?? '').trim() === name2) ?? null;
+        }
+
+        if (!character && name2 === '') return null;
+
+        const source = character ?? {};
+        return {
+            id: character ? id : null,
+            name: String(source.name ?? name2 ?? '这个角色'),
+            description: String(source.description ?? ''),
+            personality: String(source.personality ?? ''),
+            scenario: String(source.scenario ?? ''),
+            firstMes: String(source.first_mes ?? ''),
+            tags: Array.isArray(source.tags) ? source.tags : [],
+            partial: !character,
+        };
+    } catch (error) {
+        console.warn('[nsfw-lore-gen] 读取角色卡失败', error);
+        return null;
+    }
 }
 
 function clip(text, budget) {

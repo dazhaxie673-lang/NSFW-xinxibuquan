@@ -65,7 +65,10 @@ function renderCharacter() {
     if (nameEl) nameEl.textContent = character ? character.name : '未选角色';
     if (subEl) {
         if (character) {
-            subEl.textContent = [character.tags.join(' · '), '取材自当前角色卡'].filter(Boolean).join(' · ');
+            subEl.textContent = [
+                character.tags.join(' · '),
+                character.partial ? '只读到名字' : '取材自当前角色卡',
+            ].filter(Boolean).join(' · ');
             subEl.classList.remove('empty');
         } else {
             subEl.textContent = '先打开一张角色卡';
@@ -137,14 +140,11 @@ function syncModuleCount() {
 function refreshComposedPrompt({ force = false } = {}) {
     const textarea = $('#nsfw_gen_prompt');
     if (!textarea) return;
-    const character = snapshotCharacter();
-    if (!character) {
-        textarea.value = '（先打开一张角色卡）';
-        return;
-    }
+    const character = snapshotCharacter() ?? { name: '这个角色', description: '', personality: '', scenario: '', tags: [], partial: true };
     const ids = selectedModuleIds();
     if (ids.length === 0) {
         textarea.value = '（先勾至少一个模块）';
+        updatePromptLen();
         return;
     }
     if (!force && textarea.dataset.dirty === 'true') return;
@@ -154,6 +154,9 @@ function refreshComposedPrompt({ force = false } = {}) {
         entryLabel: state.entryLabel,
     });
     textarea.dataset.dirty = 'false';
+    if (character.partial) {
+        setStatus('没读到角色卡正文，只用名字拼了提示词；打开角色卡再点「重拼提示词」', 'warn');
+    }
 }
 
 function updatePromptLen() {
@@ -611,6 +614,14 @@ export async function mountPanel() {
         setStatus('已按当前勾选重拼提示词', 'ok');
     });
 
+    // 打开模块面板或等宿主 ready 时再拼一次，防止面板比角色卡先加载
+    document.getElementById('nsfw_gen_mods')?.addEventListener('toggle', () => {
+        renderCharacter();
+        refreshComposedPrompt({ force: true });
+        updatePromptLen();
+    });
+    document.getElementById('nsfw_gen_orig_box')?.addEventListener('toggle', renderCharacter);
+
     const promptEl = $('#nsfw_gen_prompt');
     promptEl?.addEventListener('input', () => {
         promptEl.dataset.dirty = 'true';
@@ -668,7 +679,7 @@ export async function mountPanel() {
             refreshComposedPrompt({ force: true });
             updatePromptLen();
         };
-        for (const name of ['CHAT_CHANGED', 'CHARACTER_EDITED', 'CHARACTER_SELECTED']) {
+        for (const name of ['CHAT_CHANGED', 'CHARACTER_EDITED', 'CHARACTER_SELECTED', 'APP_READY']) {
             const type = ctx.eventTypes[name];
             if (type) ctx.eventSource.on(type, onSwitch);
         }

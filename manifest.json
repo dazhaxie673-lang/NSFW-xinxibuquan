@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "a24.css",
     "author": "dazhaxie673-lang",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "把世界书里的已有条目整篇改写成第一人称 Markdown 角色自述，NSFW 设定也以自述口吻写进去。",
     "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
 }
