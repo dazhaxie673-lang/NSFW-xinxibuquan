@@ -1,12 +1,12 @@
-/** 设置面板与预览 UI —— A24 版式（黑场 / 片名巨字 / 等宽元数据）。 */
+/** 设置面板与预览 UI —— A24 版式。 */
 
-import { DEFAULT_CONFIG, EXT_ID, TIER_LABEL } from './const.js';
-import { chatComplete, extractJsonArray, listModels, parseHeaders } from './llm.js';
-import { DEFAULT_SYSTEM_PROMPT, buildMessages, normalizeItems, snapshotCharacter } from './prompt.js';
-import { ALL_FIELDS, TIERS, fieldsOfTiers } from './schema.js';
+import { DEFAULT_CONFIG, EXT_ID } from './const.js';
+import { chatComplete, listModels, parseHeaders } from './llm.js';
+import { GROUPS, MODULES, MODULE_INDEX, orderedModules, wordBudget } from './modules.js';
+import { buildComposedPrompt, buildFinalMessages, composeAppendBlock, parseModulesOutput, snapshotCharacter } from './prompt.js';
+import { appendToEntry, getWorldBook, listEntries, listWorldBooks } from './worldbook.js';
 import { loadApiKey, loadConfig, saveApiKey, saveConfig } from './store.js';
 import { PANEL_CSS } from './styles.js';
-import { getWorldBook, listWorldBooks, writeItems } from './worldbook.js';
 
 const STYLE_ID = 'nsfw-gen-inline-style';
 
@@ -14,8 +14,12 @@ const state = {
     config: { ...DEFAULT_CONFIG },
     apiKey: '',
     worldBooks: [],
-    items: [],
-    resolvedWorld: '',
+    entries: [],
+    entryUid: null,
+    entryContent: '',
+    entryLabel: '',
+    modules: new Set(),
+    block: '',
     busy: false,
     controller: null,
     startedAt: 0,
@@ -30,7 +34,6 @@ function toast(kind, message) {
     else console.log(`[${EXT_ID}] ${message}`);
 }
 
-/** 宿主有时会静默丢掉扩展的 <link rel=stylesheet>，这里直接注入保证面板有样式。 */
 function ensureStyles() {
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement('style');
@@ -46,90 +49,15 @@ function setStatus(text, tone = '') {
     el.dataset.tone = tone;
 }
 
-function worldLabel(id) {
-    const hit = state.worldBooks.find(book => book.id === id);
-    return hit ? hit.label : String(id ?? '');
+function escapeHtml(text) {
+    return String(text ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-/** 当前勾选的字段 key 列表。 */
-function selectedFieldKeys() {
-    return ALL_FIELDS.map(field => field.key).filter(key => $(`#nsfw_gen_field_${key}`)?.checked);
+function escapeAttr(text) {
+    return escapeHtml(text).replace(/"/g, '&quot;');
 }
 
-function syncFieldCount() {
-    const countEl = $('#nsfw_gen_field_count');
-    if (!countEl) return;
-    const n = state.config.autoPick ? ALL_FIELDS.length : selectedFieldKeys().length;
-    countEl.textContent = state.config.autoPick ? `全部 ${ALL_FIELDS.length}（自动判断）` : `${n} / ${ALL_FIELDS.length}`;
-}
-
-function readForm() {
-    const config = { ...state.config };
-    config.baseURL = $('#nsfw_gen_base')?.value.trim() ?? config.baseURL;
-    config.model = $('#nsfw_gen_model')?.value.trim() ?? config.model;
-    config.temperature = Number($('#nsfw_gen_temp')?.value ?? config.temperature);
-    config.maxTokens = Number($('#nsfw_gen_maxtokens')?.value ?? config.maxTokens) || 4096;
-    config.skipExisting = Boolean($('#nsfw_gen_skip')?.checked);
-    config.autoPick = Boolean($('#nsfw_gen_autopick')?.checked);
-    config.worldBook = $('#nsfw_gen_world')?.value ?? config.worldBook;
-    config.extraRequirement = $('#nsfw_gen_extra')?.value ?? '';
-    config.headers = $('#nsfw_gen_headers')?.value ?? '';
-    config.systemPrompt = $('#nsfw_gen_sysprompt')?.value ?? '';
-    config.fields = state.config.autoPick ? [] : selectedFieldKeys();
-    config.tiers = TIERS.filter(tier => tier.fields.every(field => config.fields.includes(field.key))).map(tier => tier.id);
-    return config;
-}
-
-function applyForm(config) {
-    if ($('#nsfw_gen_base')) $('#nsfw_gen_base').value = config.baseURL;
-    if ($('#nsfw_gen_model')) $('#nsfw_gen_model').value = config.model;
-    if ($('#nsfw_gen_temp')) $('#nsfw_gen_temp').value = String(config.temperature);
-    if ($('#nsfw_gen_temp_val')) $('#nsfw_gen_temp_val').textContent = String(config.temperature);
-    if ($('#nsfw_gen_maxtokens')) $('#nsfw_gen_maxtokens').value = String(config.maxTokens);
-    if ($('#nsfw_gen_skip')) $('#nsfw_gen_skip').checked = Boolean(config.skipExisting);
-    if ($('#nsfw_gen_autopick')) $('#nsfw_gen_autopick').checked = Boolean(config.autoPick);
-    if ($('#nsfw_gen_extra')) $('#nsfw_gen_extra').value = config.extraRequirement ?? '';
-    if ($('#nsfw_gen_headers')) $('#nsfw_gen_headers').value = config.headers ?? '';
-    if ($('#nsfw_gen_sysprompt')) $('#nsfw_gen_sysprompt').value = config.systemPrompt ?? '';
-
-    // 字段：没有显式选择时按档位展开
-    const chosen = new Set(
-        Array.isArray(config.fields) && config.fields.length > 0
-            ? config.fields
-            : fieldsOfTiers(config.tiers ?? []).map(field => field.key),
-    );
-    for (const field of ALL_FIELDS) {
-        const el = $(`#nsfw_gen_field_${field.key}`);
-        if (el) el.checked = chosen.has(field.key);
-    }
-    syncFieldCount();
-    syncAutoPickState();
-}
-
-function syncAutoPickState() {
-    const auto = Boolean($('#nsfw_gen_autopick')?.checked);
-    const box = $('#nsfw_gen_fields');
-    if (box) box.dataset.dim = String(auto);
-}
-
-function renderWorldOptions(config) {
-    const select = $('#nsfw_gen_world');
-    if (!select) return;
-    select.innerHTML = '';
-
-    if (state.worldBooks.length === 0) {
-        select.append(new Option('（没有找到世界书）', ''));
-        return;
-    }
-
-    // 完全自选：只认用户自己选过的那本，绝不回落到角色卡绑定的世界书
-    select.append(new Option('— 选一本世界书 —', ''));
-    const sorted = [...state.worldBooks].sort((a, b) => a.label.localeCompare(b.label, 'zh'));
-    for (const book of sorted) select.append(new Option(book.label, book.id));
-
-    const saved = String(config.worldBook ?? '');
-    select.value = state.worldBooks.some(book => book.id === saved) ? saved : '';
-}
+// ── 角色 / 世界书 / 条目 ────────────────────────────
 
 function renderCharacter() {
     const character = snapshotCharacter();
@@ -138,8 +66,7 @@ function renderCharacter() {
     if (nameEl) nameEl.textContent = character ? character.name : '未选角色';
     if (subEl) {
         if (character) {
-            const bits = [character.tags.join(' · '), character.world ? `收录于 ${character.world}` : ''].filter(Boolean);
-            subEl.textContent = bits.join(' · ') || '已选中角色';
+            subEl.textContent = [character.tags.join(' · '), '取材自当前角色卡'].filter(Boolean).join(' · ');
             subEl.classList.remove('empty');
         } else {
             subEl.textContent = '先打开一张角色卡';
@@ -148,91 +75,146 @@ function renderCharacter() {
     }
 }
 
-function collectItems() {
-    const cards = document.querySelectorAll('#nsfw_gen_preview .nsfw-scene');
-    const picked = [];
-    for (const card of cards) {
-        const idx = Number(card.dataset.idx);
-        const item = state.items[idx];
-        if (!item) continue;
-        if (!card.querySelector('.nsfw-pick')?.checked) continue;
-        picked.push({
-            ...item,
-            comment: card.querySelector('.nsfw-comment')?.value.trim() || item.comment,
-            keys: String(card.querySelector('.nsfw-keys')?.value ?? '')
-                .split(/[,，、/]/)
-                .map(part => part.trim())
-                .filter(Boolean),
-            content: card.querySelector('.nsfw-content')?.value.trim() || item.content,
-            constant: Boolean(card.querySelector('.nsfw-constant')?.checked),
-            depth: Number(card.querySelector('.nsfw-depth')?.value ?? item.depth) || item.depth,
-        });
-    }
-    return picked;
-}
-
-function escapeHtml(text) {
-    return String(text ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-}
-
-function escapeAttr(text) {
-    return escapeHtml(text).replace(/"/g, '&quot;');
-}
-
-function renderPreview() {
-    const host = $('#nsfw_gen_preview');
-    if (!host) return;
-    host.innerHTML = '';
-
-    if (state.items.length === 0) {
-        host.innerHTML = '<div class="nsfw-empty">还没有生成结果。</div>';
-        const writeBtn = $('#nsfw_gen_write');
-        if (writeBtn) writeBtn.disabled = true;
-        const count = $('#nsfw_gen_count');
-        if (count) count.textContent = '0 待收录';
+function renderWorldOptions() {
+    const select = $('#nsfw_gen_world');
+    if (!select) return;
+    select.innerHTML = '';
+    if (state.worldBooks.length === 0) {
+        select.append(new Option('（没有找到世界书）', ''));
         return;
     }
+    select.append(new Option('— 选一本世界书 —', ''));
+    for (const book of [...state.worldBooks].sort((a, b) => a.label.localeCompare(b.label, 'zh'))) {
+        select.append(new Option(book.label, book.id));
+    }
+    const saved = String(state.config.worldBook ?? '');
+    select.value = state.worldBooks.some(book => book.id === saved) ? saved : '';
+}
 
-    state.items.forEach((item, idx) => {
-        const scene = document.createElement('div');
-        scene.className = 'nsfw-scene';
-        scene.dataset.idx = String(idx);
-        const no = String(idx + 1).padStart(3, '0');
-        const reason = item.reason ? `<div class="nsfw-scene-reason">${escapeHtml(item.reason)}</div>` : '';
-        scene.innerHTML = `
-            <input type="checkbox" class="nsfw-pick" checked aria-label="收录这条">
-            <div>
-                <div class="nsfw-scene-meta">SCENE ${no} — <b>${TIER_LABEL[item.tier] ?? item.tier}</b></div>
-                <h3><input type="text" class="nsfw-comment" value="${escapeAttr(item.comment)}"></h3>
-                ${reason}
-                <textarea class="nsfw-content">${escapeHtml(item.content)}</textarea>
-                <div class="nsfw-scene-foot">
-                    <input type="text" class="nsfw-keys" value="${escapeAttr(item.keys.join(' / '))}" placeholder="触发词">
-                    <label>DEPTH <input type="number" class="nsfw-depth" min="0" max="20" value="${item.depth}"></label>
-                    <label><input type="checkbox" class="nsfw-constant" ${item.constant ? 'checked' : ''}> 蓝灯</label>
-                </div>
-            </div>`;
-        host.append(scene);
+function renderEntryOptions() {
+    const select = $('#nsfw_gen_entry');
+    if (!select) return;
+    select.innerHTML = '';
+    if (state.entries.length === 0) {
+        select.append(new Option('（这本世界书里没有条目）', ''));
+        return;
+    }
+    select.append(new Option('— 选一条要追加的条目 —', ''));
+    for (const entry of state.entries) {
+        const preview = entry.content.replace(/\s+/g, ' ').trim().slice(0, 18);
+        select.append(new Option(preview ? `${entry.label} · ${preview}…` : entry.label, String(entry.uid)));
+    }
+    const saved = state.entryUid === null ? '' : String(state.entryUid);
+    select.value = state.entries.some(entry => String(entry.uid) === saved) ? saved : '';
+}
+
+function renderOriginal() {
+    const el = $('#nsfw_gen_orig');
+    if (!el) return;
+    if (state.entryUid === null) {
+        el.textContent = '选一条条目后，这里显示它的原文。';
+        el.dataset.empty = 'true';
+        return;
+    }
+    el.dataset.empty = 'false';
+    el.textContent = state.entryContent.trim() || '（这条条目现在是空的）';
+}
+
+// ── 模块与提示词 ────────────────────────────────────
+
+function selectedModuleIds() {
+    return orderedModules(MODULES.filter(module => $(`#nsfw_gen_mod_${module.id}`)?.checked).map(module => module.id))
+        .map(module => module.id);
+}
+
+function syncModuleCount() {
+    const countEl = $('#nsfw_gen_mod_count');
+    if (!countEl) return;
+    const ids = selectedModuleIds();
+    const budget = wordBudget(ids.length);
+    countEl.textContent = ids.length === 0 ? '0 块' : `${ids.length} 块 · ${budget.mode} ${budget.range} 字`;
+}
+
+/** 按当前勾选重拼大输入栏里的提示词。 */
+function refreshComposedPrompt({ force = false } = {}) {
+    const textarea = $('#nsfw_gen_prompt');
+    if (!textarea) return;
+    const character = snapshotCharacter();
+    if (!character) {
+        textarea.value = '（先打开一张角色卡）';
+        return;
+    }
+    const ids = selectedModuleIds();
+    if (ids.length === 0) {
+        textarea.value = '（先勾至少一个模块）';
+        return;
+    }
+    // 用户手改过就别硬覆盖，除非是勾选变化或者点「重拼」
+    if (!force && textarea.dataset.dirty === 'true') return;
+    textarea.value = buildComposedPrompt({
+        character,
+        modules: ids.map(id => MODULE_INDEX.get(id)),
+        extra: $('#nsfw_gen_extra')?.value ?? '',
     });
+    textarea.dataset.dirty = 'false';
+}
 
-    const count = $('#nsfw_gen_count');
-    if (count) count.textContent = `${state.items.length} 待收录`;
-    const writeBtn = $('#nsfw_gen_write');
-    if (writeBtn) writeBtn.disabled = state.busy;
+function buildModuleGroups() {
+    return GROUPS.map(group => {
+        const modules = MODULES.filter(module => module.group === group.id);
+        return `
+        <div class="nsfw-field-group">
+            <div class="nsfw-field-group-head mono">${group.label}</div>
+            ${modules.map(module => `
+                <label class="nsfw-field-row" title="${escapeAttr(module.instruction)}">
+                    <input id="nsfw_gen_mod_${module.id}" type="checkbox" data-module="${module.id}">
+                    <span>${module.name}</span>
+                </label>`).join('')}
+        </div>`;
+    }).join('');
+}
+
+// ── 结果 ────────────────────────────────────────────
+
+function renderBlock() {
+    const box = $('#nsfw_gen_block');
+    if (!box) return;
+    if (state.block === '') {
+        box.value = '';
+        box.dataset.empty = 'true';
+        return;
+    }
+    box.dataset.empty = 'false';
+    box.value = state.block;
+}
+
+function finalContentPreview() {
+    if (!state.block) return state.entryContent;
+    const before = state.entryContent.trimEnd();
+    return before === '' ? state.block : `${before}\n\n${state.block}`;
+}
+
+function renderFinal() {
+    const el = $('#nsfw_gen_final');
+    if (!el) return;
+    if (!state.block) {
+        el.textContent = '生成后这里显示追加进条目后的完整样子。';
+        el.dataset.empty = 'true';
+        return;
+    }
+    el.dataset.empty = 'false';
+    el.textContent = finalContentPreview();
 }
 
 function setBusy(busy, label = '') {
     state.busy = busy;
     const generate = $('#nsfw_gen_generate');
-    const write = $('#nsfw_gen_write');
+    const append = $('#nsfw_gen_append');
     if (generate) {
-        generate.textContent = busy ? `取消 ${label}` : '重新生成';
+        generate.textContent = busy ? `取消 ${label}` : '生成';
         generate.classList.toggle('nsfw-danger', busy);
     }
-    if (write) write.disabled = busy || state.items.length === 0;
+    if (append) append.disabled = busy || state.block === '';
     if (busy) {
         state.startedAt = Date.now();
         clearInterval(state.ticker);
@@ -246,30 +228,72 @@ function setBusy(busy, label = '') {
     }
 }
 
-/**
- * 有些书的文件名和内部 name 不一样：先用 file_id 读，读不到再拿显示名试一次。
- * 返回真正能读到条目的那个 key，写入时复用它。
- */
-async function resolveWorldBook(id) {
-    const label = worldLabel(id);
-    const first = await getWorldBook(id).catch(() => null);
-    const firstCount = Object.keys(first?.data?.entries ?? {}).length;
-    if (firstCount > 0 || label === id) return id;
-
-    const second = await getWorldBook(label).catch(() => null);
-    const secondCount = Object.keys(second?.data?.entries ?? {}).length;
-    return secondCount > 0 ? label : id;
-}
+// ── 数据加载 ────────────────────────────────────────
 
 async function refreshWorldBooks() {
     try {
         state.worldBooks = await listWorldBooks();
-        renderWorldOptions(state.config);
-        if (state.worldBooks.length === 0) setStatus('没找到任何世界书', 'warn');
+        renderWorldOptions();
+        setStatus(`世界书 ${state.worldBooks.length} 本`, 'ok');
     } catch (error) {
         setStatus(`读取世界书失败：${error.message}`, 'error');
     }
 }
+
+async function loadEntries(worldId) {
+    state.entries = [];
+    state.entryUid = null;
+    state.entryContent = '';
+    state.entryLabel = '';
+    if (!worldId) {
+        renderEntryOptions();
+        renderOriginal();
+        return;
+    }
+    setStatus('读取条目…', 'busy');
+    const { data } = await getWorldBook(worldId);
+    state.entries = listEntries(data);
+    renderEntryOptions();
+    renderOriginal();
+
+    const saved = Number(state.config.entryUid);
+    const hit = state.entries.find(entry => entry.uid === saved);
+    if (hit) selectEntry(hit.uid);
+    else setStatus(`这本世界书有 ${state.entries.length} 条，选一条要追加的`, 'ok');
+}
+
+function selectEntry(uid) {
+    const entry = state.entries.find(item => item.uid === uid);
+    if (!entry) return;
+    state.entryUid = entry.uid;
+    state.entryLabel = entry.label;
+    state.entryContent = entry.content;
+    const select = $('#nsfw_gen_entry');
+    if (select) select.value = String(uid);
+    renderOriginal();
+    renderFinal();
+}
+
+function readForm() {
+    const config = { ...state.config };
+    config.baseURL = $('#nsfw_gen_base')?.value.trim() ?? config.baseURL;
+    config.model = $('#nsfw_gen_model')?.value.trim() ?? config.model;
+    config.temperature = Number($('#nsfw_gen_temp')?.value ?? config.temperature);
+    config.maxTokens = Number($('#nsfw_gen_maxtokens')?.value ?? config.maxTokens) || 4096;
+    config.headers = $('#nsfw_gen_headers')?.value ?? '';
+    config.systemPrompt = $('#nsfw_gen_sysprompt')?.value ?? '';
+    config.worldBook = $('#nsfw_gen_world')?.value ?? config.worldBook;
+    config.entryUid = state.entryUid;
+    config.modules = selectedModuleIds();
+    return config;
+}
+
+async function persist() {
+    state.config = readForm();
+    await saveConfig(state.config);
+}
+
+// ── 生成 / 追加 ─────────────────────────────────────
 
 async function onGenerate() {
     if (state.busy) {
@@ -279,7 +303,20 @@ async function onGenerate() {
 
     const character = snapshotCharacter();
     if (!character) {
-        toast('warning', '先选中一张角色卡再生成');
+        toast('warning', '先选中一张角色卡');
+        return;
+    }
+    if (!state.config.worldBook || !$('#nsfw_gen_world')?.value) {
+        toast('warning', '先选一本世界书');
+        return;
+    }
+    if (state.entryUid === null) {
+        toast('warning', '先选一条要追加的条目');
+        return;
+    }
+    const ids = selectedModuleIds();
+    if (ids.length === 0) {
+        toast('warning', '至少勾一个模块');
         return;
     }
 
@@ -292,22 +329,11 @@ async function onGenerate() {
         state.apiKey = keyInput.value.trim();
         await saveApiKey(state.apiKey);
     }
-
-    if (!config.worldBook) {
-        toast('warning', '先选一本世界书');
-        return;
-    }
-    if (!config.autoPick && config.fields.length === 0) {
-        toast('warning', '至少勾一个字段，或者打开「让模型判断」');
-        return;
-    }
     if (!config.model) {
         toast('warning', '接口设置里还差模型名');
         openSetup('nsfw_gen_setup');
         return;
     }
-
-    const fields = config.autoPick ? ALL_FIELDS : ALL_FIELDS.filter(field => config.fields.includes(field.key));
 
     let headerMap = {};
     try {
@@ -318,33 +344,26 @@ async function onGenerate() {
         return;
     }
 
+    const textarea = $('#nsfw_gen_prompt');
+    const composed = textarea?.value?.trim() ?? '';
+    if (composed === '') {
+        toast('warning', '提示词是空的');
+        return;
+    }
+
+    const messages = buildFinalMessages({
+        composed,
+        entryContent: state.entryContent,
+        entryLabel: state.entryLabel,
+        modules: ids.map(id => MODULE_INDEX.get(id)),
+        systemPrompt: config.systemPrompt,
+    });
+
     state.controller = new AbortController();
     setBusy(true, '0s');
-    setStatus('读取世界书…', 'busy');
+    setStatus(`生成中 · ${ids.length} 块`, 'busy');
 
     try {
-        const worldId = await resolveWorldBook(config.worldBook);
-        state.resolvedWorld = worldId;
-        const { data } = await getWorldBook(worldId);
-        const entries = data?.entries ?? {};
-
-        const { messages, kept, skipped } = buildMessages({
-            character,
-            entries,
-            fields,
-            extraRequirement: config.extraRequirement,
-            worldBookName: worldLabel(config.worldBook),
-            autoPick: config.autoPick,
-            skipExisting: config.skipExisting,
-            systemPrompt: config.systemPrompt,
-        });
-
-        if (!messages) {
-            setStatus(`这些字段都写过了（${skipped.join('、')}）`, 'warn');
-            return;
-        }
-
-        setStatus(config.autoPick ? `模型判断中 · 候选 ${kept.length} 个字段` : `生成中 · ${kept.length} 个字段`, 'busy');
         const raw = await chatComplete({
             baseURL: config.baseURL,
             apiKey: state.apiKey,
@@ -356,23 +375,23 @@ async function onGenerate() {
             headers: headerMap,
         });
 
-        const parsed = extractJsonArray(raw);
-        const items = normalizeItems(parsed, kept, entries).map(item => ({ ...item, wrapTag: config.wrapTag !== false }));
-        state.items = items;
-        renderPreview();
+        const parsed = parseModulesOutput(raw);
+        const wanted = new Set(ids);
+        const kept = parsed.filter(item => wanted.has(item.moduleId));
+        const missing = ids.filter(id => !kept.some(item => item.moduleId === id));
 
-        if (items.length === 0) {
-            setStatus(config.autoPick ? '模型认为现有条目都够了，没有要改的' : '模型没返回可用条目', 'warn');
+        if (kept.length === 0) {
+            setStatus('模型没返回任何可用模块，检查提示词或换个模型', 'error');
             return;
         }
 
-        // 生成完先把设置区收起来，让人直接看到结果
-        collapseSetups();
-        $('#nsfw_gen_preview')?.scrollIntoView({ block: 'nearest' });
-
-        const missing = config.autoPick ? [] : kept.filter(field => !items.some(item => item.fieldKey === field.key));
-        const note = missing.length > 0 ? `，缺 ${missing.length} 条` : '';
-        setStatus(`生成 ${items.length} 条${note}${skipped.length > 0 ? `，跳过 ${skipped.length} 条已有` : ''}`, 'ok');
+        state.block = composeAppendBlock(kept);
+        renderBlock();
+        renderFinal();
+        setStatus(
+            `拿到 ${kept.length} 块${missing.length > 0 ? `，缺 ${missing.join('、')}` : ''} · 追加约 ${state.block.length} 字`,
+            'ok',
+        );
     } catch (error) {
         if (error?.name === 'AbortError') setStatus('已取消', 'warn');
         else if (error instanceof TypeError && /fetch/i.test(error.message)) setStatus('请求失败：接口可能不允许浏览器跨域（CORS）', 'error');
@@ -383,35 +402,37 @@ async function onGenerate() {
     }
 }
 
-async function onWrite() {
-    const character = snapshotCharacter();
-    if (!character) {
-        toast('warning', '先选中一张角色卡');
+async function onAppend() {
+    if (state.busy) return;
+    if (!state.config.worldBook) {
+        toast('warning', '先选世界书');
         return;
     }
-    const config = readForm();
-    state.config = config;
-    await saveConfig(config);
-
-    const picked = collectItems();
-    if (picked.length === 0) {
-        toast('warning', '没有勾选任何一条');
+    if (state.entryUid === null) {
+        toast('warning', '先选目标条目');
+        return;
+    }
+    const block = ($('#nsfw_gen_block')?.value ?? '').trim();
+    if (block === '') {
+        toast('warning', '没有可追加的内容');
         return;
     }
 
     setBusy(true, '写入');
-    setStatus('写入世界书…', 'busy');
+    setStatus('追加到条目…', 'busy');
     try {
-        const result = await writeItems({
-            worldBook: state.resolvedWorld || config.worldBook,
-            items: picked,
-            charName: character.name,
-            overwrite: true,
+        const result = await appendToEntry({
+            worldBook: $('#nsfw_gen_world')?.value ?? state.config.worldBook,
+            uid: state.entryUid,
+            block,
         });
-        state.items = [];
-        renderPreview();
-        setStatus(`收录完成：新增 ${result.added.length} · 更新 ${result.updated.length}`, 'ok');
-        toast('success', `已收录进《${worldLabel(config.worldBook)}》`);
+        state.entryContent = finalContentPreview();
+        state.block = '';
+        renderBlock();
+        renderFinal();
+        renderOriginal();
+        setStatus(`已追加 · 条目从 ${result.before} 字变成 ${result.after} 字`, 'ok');
+        toast('success', `已写入《${state.entryLabel}》`);
     } catch (error) {
         setStatus(`写入失败：${error.message}`, 'error');
         toast('error', `写入失败：${error.message}`);
@@ -445,31 +466,14 @@ async function onFetchModels() {
     }
 }
 
-function collapseSetups() {
-    for (const id of ['nsfw_gen_fields', 'nsfw_gen_setup', 'nsfw_gen_promptbox']) {
-        const el = document.getElementById(id);
-        if (el) el.open = false;
-    }
-}
-
 function openSetup(id) {
     const details = document.getElementById(id);
     if (details) details.open = true;
 }
 
-function buildFieldGroups() {
-    return TIERS.map(tier => `
-        <div class="nsfw-field-group">
-            <div class="nsfw-field-group-head mono">${tier.label}</div>
-            ${tier.fields.map(field => `
-                <label class="nsfw-field-row">
-                    <input id="nsfw_gen_field_${field.key}" type="checkbox" data-field="${field.key}">
-                    <span>${field.comment.replace(/^\[NSFW:[^\]]+\]\s*/, '')}</span>
-                </label>`).join('')}
-        </div>`).join('');
-}
+// ── 面板 ────────────────────────────────────────────
 
-function buildPanelHtml(config) {
+function buildPanelHtml() {
     return `
     <div class="inline-drawer nsfw-a24" id="nsfw_gen_panel">
         <div class="nsfw-top mono"><span>TAURITAVERN 出品</span><span>世界书补全</span></div>
@@ -479,23 +483,30 @@ function buildPanelHtml(config) {
 
         <div class="nsfw-door">
             <select id="nsfw_gen_world" aria-label="目标世界书"></select>
-            <button id="nsfw_gen_refresh" class="mono nsfw-tier-btn" title="刷新世界书列表" aria-label="刷新世界书列表">↻</button>
+            <button id="nsfw_gen_refresh" class="mono nsfw-tier-btn" title="刷新世界书" aria-label="刷新世界书">↻</button>
+        </div>
+        <div class="nsfw-door nsfw-door-entry">
+            <select id="nsfw_gen_entry" aria-label="目标条目"></select>
         </div>
 
-        <details class="nsfw-setup" id="nsfw_gen_fields">
-            <summary>字段 <span class="nsfw-setup-count" id="nsfw_gen_field_count"></span></summary>
+        <details class="nsfw-setup" id="nsfw_gen_orig_box">
+            <summary>目标条目原文</summary>
+            <div class="nsfw-orig" id="nsfw_gen_orig" data-empty="true">选一条条目后，这里显示它的原文。</div>
+        </details>
+
+        <details class="nsfw-setup" id="nsfw_gen_mods">
+            <summary>模块 <span class="nsfw-setup-count" id="nsfw_gen_mod_count">0 块</span></summary>
             <div class="nsfw-setup-body">
-                <label class="nsfw-check nsfw-autopick">
-                    <input id="nsfw_gen_autopick" type="checkbox">
-                    <span>让模型自己判断要改哪些（先看已有条目，只重写不合格的）</span>
-                </label>
                 <div class="nsfw-field-actions">
-                    <button id="nsfw_gen_fields_all" class="nsfw-mini mono" type="button">全选</button>
-                    <button id="nsfw_gen_fields_none" class="nsfw-mini mono" type="button">清空</button>
+                    <button id="nsfw_gen_mods_none" class="nsfw-mini mono" type="button">清空</button>
+                    <button id="nsfw_gen_prompt_reset" class="nsfw-mini mono" type="button">重拼提示词</button>
                 </div>
-                ${buildFieldGroups()}
+                ${buildModuleGroups()}
             </div>
         </details>
+
+        <div class="nsfw-sec"><span>提示词（可改）</span><span id="nsfw_gen_prompt_len">0 字</span></div>
+        <textarea id="nsfw_gen_prompt" class="nsfw-prompt" rows="10" spellcheck="false"></textarea>
 
         <details class="nsfw-setup" id="nsfw_gen_setup">
             <summary>接口设置</summary>
@@ -507,29 +518,29 @@ function buildPanelHtml(config) {
                 <label>上限 <input id="nsfw_gen_maxtokens" type="number" min="256" max="32000" step="256" value="4096"></label>
                 <label class="nsfw-textarea-row">标头 <textarea id="nsfw_gen_headers" rows="4" spellcheck="false" placeholder='JSON 对象，例如&#10;{"HTTP-Referer": "https://example.com"}'></textarea></label>
                 <div class="nsfw-field-actions"><button id="nsfw_gen_headers_fmt" class="nsfw-mini mono" type="button">格式化 JSON</button></div>
-                <label class="nsfw-check"><input id="nsfw_gen_skip" type="checkbox" checked> 跳过已收录的字段</label>
+                <label class="nsfw-textarea-row">系统 <textarea id="nsfw_gen_sysprompt" rows="5" placeholder="留空使用内置提示词"></textarea></label>
+                <div class="nsfw-field-actions"><button id="nsfw_gen_sysprompt_default" class="nsfw-mini mono" type="button">填入内置</button></div>
             </div>
         </details>
 
-        <details class="nsfw-setup" id="nsfw_gen_promptbox">
-            <summary>提示词</summary>
-            <div class="nsfw-setup-body">
-                <label>附加 <textarea id="nsfw_gen_extra" rows="2" placeholder="这次想强调什么，优先级最高"></textarea></label>
-                <label>系统 <textarea id="nsfw_gen_sysprompt" rows="6" placeholder="留空使用内置提示词"></textarea></label>
-                <div class="nsfw-field-actions">
-                    <button id="nsfw_gen_prompt_reset" class="nsfw-mini mono" type="button">填入内置提示词</button>
-                </div>
-            </div>
-        </details>
-
-        <div class="nsfw-sec"><span>PREVIEW 待收录</span><span id="nsfw_gen_count">0 待收录</span></div>
         <div id="nsfw_gen_status" class="nsfw-status"></div>
-        <div id="nsfw_gen_preview" class="nsfw-preview"></div>
+
+        <details class="nsfw-setup" id="nsfw_gen_result_box" open>
+            <summary>待追加内容</summary>
+            <div class="nsfw-setup-body">
+                <textarea id="nsfw_gen_block" class="nsfw-prompt nsfw-block" rows="8" spellcheck="false" data-empty="true" placeholder="生成后这里出现要追加的那一块，可以直接改"></textarea>
+            </div>
+        </details>
+
+        <details class="nsfw-setup">
+            <summary>写入后的完整条目</summary>
+            <div class="nsfw-orig" id="nsfw_gen_final" data-empty="true">生成后这里显示追加进条目后的完整样子。</div>
+        </details>
 
         <div class="nsfw-foot">
             <button id="nsfw_gen_clear" class="ghost mono" type="button">清空</button>
             <button id="nsfw_gen_generate" class="mono" type="button">生成</button>
-            <button id="nsfw_gen_write" class="solid mono" type="button" disabled>收录</button>
+            <button id="nsfw_gen_append" class="solid mono" type="button" disabled>追加</button>
         </div>
     </div>`;
 }
@@ -547,94 +558,124 @@ export async function mountPanel() {
     state.apiKey = await loadApiKey();
 
     const wrapper = document.createElement('div');
-    wrapper.innerHTML = buildPanelHtml(state.config);
-    const panel = wrapper.firstElementChild;
-    host.append(panel);
+    wrapper.innerHTML = buildPanelHtml();
+    host.append(wrapper.firstElementChild);
 
-    applyForm(state.config);
     renderCharacter();
-    renderPreview();
+    renderOriginal();
+    renderBlock();
+    renderFinal();
 
+    if ($('#nsfw_gen_base')) $('#nsfw_gen_base').value = state.config.baseURL;
+    if ($('#nsfw_gen_model')) $('#nsfw_gen_model').value = state.config.model;
+    if ($('#nsfw_gen_temp')) $('#nsfw_gen_temp').value = String(state.config.temperature);
+    if ($('#nsfw_gen_temp_val')) $('#nsfw_gen_temp_val').textContent = String(state.config.temperature);
+    if ($('#nsfw_gen_maxtokens')) $('#nsfw_gen_maxtokens').value = String(state.config.maxTokens);
+    if ($('#nsfw_gen_headers')) $('#nsfw_gen_headers').value = state.config.headers ?? '';
+    if ($('#nsfw_gen_sysprompt')) $('#nsfw_gen_sysprompt').value = state.config.systemPrompt ?? '';
     if ($('#nsfw_gen_key')) $('#nsfw_gen_key').value = state.apiKey;
 
-    $('#nsfw_gen_refresh')?.addEventListener('click', () => void refreshWorldBooks());
-    $('#nsfw_gen_generate')?.addEventListener('click', () => void onGenerate());
-    $('#nsfw_gen_write')?.addEventListener('click', () => void onWrite());
-    $('#nsfw_gen_models')?.addEventListener('click', () => void onFetchModels());
-    $('#nsfw_gen_clear')?.addEventListener('click', () => {
-        state.items = [];
-        renderPreview();
-        setStatus('', '');
-    });
-    $('#nsfw_gen_temp')?.addEventListener('input', event => {
-        const val = $('#nsfw_gen_temp_val');
-        if (val) val.textContent = event.target.value;
-    });
-    $('#nsfw_gen_key')?.addEventListener('change', async event => {
-        state.apiKey = event.target.value.trim();
-        await saveApiKey(state.apiKey);
-        setStatus('Key 已保存到本机', 'ok');
+    // 恢复勾选的模块
+    const savedModules = new Set(Array.isArray(state.config.modules) ? state.config.modules : []);
+    for (const module of MODULES) {
+        const el = $(`#nsfw_gen_mod_${module.id}`);
+        if (el) el.checked = savedModules.has(module.id);
+    }
+    syncModuleCount();
+
+    // 事件
+    $('#nsfw_gen_refresh')?.addEventListener('click', async () => {
+        await refreshWorldBooks();
+        const worldId = $('#nsfw_gen_world')?.value;
+        if (worldId) await loadEntries(worldId);
     });
     $('#nsfw_gen_world')?.addEventListener('change', async event => {
         state.config.worldBook = event.target.value;
         await saveConfig(state.config);
+        await loadEntries(event.target.value);
+    });
+    $('#nsfw_gen_entry')?.addEventListener('change', async event => {
+        const uid = Number(event.target.value);
+        if (!Number.isInteger(uid)) return;
+        selectEntry(uid);
+        state.config.entryUid = uid;
+        await saveConfig(state.config);
     });
 
-    // 单个字段勾选后同步档位块的状态
-    for (const field of ALL_FIELDS) {
-        $(`#nsfw_gen_field_${field.key}`)?.addEventListener('change', () => {
-            syncFieldCount();
+    for (const module of MODULES) {
+        $(`#nsfw_gen_mod_${module.id}`)?.addEventListener('change', async () => {
+            syncModuleCount();
+            refreshComposedPrompt({ force: true });
+            updatePromptLen();
+            await saveConfig(readForm());
         });
     }
-
-    $('#nsfw_gen_fields_all')?.addEventListener('click', () => {
-        for (const field of ALL_FIELDS) {
-            const el = $(`#nsfw_gen_field_${field.key}`);
-            if (el) el.checked = true;
-        }
-        syncFieldCount();
-    });
-    $('#nsfw_gen_fields_none')?.addEventListener('click', () => {
-        for (const field of ALL_FIELDS) {
-            const el = $(`#nsfw_gen_field_${field.key}`);
+    $('#nsfw_gen_mods_none')?.addEventListener('click', async () => {
+        for (const module of MODULES) {
+            const el = $(`#nsfw_gen_mod_${module.id}`);
             if (el) el.checked = false;
         }
-        syncFieldCount();
+        syncModuleCount();
+        refreshComposedPrompt({ force: true });
+        updatePromptLen();
+        await saveConfig(readForm());
     });
-    $('#nsfw_gen_autopick')?.addEventListener('change', () => {
-        syncAutoPickState();
-        syncFieldCount();
+    $('#nsfw_gen_prompt_reset')?.addEventListener('click', () => {
+        refreshComposedPrompt({ force: true });
+        updatePromptLen();
+        setStatus('已按当前勾选重拼提示词', 'ok');
     });
+
+    const promptEl = $('#nsfw_gen_prompt');
+    promptEl?.addEventListener('input', () => {
+        promptEl.dataset.dirty = 'true';
+        updatePromptLen();
+    });
+
+    $('#nsfw_gen_generate')?.addEventListener('click', () => void onGenerate());
+    $('#nsfw_gen_append')?.addEventListener('click', () => void onAppend());
+    $('#nsfw_gen_clear')?.addEventListener('click', () => {
+        state.block = '';
+        renderBlock();
+        renderFinal();
+        setStatus('', '');
+    });
+
+    $('#nsfw_gen_models')?.addEventListener('click', () => void onFetchModels());
     $('#nsfw_gen_headers_fmt')?.addEventListener('click', () => {
         const el = $('#nsfw_gen_headers');
         if (!el) return;
         try {
             const map = parseHeaders(el.value);
             el.value = JSON.stringify(map, null, 2);
-            state.config.headers = el.value;
-            void saveConfig(state.config);
             setStatus(`标头 ${Object.keys(map).length} 条，已格式化`, 'ok');
         } catch (error) {
             setStatus(error.message, 'error');
         }
     });
-    $('#nsfw_gen_prompt_reset')?.addEventListener('click', () => {
+    $('#nsfw_gen_sysprompt_default')?.addEventListener('click', async () => {
         const el = $('#nsfw_gen_sysprompt');
-        if (el) {
-            el.value = DEFAULT_SYSTEM_PROMPT;
-            setStatus('已填入内置提示词，可直接改', 'ok');
-        }
+        if (!el) return;
+        const { DEFAULT_SYSTEM_PROMPT } = await import('./prompt.js');
+        el.value = DEFAULT_SYSTEM_PROMPT;
+        setStatus('已填入内置系统提示词，可直接改', 'ok');
+    });
+    $('#nsfw_gen_key')?.addEventListener('change', async event => {
+        state.apiKey = event.target.value.trim();
+        await saveApiKey(state.apiKey);
+        setStatus('Key 已保存到本机', 'ok');
+    });
+    $('#nsfw_gen_temp')?.addEventListener('input', event => {
+        const val = $('#nsfw_gen_temp_val');
+        if (val) val.textContent = event.target.value;
     });
 
     const ctx = globalThis.SillyTavern?.getContext?.();
     if (ctx?.eventSource?.on && ctx?.eventTypes) {
         const onSwitch = () => {
             renderCharacter();
-            if (state.items.length > 0) {
-                state.items = [];
-                renderPreview();
-                setStatus('角色或聊天已切换，清空了待收录', 'warn');
-            }
+            refreshComposedPrompt({ force: true });
+            updatePromptLen();
         };
         for (const name of ['CHAT_CHANGED', 'CHARACTER_EDITED', 'CHARACTER_SELECTED']) {
             const type = ctx.eventTypes[name];
@@ -643,4 +684,14 @@ export async function mountPanel() {
     }
 
     await refreshWorldBooks();
+    const worldId = $('#nsfw_gen_world')?.value;
+    if (worldId) await loadEntries(worldId);
+    refreshComposedPrompt({ force: true });
+    updatePromptLen();
+}
+
+function updatePromptLen() {
+    const el = $('#nsfw_gen_prompt_len');
+    const ta = $('#nsfw_gen_prompt');
+    if (el && ta) el.textContent = `${ta.value.length} 字`;
 }

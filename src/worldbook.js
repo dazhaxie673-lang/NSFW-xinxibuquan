@@ -1,7 +1,5 @@
 /** 世界书读写：只走宿主已有的 /api/worldinfo/* 接口。 */
 
-import { ENTRY_TEMPLATE, TIER_ORDER } from './const.js';
-
 function headers() {
     const ctx = globalThis.SillyTavern?.getContext?.();
     return ctx?.getRequestHeaders?.() ?? { 'Content-Type': 'application/json' };
@@ -66,90 +64,56 @@ export async function saveWorldBook(name, data) {
     await postJson('/api/worldinfo/edit', { name, data });
 }
 
-/** 从 comment 里取指纹，例如 "[NSFW:轻] 敏感带 (erogenous_zones)" -> "erogenous_zones"。 */
-export function fingerprintOf(comment) {
-    const match = String(comment ?? '').match(/\(([a-z0-9_]+)\)\s*$/i);
-    return match ? match[1].toLowerCase() : '';
-}
-
-/** 在现有条目里找同一 field_key 的条目。 */
-export function findEntryByFieldKey(entries, fieldKey) {
-    for (const entry of Object.values(entries ?? {})) {
-        if (fingerprintOf(entry?.comment) === fieldKey) return entry;
-    }
-    return null;
-}
-
-/** 已存在哪些字段（用于"跳过已有"）。 */
-export function existingFieldKeys(entries) {
-    const out = new Set();
-    for (const entry of Object.values(entries ?? {})) {
-        const key = fingerprintOf(entry?.comment);
-        if (key) out.add(key);
-    }
-    return out;
-}
-
-export function nextUid(entries) {
-    const nums = Object.keys(entries ?? {})
-        .map(Number)
-        .filter(Number.isInteger);
-    return nums.length > 0 ? Math.max(...nums) + 1 : 0;
-}
-
-/** 把一条生成结果变成完整的 WorldInfoEntry。 */
-export function buildEntry(item, uid, charName) {
-    const order = TIER_ORDER[item.tier] ?? 100;
-    const content = item.wrapTag
-        ? `<nsfw_trait char="${charName}" type="${item.comment}">\n${item.content}\n</nsfw_trait>`
-        : item.content;
-    return {
-        ...structuredClone(ENTRY_TEMPLATE),
-        uid,
-        key: item.keys.length > 0 ? item.keys : ['NSFW', charName],
-        comment: `${item.comment} (${item.fieldKey})`,
-        content,
-        constant: Boolean(item.constant),
-        selective: false,
-        order,
-        position: Number.isInteger(item.position) ? item.position : 4,
-        depth: Number.isInteger(item.depth) ? item.depth : 4,
-        disable: false,
-        probability: 100,
-        useProbability: true,
-    };
+/** 条目在世界书面板里显示的名字。 */
+export function entryLabel(entry) {
+    const comment = String(entry?.comment ?? '').trim();
+    if (comment !== '') return comment;
+    const keys = Array.isArray(entry?.key) ? entry.key.filter(Boolean) : [];
+    if (keys.length > 0) return keys.join(' / ');
+    return `条目 ${entry?.uid ?? '?'}`;
 }
 
 /**
- * 写入：先拉最新快照，再合并，再整本写回。
- * 返回 { added: [], updated: [] }。
+ * 把 entries 摊平成可选列表，按世界书面板里的 order 排。
+ * @returns {Array<{ uid: number, label: string, content: string }>}
  */
-export async function writeItems({ worldBook, items, charName, overwrite = true }) {
+export function listEntries(data) {
+    const entries = data?.entries ?? {};
+    return Object.values(entries)
+        .filter(entry => entry && Number.isInteger(Number(entry.uid)))
+        .map(entry => ({
+            uid: Number(entry.uid),
+            label: entryLabel(entry),
+            content: String(entry.content ?? ''),
+        }))
+        .sort((a, b) => {
+            const orderA = Number(entries[String(a.uid)]?.order ?? 100);
+            const orderB = Number(entries[String(b.uid)]?.order ?? 100);
+            return orderA - orderB || a.label.localeCompare(b.label, 'zh');
+        });
+}
+
+/**
+ * 往指定条目的 content 末尾追加一块内容，不新建条目、不覆盖原文。
+ * 写入前重新读一次世界书，避免盖掉这期间在宿主里做的其它修改。
+ * @returns {Promise<{ uid: number, before: number, after: number }>}
+ */
+export async function appendToEntry({ worldBook, uid, block }) {
     if (!worldBook) throw new Error('没有选择世界书');
-    if (items.length === 0) throw new Error('没有勾选任何条目');
+    if (!Number.isInteger(Number(uid))) throw new Error('没有选择目标条目');
+    const text = String(block ?? '').trim();
+    if (text === '') throw new Error('没有可追加的内容');
 
     const { data } = await getWorldBook(worldBook);
-    data.entries = data.entries ?? {};
+    const entries = data?.entries ?? {};
+    const key = String(uid);
+    const entry = entries[key];
+    if (!entry) throw new Error(`世界书里已经没有 uid=${uid} 的条目了，刷新后重选`);
 
-    const added = [];
-    const updated = [];
-
-    for (const item of items) {
-        const existing = findEntryByFieldKey(data.entries, item.fieldKey);
-        if (existing) {
-            if (!overwrite) continue;
-            const uid = Number(existing.uid ?? 0);
-            const merged = buildEntry(item, uid, charName);
-            // 保留用户在世界书里手改过的其它属性（触发概率、分组、递归开关等）
-            data.entries[String(uid)] = { ...existing, ...merged, uid };
-            updated.push(item.fieldKey);
-        } else {
-            const uid = nextUid(data.entries);
-            data.entries[String(uid)] = buildEntry(item, uid, charName);
-            added.push(item.fieldKey);
-        }
-    }
+    const before = String(entry.content ?? '');
+    const joined = before.trimEnd() === '' ? text : `${before.trimEnd()}\n\n${text}`;
+    entries[key] = { ...entry, content: joined };
 
     await saveWorldBook(worldBook, data);
-    return { added, updated };
+    return { uid: Number(uid), before: before.length, after: joined.length };
 }

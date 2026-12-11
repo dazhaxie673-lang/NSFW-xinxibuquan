@@ -555,4 +555,66 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     border-left: 2px solid var(--a24-rule);
     padding-left: 8px;
 }
+
+/* ── 条目选择 / 提示词 / 原文 ─────────────── */
+
+#nsfw_gen_panel .nsfw-door-entry {
+    margin-top: 6px;
+    padding-top: 0;
+    border-top: none;
+}
+
+#nsfw_gen_panel .nsfw-door-entry select {
+    flex: 1;
+    max-width: none;
+}
+
+#nsfw_gen_panel #nsfw_gen_mods .nsfw-setup-body {
+    /* 18 个模块摊开会把大输入栏顶出屏幕，这里自己滚 */
+    max-height: 260px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+}
+
+#nsfw_gen_panel .nsfw-prompt {
+    width: 100%;
+    min-height: 190px;
+    margin-top: 8px;
+    padding: 10px 10px;
+    font-family: inherit;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--a24-i2);
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--a24-rule);
+    border-radius: 0;
+    resize: vertical;
+}
+
+#nsfw_gen_panel .nsfw-prompt:focus {
+    outline: none;
+    border-color: rgba(242, 240, 234, 0.35);
+    color: var(--a24-screen);
+}
+
+#nsfw_gen_panel .nsfw-block {
+    min-height: 120px;
+    margin-top: 0;
+}
+
+#nsfw_gen_panel .nsfw-orig {
+    max-height: 260px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: var(--a24-i2);
+    padding: 10px 0 4px;
+}
+
+#nsfw_gen_panel .nsfw-orig[data-empty='true'] {
+    color: var(--a24-i3);
+}
 `;
