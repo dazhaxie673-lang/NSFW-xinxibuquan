@@ -14,8 +14,7 @@ function authHeaders(apiKey) {
 }
 
 /**
- * 解析自定义标头：一行一个 `Name: value`，`#` 开头是注释。
- * 非法名字直接丢掉，别因为一个错字把整个请求弄崩。
+ * 兼容旧配置的行解析器：一行一个 `Name: value`，`#` 开头是注释。
  * @param {string} text
  * @returns {Record<string, string>}
  */
@@ -40,9 +39,53 @@ export function parseHeaderLines(text) {
 }
 
 /**
+ * 解析自定义标头。默认格式是 JSON 对象：
+ *   {"HTTP-Referer": "https://example.com", "X-Api-Key": "sk-1"}
+ * 为了兼容旧配置，也接受一行一个 `Name: value` 的写法。
+ * @param {string} text
+ * @returns {Record<string, string>}
+ */
+export function parseHeaders(text) {
+    const raw = String(text ?? '').trim();
+    if (raw === '') return {};
+
+    if (raw.startsWith('{') || raw.startsWith('[')) {
+        let parsed;
+        try {
+            parsed = JSON.parse(raw);
+        } catch (error) {
+            throw new Error(`标头 JSON 格式有误：${error.message}`);
+        }
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            throw new Error('标头必须是 JSON 对象，例如 {"X-Api-Key":"sk-1"}');
+        }
+        const out = {};
+        for (const [rawName, rawValue] of Object.entries(parsed)) {
+            const name = String(rawName).trim();
+            if (name === '') continue;
+            if (rawValue !== null && typeof rawValue === 'object') {
+                throw new Error(`标头「${name}」的值必须是字符串`);
+            }
+            const value = String(rawValue ?? '').trim();
+            if (value === '') continue;
+            try {
+                new Headers([[name, value]]);
+            } catch {
+                throw new Error(`标头名不合法：${name}`);
+            }
+            out[name] = value;
+        }
+        return out;
+    }
+
+    return parseHeaderLines(raw);
+}
+
+/**
  * 调一次补全，返回纯文本。
  * @param {{ baseURL: string, apiKey: string, model: string, temperature?: number,
- *           maxTokens?: number, messages: Array<{role:string,content:string}>, signal?: AbortSignal }} options
+ *           maxTokens?: number, messages: Array<{role:string,content:string}>,
+ *           signal?: AbortSignal, headers?: Record<string,string> }} options
  */
 export async function chatComplete({ baseURL, apiKey, model, temperature, maxTokens, messages, signal, headers }) {
     if (!String(model ?? '').trim()) throw new Error('请先填写模型名');
@@ -75,7 +118,6 @@ export async function chatComplete({ baseURL, apiKey, model, temperature, maxTok
     const content = data?.choices?.[0]?.message?.content;
     if (typeof content === 'string' && content.trim() !== '') return content;
 
-    // 有些网关把内容放在 reasoning / 数组里
     const alt = data?.choices?.[0]?.text;
     if (typeof alt === 'string' && alt.trim() !== '') return alt;
     throw new Error('接口没有返回可用的文本内容');
@@ -108,7 +150,6 @@ export function extractJsonArray(text) {
     try {
         return JSON.parse(slice);
     } catch {
-        // 去掉对象/数组末尾的尾随逗号后重试
         const cleaned = slice.replace(/,(\s*[}\]])/g, '$1');
         return JSON.parse(cleaned);
     }

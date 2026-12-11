@@ -220,6 +220,34 @@ export const PANEL_CSS = `/* A24 · 黑场 + 片名巨字 + 等宽元数据。�
     color: var(--a24-i2);
 }
 
+#nsfw_gen_panel .nsfw-setup-body > label.nsfw-textarea-row {
+    align-items: start;
+}
+
+#nsfw_gen_panel .nsfw-setup-body > label.nsfw-check {
+    display: flex;
+    grid-template-columns: none;
+    align-items: center;
+    gap: 8px;
+}
+
+#nsfw_gen_panel .nsfw-setup-body > label.nsfw-check input {
+    flex: none;
+    width: auto;
+}
+
+#nsfw_gen_panel .nsfw-setup-body textarea#nsfw_gen_headers {
+    font-family: ui-monospace, "SF Mono", "Courier New", monospace;
+    font-size: 10.5px;
+    line-height: 1.5;
+    border: 1px solid var(--a24-rule);
+    border-radius: 0;
+    padding: 6px 8px;
+    min-height: 86px;
+    width: 100%;
+    resize: vertical;
+}
+
 #nsfw_gen_panel .nsfw-setup-body input[type='range'] {
     border-bottom: none;
     padding: 0;

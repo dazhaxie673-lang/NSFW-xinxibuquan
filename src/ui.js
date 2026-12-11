@@ -1,7 +1,7 @@
 /** 设置面板与预览 UI —— A24 版式（黑场 / 片名巨字 / 等宽元数据）。 */
 
 import { DEFAULT_CONFIG, EXT_ID, TIER_LABEL } from './const.js';
-import { chatComplete, extractJsonArray, listModels, parseHeaderLines } from './llm.js';
+import { chatComplete, extractJsonArray, listModels, parseHeaders } from './llm.js';
 import { DEFAULT_SYSTEM_PROMPT, buildMessages, normalizeItems, snapshotCharacter } from './prompt.js';
 import { ALL_FIELDS, TIERS, fieldsOfTiers } from './schema.js';
 import { loadApiKey, loadConfig, saveApiKey, saveConfig } from './store.js';
@@ -321,6 +321,15 @@ async function onGenerate() {
 
     const fields = config.autoPick ? ALL_FIELDS : ALL_FIELDS.filter(field => config.fields.includes(field.key));
 
+    let headerMap = {};
+    try {
+        headerMap = parseHeaders(config.headers);
+    } catch (error) {
+        setStatus(error.message, 'error');
+        openSetup('nsfw_gen_setup');
+        return;
+    }
+
     state.controller = new AbortController();
     setBusy(true, '0s');
     setStatus('读取世界书…', 'busy');
@@ -356,7 +365,7 @@ async function onGenerate() {
             maxTokens: config.maxTokens,
             messages,
             signal: state.controller.signal,
-            headers: parseHeaderLines(config.headers),
+            headers: headerMap,
         });
 
         const parsed = extractJsonArray(raw);
@@ -423,7 +432,7 @@ async function onFetchModels() {
     const config = readForm();
     try {
         setStatus('拉取模型列表…', 'busy');
-        const models = await listModels(config.baseURL, state.apiKey, parseHeaderLines(config.headers));
+        const models = await listModels(config.baseURL, state.apiKey, parseHeaders(config.headers));
         const modelInput = $('#nsfw_gen_model');
         if (models.length > 0 && modelInput) {
             const listId = 'nsfw_gen_model_list';
@@ -500,7 +509,8 @@ function buildPanelHtml(config) {
                 <label class="wide">模型 <input id="nsfw_gen_model" type="text" placeholder="model-name"><button id="nsfw_gen_models" class="nsfw-mini" type="button">拉取</button></label>
                 <label>温度 <input id="nsfw_gen_temp" type="range" min="0" max="1.4" step="0.05" value="0.85"><span id="nsfw_gen_temp_val" class="mono" style="font-size:9px">0.85</span></label>
                 <label>上限 <input id="nsfw_gen_maxtokens" type="number" min="256" max="32000" step="256" value="4096"></label>
-                <label>标头 <textarea id="nsfw_gen_headers" rows="2" placeholder="一行一个，例如&#10;X-Api-Key: sk-xxx&#10;HTTP-Referer: https://example.com"></textarea></label>
+                <label class="nsfw-textarea-row">标头 <textarea id="nsfw_gen_headers" rows="4" spellcheck="false" placeholder='JSON 对象，例如&#10;{"HTTP-Referer": "https://example.com"}'></textarea></label>
+                <div class="nsfw-field-actions"><button id="nsfw_gen_headers_fmt" class="nsfw-mini mono" type="button">格式化 JSON</button></div>
                 <label class="nsfw-check"><input id="nsfw_gen_skip" type="checkbox" checked> 跳过已收录的字段</label>
             </div>
         </details>
@@ -614,6 +624,19 @@ export async function mountPanel() {
     $('#nsfw_gen_autopick')?.addEventListener('change', () => {
         syncAutoPickState();
         syncFieldCount();
+    });
+    $('#nsfw_gen_headers_fmt')?.addEventListener('click', () => {
+        const el = $('#nsfw_gen_headers');
+        if (!el) return;
+        try {
+            const map = parseHeaders(el.value);
+            el.value = JSON.stringify(map, null, 2);
+            state.config.headers = el.value;
+            void saveConfig(state.config);
+            setStatus(`标头 ${Object.keys(map).length} 条，已格式化`, 'ok');
+        } catch (error) {
+            setStatus(error.message, 'error');
+        }
     });
     $('#nsfw_gen_prompt_reset')?.addEventListener('click', () => {
         const el = $('#nsfw_gen_sysprompt');

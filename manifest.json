@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "a24.css",
     "author": "dazhaxie673-lang",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "description": "选择世界书 + 自定义 OpenAI 兼容 API，自动为当前角色生成 NSFW 设定并写入世界书。",
     "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
 }
