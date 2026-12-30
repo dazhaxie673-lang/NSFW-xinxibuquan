@@ -58,6 +58,40 @@ export const GROUP_TRIGGER_KEYWORDS = {
     vibe: ['喘', '哼', '哭腔', '求', '床', '抱上', '姿势', '高潮', '颤抖', '事后', '清理', '穿衣'],
 };
 
+/** 5 款精选中文排版字体方案（跨 Android / iOS / PC 自动加载 WebFont 并带本地优雅回退） */
+export const FONT_PRESETS = [
+    {
+        id: 'wenkai',
+        label: '霞鹜文楷',
+        tag: '温润手札',
+        desc: '带钢笔手写温度与呼吸感的现代文楷，读私房独白最有活人亲昵感。',
+    },
+    {
+        id: 'notoserif',
+        label: '思源宋体',
+        tag: '清冷书卷',
+        desc: '端庄克制的现代文学衬线体，适合外冷内热、精装小说质感。',
+    },
+    {
+        id: 'xiaowei',
+        label: '小薇簪花',
+        tag: '古典秀丽',
+        desc: '站酷小薇柳叶纤秀标题配温润宋体正文，古风与奇幻角色极出彩。',
+    },
+    {
+        id: 'mincho',
+        label: '复古明朝',
+        tag: '暗夜情书',
+        desc: '日式明朝铅字韵味，冷艳细腻，适合禁欲反差与电影感叙事。',
+    },
+    {
+        id: 'yuanrun',
+        label: '柔润圆黑',
+        tag: '软糯清晰',
+        desc: '笔画末端圆润柔和无棱角，在手机小屏上格外清晰软糯。',
+    },
+];
+
 export const DEFAULT_INTIMATE_TRIGGER_KEYS = [
     '亲吻', '接吻', '吻', '拥抱', '抱紧', '喘息', '耳根', '脖颈', '锁骨',
     '衣领', '脱', '床', '贴近', '体温', '胸', '腰', '腿', '足', '脚', '抚摸', '指尖', '滚烫', '潮红',
@@ -83,6 +117,8 @@ export const DEFAULT_CONFIG = {
     companionKeys: DEFAULT_INTIMATE_TRIGGER_KEYS.join(', '),
     /** 'darkroom' (绯夜暗香) | 'manuscript' (暖玉信笺) */
     theme: 'darkroom',
+    /** 字体预设：'wenkai' | 'notoserif' | 'xiaowei' | 'mincho' | 'yuanrun' */
+    fontPreset: 'wenkai',
     /** 用户上次填写的本次倾向与自定义额外部位 */
     tendency: '',
     customParts: '',

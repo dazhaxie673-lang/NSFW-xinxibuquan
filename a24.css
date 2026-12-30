@@ -1,6 +1,10 @@
 /**
- * 私密自述补全 · 绯夜暗香 / 暖玉信笺 样式表
- * 移动端优先设计：呼吸感留白、触控胶囊部位选择、零工程杂讯、单手顺滑操作。
+ * 私密自述补全 · 绯夜暗香 / 暖玉信笺 样式表 (v2.1)
+ * 专为手机端酒馆深度适配：
+ * 1. 插件整体与单卡长度严格受控，超出自动呈底部渐隐遮罩 + 「⌄ 继续向下拉」视觉引导；
+ * 2. 底部主动作坞与卡片操作栏常驻固定，任何按钮绝不被长条目顶出或隐藏；
+ * 3. 条目名、角色名与按钮文案超长时自动按档位缩小字号并多行折行在框内，零横向溢出；
+ * 4. 内置 5 套精选中文美学字体实时切换。
  */
 
 .nsfw-root,
@@ -12,7 +16,7 @@
     --nsfw-border: #38282F;
     --nsfw-border-strong: #9E4F59;
     --nsfw-ink: #F6ECE9;
-    --nsfw-ink-soft: #DFCECA;
+    --nsfw-ink-soft: #E3D3CF;
     --nsfw-muted: #A99197;
     --nsfw-accent: #D4666F;
     --nsfw-accent-hover: #E0757E;
@@ -35,7 +39,7 @@
     --nsfw-border: #E3D3CA;
     --nsfw-border-strong: #B94E58;
     --nsfw-ink: #271B1E;
-    --nsfw-ink-soft: #463338;
+    --nsfw-ink-soft: #433035;
     --nsfw-muted: #826A70;
     --nsfw-accent: #C04B56;
     --nsfw-accent-hover: #AC3E48;
@@ -48,6 +52,33 @@
     --nsfw-danger: #C53D49;
     --nsfw-shadow: 0 18px 48px rgba(45, 24, 30, 0.16);
     color-scheme: light;
+}
+
+/* ── 5 套精选中文美学字体变量 ─────────────────── */
+.nsfw-root,
+.nsfw-root[data-nsfw-font="wenkai"] {
+    --nsfw-font-ui: "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif SC", "Noto Serif CJK SC", serif;
+    --nsfw-font-title: "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
+}
+
+.nsfw-root[data-nsfw-font="notoserif"] {
+    --nsfw-font-ui: "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+    --nsfw-font-title: "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+}
+
+.nsfw-root[data-nsfw-font="xiaowei"] {
+    --nsfw-font-ui: "Noto Serif SC", "Noto Serif CJK SC", "LXGW WenKai Screen", "Songti SC", serif;
+    --nsfw-font-title: "ZCOOL XiaoWei", "LXGW WenKai Screen", "Noto Serif SC", "Noto Serif CJK SC", serif;
+}
+
+.nsfw-root[data-nsfw-font="mincho"] {
+    --nsfw-font-ui: "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif SC", "Noto Serif CJK SC", serif;
+    --nsfw-font-title: "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Noto Serif SC", serif;
+}
+
+.nsfw-root[data-nsfw-font="yuanrun"] {
+    --nsfw-font-ui: "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+    --nsfw-font-title: "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", sans-serif;
 }
 
 .nsfw-root,
@@ -65,50 +96,59 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     overflow: hidden;
 }
 
+.nsfw-root,
+.nsfw-root button,
+.nsfw-root input,
+.nsfw-root select,
+.nsfw-root textarea {
+    font-family: var(--nsfw-font-ui) !important;
+}
+
 .nsfw-root {
-    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     color: var(--nsfw-ink);
-    line-height: 1.55;
+    line-height: 1.56;
     min-width: 0;
     max-width: 100%;
     -webkit-tap-highlight-color: transparent;
 }
 
-/* ── 宿主内联扩展抽屉 ───────────────────────── */
+/* ── 宿主内联扩展抽屉：严格限高 + 中部渐隐滚动 + 底部固定动作坞 ── */
 #nsfw_gen_panel {
     min-width: 0;
     max-width: 100%;
 }
 
 #nsfw_gen_panel .nsfw-drawer-body {
+    padding: 0 !important;
+    margin-top: 6px;
+    background: transparent;
+    border: none;
+    min-width: 0;
+    max-width: 100%;
+}
+
+#nsfw_gen_panel .nsfw-plugin-frame {
     background: var(--nsfw-bg);
     border: 1px solid var(--nsfw-border);
     border-radius: 14px;
-    padding: 12px;
-    margin-top: 6px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    /* 严格限制整个插件框在屏幕内的最大高度，绝不无限拉长把按钮顶走 */
+    max-height: min(74dvh, 630px);
     min-width: 0;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow: hidden;
 }
 
 .nsfw-top-strip {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 2px 2px 4px;
-}
-
-.nsfw-top-tagline {
-    font-size: 12.5px;
-    color: var(--nsfw-muted);
+    gap: 6px;
+    flex-shrink: 0;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .nsfw-top-btns {
@@ -118,24 +158,159 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     flex-shrink: 0;
 }
 
+.nsfw-font-select {
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border: 1px solid var(--nsfw-border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    min-height: 32px;
+    font-size: 12.5px;
+    max-width: 158px;
+    min-width: 0;
+    cursor: pointer;
+    text-overflow: ellipsis;
+}
+
+/* ── 滚动容器与底部渐隐下拉引导 (Scrollability Affordance Fade) ── */
+.nsfw-drawer-scroll-shell,
+.nsfw-sidebar-scroll-shell,
+.nsfw-stage-panels-wrap,
+.oui-prose-wrap,
+.nsfw-original-wrap {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+}
+
+.nsfw-drawer-scroll-shell,
+.nsfw-sidebar-scroll-shell,
+.nsfw-stage-panels-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.nsfw-drawer-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 2px;
+    padding-bottom: 14px;
+    overscroll-behavior: contain;
+}
+
+/* 细窄精致滚动条，避免粗重灰条破坏私房手札质感 */
+.nsfw-root * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--nsfw-border) transparent;
+}
+
+.nsfw-root *::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.nsfw-root *::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.nsfw-root *::-webkit-scrollbar-thumb {
+    background: var(--nsfw-border);
+    border-radius: 999px;
+}
+
+/* 当下方还有内容时，对内容底部施加柔和渐隐遮罩 */
+.nsfw-fade-scroller.has-more-bottom {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 38px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 38px), transparent 100%);
+}
+
+.nsfw-fade-scroller.has-more-top.has-more-bottom {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 38px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 38px), transparent 100%);
+}
+
+.nsfw-fade-scroller.has-more-top:not(.has-more-bottom) {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
+}
+
+/* 渐隐边缘极简呼吸下拉微光提示（贴底不挡上方卡片按钮，滚到底自动消隐） */
+.nsfw-fade-cue {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 22px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    z-index: 3;
+}
+
+.nsfw-fade-cue > span {
+    font-size: 10.5px;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nsfw-bg) 86%, transparent);
+    color: var(--nsfw-gold);
+    opacity: 0.88;
+}
+
+.is-scrollable-more > .nsfw-fade-cue {
+    opacity: 1;
+}
+
+/* ── 底部常驻动作坞：确保按钮永远在插件框底部可见，绝不被隐藏 ── */
+.nsfw-sticky-dock {
+    flex-shrink: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    z-index: 5;
+}
+
+.nsfw-dock-row {
+    display: flex;
+    align-items: stretch;
+    gap: 7px;
+    min-width: 0;
+}
+
 /* ── 三步卡片 ───────────────────────────────── */
 .nsfw-step-card {
     background: var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
     border-radius: 13px;
-    padding: 12px;
+    padding: 11px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     min-width: 0;
     max-width: 100%;
+    flex-shrink: 0;
 }
 
 .nsfw-step-head {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
+    flex-wrap: wrap;
 }
 
 .nsfw-step-num {
@@ -153,7 +328,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 }
 
 .nsfw-step-title {
-    font-size: 14px;
+    font-family: var(--nsfw-font-title) !important;
+    font-size: 14.5px;
     font-weight: 600;
     color: var(--nsfw-ink);
     flex: 1;
@@ -163,7 +339,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .nsfw-head-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     flex-shrink: 0;
 }
 
@@ -176,7 +352,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     font-weight: 500;
 }
 
-/* ── 表单与下拉选择 ─────────────────────────── */
+/* ── 自适应世界书 & 角色名框（超长自动缩小字号 + 多行完整折行在框内） ── */
 .nsfw-select-stack {
     display: flex;
     flex-direction: column;
@@ -199,11 +375,76 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-muted);
 }
 
-.nsfw-field-row > .nsfw-select {
+.nsfw-adaptive-select-wrap {
+    position: relative;
     flex: 1 1 0%;
-    width: 0;
+    min-width: 0;
+    max-width: 100%;
 }
 
+.nsfw-adaptive-select-display {
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 10px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nsfw-adaptive-select-wrap:focus-within .nsfw-adaptive-select-display {
+    border-color: var(--nsfw-border-strong);
+    box-shadow: 0 0 0 2px var(--nsfw-accent-soft);
+}
+
+.nsfw-adaptive-select-text {
+    flex: 1 1 0%;
+    min-width: 0;
+    color: var(--nsfw-ink);
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    line-height: 1.36;
+    font-size: 14px;
+}
+
+.nsfw-adaptive-select-text[data-name-tier="mid"] {
+    font-size: 13px;
+}
+
+.nsfw-adaptive-select-text[data-name-tier="long"] {
+    font-size: 12px;
+    line-height: 1.34;
+}
+
+.nsfw-adaptive-select-text[data-name-tier="xlong"] {
+    font-size: 11.4px;
+    line-height: 1.32;
+}
+
+.nsfw-select-caret {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--nsfw-muted);
+}
+
+.nsfw-native-select-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    margin: 0;
+    border: none;
+    font-size: 16px;
+}
+
+/* ── 常规表单输入 ───────────────────────────── */
 .nsfw-field-label {
     font-size: 12.5px;
     color: var(--nsfw-muted);
@@ -219,7 +460,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-ink);
     border: 1px solid var(--nsfw-border);
     border-radius: 10px;
-    font-family: inherit;
     font-size: 13.5px;
     transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -236,12 +476,12 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .nsfw-textarea {
     padding: 9px 11px;
-    line-height: 1.62;
+    line-height: 1.64;
     resize: vertical;
 }
 
 .nsfw-tendency-ta {
-    min-height: 64px;
+    min-height: 62px;
 }
 
 .nsfw-select:focus,
@@ -264,20 +504,19 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: 1px solid var(--nsfw-border);
     border-radius: 8px;
     padding: 4px 10px;
-    font-family: inherit;
     font-size: 12px;
     min-height: 30px;
-    max-width: 220px;
+    max-width: 100%;
     min-width: 0;
     text-overflow: ellipsis;
 }
 
-/* ── 第一人称 MD 智能判定条 ─────────────────── */
+/* ── 第一人称 MD 智能判定条 & 限高渐隐原文预览 ─ */
 .nsfw-format-box {
     background: var(--nsfw-surface);
     border: 1px solid var(--nsfw-border);
     border-radius: 10px;
-    padding: 9px 11px;
+    padding: 9px 10px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -322,18 +561,20 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     background: var(--nsfw-bg);
     border: 1px solid var(--nsfw-border);
     border-radius: 9px;
-    padding: 9px 11px;
-    max-height: 180px;
+    padding: 9px 11px 16px;
+    max-height: 150px;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .nsfw-original-pre {
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
-    font-family: inherit;
+    overflow-wrap: anywhere;
+    font-family: var(--nsfw-font-ui) !important;
     font-size: 12.5px;
-    line-height: 1.65;
+    line-height: 1.66;
     color: var(--nsfw-ink-soft);
 }
 
@@ -341,7 +582,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .nsfw-parts-container {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
 }
 
 .nsfw-part-group {
@@ -375,9 +616,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     background: var(--nsfw-surface);
     color: var(--nsfw-ink-soft);
     border-radius: 999px;
-    padding: 6px 13px;
-    min-height: 35px;
-    font-family: inherit;
+    padding: 6px 12px;
+    min-height: 34px;
     font-size: 13px;
     cursor: pointer;
     display: inline-flex;
@@ -417,27 +657,45 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     transform: scale(1.2);
 }
 
-.nsfw-custom-part-row {
-    margin-top: 2px;
-}
-
-/* ── 按钮体系 ───────────────────────────────── */
-.nsfw-btn {
+/* ── 按钮体系：彻底允许超长名字缩字号并自动折行在按钮框内！ ── */
+.nsfw-root .nsfw-btn {
     appearance: none;
     border-radius: 11px;
-    padding: 10px 16px;
+    padding: 8px 13px;
     min-height: 44px;
-    font-family: inherit;
+    height: auto !important;
+    max-width: 100%;
     font-size: 14px;
     font-weight: 600;
+    line-height: 1.34;
+    text-align: center;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     border: 1px solid transparent;
+    /* 严禁 nowrap 撑破按钮左右边框！长角色名自动温和换行收在框内 */
+    white-space: normal !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
     transition: background 0.16s ease, border-color 0.16s ease, opacity 0.16s ease, transform 0.1s ease;
-    white-space: nowrap;
+}
+
+.nsfw-root .nsfw-btn[data-name-tier="mid"] {
+    font-size: 13.2px;
+}
+
+.nsfw-root .nsfw-btn[data-name-tier="long"] {
+    font-size: 12.2px;
+    line-height: 1.3;
+    padding: 7px 10px;
+}
+
+.nsfw-root .nsfw-btn[data-name-tier="xlong"] {
+    font-size: 11.4px;
+    line-height: 1.28;
+    padding: 7px 9px;
 }
 
 .nsfw-btn:active:not(:disabled) {
@@ -450,36 +708,38 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 }
 
 .nsfw-btn-primary {
-    background: var(--nsfw-accent);
-    color: var(--nsfw-accent-ink);
-    border-color: var(--nsfw-accent);
-    box-shadow: 0 6px 18px var(--nsfw-accent-soft);
+    background: var(--nsfw-accent) !important;
+    color: var(--nsfw-accent-ink) !important;
+    border-color: var(--nsfw-accent) !important;
+    box-shadow: 0 5px 16px var(--nsfw-accent-soft);
 }
 
 .nsfw-btn-primary:hover:not(:disabled) {
-    background: var(--nsfw-accent-hover);
+    background: var(--nsfw-accent-hover) !important;
 }
 
 .nsfw-btn-ghost {
-    background: var(--nsfw-surface);
-    color: var(--nsfw-ink);
-    border-color: var(--nsfw-border);
+    background: var(--nsfw-surface) !important;
+    color: var(--nsfw-ink) !important;
+    border-color: var(--nsfw-border) !important;
 }
 
 .nsfw-btn-ghost:hover:not(:disabled) {
-    background: var(--nsfw-surface-hover);
+    background: var(--nsfw-surface-hover) !important;
 }
 
 .nsfw-btn-danger {
-    background: rgba(224, 108, 117, 0.16);
-    color: var(--nsfw-danger);
-    border-color: rgba(224, 108, 117, 0.45);
+    background: rgba(224, 108, 117, 0.16) !important;
+    color: var(--nsfw-danger) !important;
+    border-color: rgba(224, 108, 117, 0.45) !important;
+    flex-shrink: 0;
 }
 
 .nsfw-btn-compact {
-    min-height: 38px;
-    padding: 7px 14px;
-    font-size: 13px;
+    min-height: 38px !important;
+    padding: 7px 13px !important;
+    font-size: 13px !important;
+    flex-shrink: 0;
 }
 
 .nsfw-chip-btn,
@@ -489,9 +749,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-ink-soft);
     border: 1px solid var(--nsfw-border);
     border-radius: 999px;
-    padding: 5px 12px;
-    min-height: 32px;
-    font-family: inherit;
+    padding: 5px 11px;
+    min-height: 31px;
     font-size: 12.5px;
     cursor: pointer;
     display: inline-flex;
@@ -528,7 +787,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: none;
     padding: 4px 6px;
     color: var(--nsfw-muted);
-    font-family: inherit;
     font-size: 12px;
     cursor: pointer;
     border-radius: 6px;
@@ -542,8 +800,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .nsfw-close-btn {
     appearance: none;
-    width: 34px;
-    height: 34px;
+    width: 33px;
+    height: 33px;
     border-radius: 999px;
     border: 1px solid var(--nsfw-border);
     background: var(--nsfw-surface);
@@ -556,30 +814,28 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     flex-shrink: 0;
 }
 
-.nsfw-close-btn:hover {
-    background: var(--nsfw-surface-hover);
-    color: var(--nsfw-ink);
-}
-
 .nsfw-generate-row {
     display: flex;
     gap: 8px;
+    min-width: 0;
 }
 
-.nsfw-generate-btn {
-    flex: 1;
+.nsfw-generate-btn,
+.nsfw-write-main {
+    flex: 1 1 0%;
     min-width: 0;
 }
 
 /* ── 状态提示条 ─────────────────────────────── */
 .nsfw-status {
-    font-size: 12.5px;
-    padding: 8px 12px;
-    border-radius: 10px;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 9px;
     background: var(--nsfw-surface);
     border: 1px solid var(--nsfw-border);
     color: var(--nsfw-ink-soft);
-    line-height: 1.45;
+    line-height: 1.42;
+    word-break: break-word;
 }
 
 .nsfw-status[data-tone="busy"] {
@@ -604,12 +860,13 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: 1px solid var(--nsfw-border);
     border-radius: 13px;
     overflow: hidden;
+    flex-shrink: 0;
 }
 
 .nsfw-adv-summary {
     list-style: none;
     cursor: pointer;
-    padding: 11px 13px;
+    padding: 10px 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -629,21 +886,22 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-width: 52%;
+    max-width: 48%;
 }
 
 .nsfw-adv-body {
-    padding: 4px 13px 14px;
+    padding: 4px 12px 13px;
     border-top: 1px solid var(--nsfw-border);
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 10px;
 }
 
 .nsfw-stack-field {
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
 }
 
 .nsfw-check-line {
@@ -668,17 +926,18 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
 }
 
 .nsfw-inline-row > .nsfw-input,
 .nsfw-profile-bar > .nsfw-select {
-    flex: 1;
+    flex: 1 1 0%;
     min-width: 0;
 }
 
 .nsfw-two-col {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
 }
 
@@ -687,6 +946,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    flex-wrap: wrap;
 }
 
 .nsfw-help-note {
@@ -731,23 +991,27 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .nsfw-result-shell {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
     min-height: 0;
+    min-width: 0;
 }
 
 .nsfw-inline-result-wrap {
     background: var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
     border-radius: 13px;
-    padding: 11px;
+    padding: 10px;
+    flex-shrink: 0;
+    min-width: 0;
 }
 
 .nsfw-view-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
+    flex-shrink: 0;
 }
 
 .nsfw-seg-tabs {
@@ -766,11 +1030,10 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: none;
     background: transparent;
     color: var(--nsfw-muted);
-    font-family: inherit;
     font-size: 12.5px;
     font-weight: 500;
-    padding: 5px 12px;
-    min-height: 30px;
+    padding: 5px 11px;
+    min-height: 29px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
@@ -786,7 +1049,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .nsfw-stage-panels {
     min-height: 0;
-    flex: 1;
+    flex: 1 1 auto;
 }
 
 .nsfw-md-box,
@@ -797,9 +1060,9 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 }
 
 .nsfw-md-editor {
-    min-height: 340px;
+    min-height: 240px;
     font-size: 14px;
-    line-height: 1.76;
+    line-height: 1.78;
 }
 
 .nsfw-sim-presets {
@@ -816,68 +1079,55 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-ink-soft);
     border-radius: 10px;
     padding: 6px 10px;
-    font-family: inherit;
     font-size: 12.5px;
     line-height: 1.45;
     cursor: pointer;
-}
-
-.nsfw-sim-chip:hover {
-    border-color: var(--nsfw-border-strong);
-    background: var(--nsfw-accent-soft);
 }
 
 .nsfw-sim-output {
     background: var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
     border-radius: 12px;
-    padding: 14px;
+    padding: 13px;
     font-size: 14.5px;
-    line-height: 1.78;
+    line-height: 1.8;
     color: var(--nsfw-ink);
-}
-
-.nsfw-sim-output p {
-    margin: 0 0 10px;
-}
-
-.nsfw-sim-output p:last-child {
-    margin-bottom: 0;
+    max-height: 240px;
+    overflow-y: auto;
 }
 
 .nsfw-refine-bar {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
+    flex-shrink: 0;
+    min-width: 0;
 }
 
 .nsfw-refine-bar > .nsfw-input {
-    flex: 1;
+    flex: 1 1 0%;
     min-width: 0;
 }
 
 .nsfw-write-bar {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     gap: 8px;
-}
-
-.nsfw-write-main {
-    flex: 1;
+    flex-shrink: 0;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .nsfw-more-menu {
     position: relative;
     flex-shrink: 0;
+    display: flex;
 }
 
 .nsfw-more-trigger {
     list-style: none;
     user-select: none;
-    padding: 10px 14px;
+    padding: 8px 13px !important;
+    white-space: nowrap !important;
 }
 
 .nsfw-more-trigger::-webkit-details-marker {
@@ -898,7 +1148,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    z-index: 40;
+    z-index: 50;
 }
 
 .nsfw-menu-item {
@@ -910,7 +1160,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     padding: 9px 12px;
     min-height: 38px;
     border-radius: 9px;
-    font-family: inherit;
     font-size: 13px;
     cursor: pointer;
 }
@@ -923,9 +1172,9 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-danger);
 }
 
-/* ── 私房手札角色自述卡片 (openui-renderer) ── */
+/* ── 私房手札角色自述卡片 (限高渐隐 + 按钮永不隐藏 + 长名自动缩字换行) ── */
 .oui-empty {
-    padding: 36px 18px;
+    padding: 28px 16px;
     text-align: center;
     border: 1px dashed var(--nsfw-border);
     border-radius: 14px;
@@ -934,7 +1183,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .oui-empty-title {
     margin: 0 0 8px;
-    font-size: 15px;
+    font-family: var(--nsfw-font-title) !important;
+    font-size: 15.5px;
     font-weight: 600;
     color: var(--nsfw-ink);
 }
@@ -943,7 +1193,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     margin: 0 auto;
     max-width: 440px;
     font-size: 13px;
-    line-height: 1.65;
+    line-height: 1.66;
     color: var(--nsfw-muted);
 }
 
@@ -955,56 +1205,82 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .oui-dossier {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
+    min-width: 0;
 }
 
 .oui-dossier-hero {
     background: linear-gradient(155deg, var(--nsfw-accent-soft), transparent 72%), var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
-    border-radius: 15px;
-    padding: 16px 18px;
+    border-radius: 14px;
+    padding: 14px 15px;
+    min-width: 0;
 }
 
 .oui-hero-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
+    min-width: 0;
 }
 
+/* 角色名字框：超长自动按档位缩小字号并折行，完整留在框内 */
 .oui-hero-name {
     margin: 0;
-    font-family: "Songti SC", "Noto Serif SC", "STSong", Georgia, serif;
-    font-size: 21px;
+    font-family: var(--nsfw-font-title) !important;
+    font-size: 20px;
     font-weight: 700;
+    line-height: 1.32;
     letter-spacing: 0.02em;
     color: var(--nsfw-ink);
+    flex: 1 1 160px;
+    min-width: 0;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.oui-hero-name[data-name-tier="mid"] {
+    font-size: 17.5px;
+}
+
+.oui-hero-name[data-name-tier="long"] {
+    font-size: 15.2px;
+}
+
+.oui-hero-name[data-name-tier="xlong"] {
+    font-size: 13.8px;
 }
 
 .oui-mode-pill {
-    font-size: 12px;
-    padding: 3px 10px;
+    font-size: 11.5px;
+    padding: 3px 9px;
     border-radius: 999px;
     background: var(--nsfw-gold-soft);
     color: var(--nsfw-gold);
     font-weight: 500;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .oui-hero-whisper {
-    margin: 10px 0 0;
+    margin: 9px 0 0;
     padding: 0;
     border: none;
-    font-size: 14px;
+    font-size: 13.8px;
     line-height: 1.68;
     color: var(--nsfw-gold);
     font-style: normal;
+    word-break: break-word;
 }
 
 .oui-section-group {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
+    min-width: 0;
 }
 
 .oui-group-divider {
@@ -1026,17 +1302,20 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .oui-card-stack {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
+    min-width: 0;
 }
 
 .oui-card {
     background: var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
     border-radius: 14px;
-    padding: 15px 16px;
+    padding: 13px 14px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 9px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .oui-part-card.is-pinned {
@@ -1051,12 +1330,21 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
+    flex-shrink: 0;
 }
 
 .oui-card-titles {
     min-width: 0;
-    flex: 1;
+    flex: 1 1 0%;
+}
+
+.oui-head-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
 }
 
 .oui-card-kicker {
@@ -1068,16 +1356,31 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .oui-card-title {
     margin: 0;
+    font-family: var(--nsfw-font-title) !important;
     font-size: 16px;
     font-weight: 600;
+    line-height: 1.35;
     color: var(--nsfw-ink);
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.oui-card-title[data-name-tier="mid"] {
+    font-size: 14.8px;
+}
+
+.oui-card-title[data-name-tier="long"],
+.oui-card-title[data-name-tier="xlong"] {
+    font-size: 13.6px;
 }
 
 .oui-card-tease {
     margin: 3px 0 0;
     font-size: 12.5px;
     color: var(--nsfw-accent);
-    line-height: 1.45;
+    line-height: 1.46;
+    word-break: break-word;
 }
 
 .oui-pin-btn {
@@ -1086,11 +1389,11 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: 1px solid var(--nsfw-border);
     color: var(--nsfw-muted);
     border-radius: 999px;
-    padding: 3px 10px;
-    font-family: inherit;
+    padding: 3px 9px;
     font-size: 11.5px;
     cursor: pointer;
     flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .oui-pin-btn.is-active {
@@ -1099,14 +1402,30 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-gold);
 }
 
+/* 单张卡片正文限高 + 底部淡出渐隐下拉，确保卡片底部的调色按钮永远露在屏内 */
+.oui-prose-wrap:not(.is-expanded) > .oui-prose {
+    max-height: 196px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    padding-bottom: 14px;
+    overscroll-behavior: contain;
+}
+
+.oui-prose-wrap.is-expanded > .nsfw-fade-cue {
+    display: none !important;
+}
+
 .oui-prose {
-    font-size: 14.5px;
-    line-height: 1.82;
+    font-size: 14.6px;
+    line-height: 1.84;
     color: var(--nsfw-ink-soft);
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .oui-prose p {
-    margin: 0 0 11px;
+    margin: 0 0 10px;
 }
 
 .oui-prose p:last-child {
@@ -1117,8 +1436,9 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding-top: 6px;
+    padding-top: 7px;
     border-top: 1px solid var(--nsfw-border);
+    flex-shrink: 0;
 }
 
 .oui-inline-editor {
@@ -1132,7 +1452,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     gap: 8px;
 }
 
-/* ── 原文对比视图 (auditor.js) ──────────────── */
+/* ── 原文对比视图 ───────────────────────────── */
 .oui-diff-wrap {
     background: var(--nsfw-bg-elev);
     border: 1px solid var(--nsfw-border);
@@ -1141,18 +1461,19 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 }
 
 .oui-diff-head {
-    padding: 10px 14px;
+    padding: 9px 13px;
     border-bottom: 1px solid var(--nsfw-border);
     display: flex;
     justify-content: space-between;
     gap: 8px;
+    flex-wrap: wrap;
     font-size: 12.5px;
     color: var(--nsfw-muted);
 }
 
 .oui-diff-banner {
-    margin: 12px;
-    padding: 10px 12px;
+    margin: 10px;
+    padding: 9px 11px;
     border-radius: 10px;
     background: var(--nsfw-surface);
     border: 1px solid var(--nsfw-border);
@@ -1169,21 +1490,24 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     font-size: 12.5px;
     color: var(--nsfw-muted);
     line-height: 1.6;
+    word-break: break-word;
 }
 
 .oui-diff-box {
-    padding: 10px 12px 14px;
+    padding: 9px 11px 13px;
     display: flex;
     flex-direction: column;
     gap: 3px;
     font-size: 13.5px;
     line-height: 1.7;
+    max-height: 320px;
+    overflow-y: auto;
 }
 
 .oui-diff-line {
     display: flex;
     gap: 8px;
-    padding: 3px 8px;
+    padding: 3px 7px;
     border-radius: 6px;
 }
 
@@ -1198,6 +1522,7 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .oui-pre-wrap {
     white-space: pre-wrap;
     word-break: break-word;
+    overflow-wrap: anywhere;
     min-width: 0;
 }
 
@@ -1256,14 +1581,14 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 }
 
 .nsfw-studio-header {
-    height: 52px;
-    padding: 0 16px;
+    min-height: 52px;
+    padding: 6px 14px;
     border-bottom: 1px solid var(--nsfw-border);
     background: var(--nsfw-bg-elev);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     flex-shrink: 0;
 }
 
@@ -1271,21 +1596,38 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 .nsfw-studio-right-nav {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
 }
 
 .nsfw-studio-left-nav {
-    flex: 1;
+    flex: 1 1 0%;
 }
 
+/* 工作台顶栏角色名：超长自动缩字并最多两行折行收在顶栏内 */
 .nsfw-studio-brand {
+    font-family: var(--nsfw-font-title) !important;
     font-size: 15px;
     font-weight: 600;
+    line-height: 1.25;
     color: var(--nsfw-ink);
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.nsfw-studio-brand[data-name-tier="mid"] {
+    font-size: 13.5px;
+}
+
+.nsfw-studio-brand[data-name-tier="long"],
+.nsfw-studio-brand[data-name-tier="xlong"] {
+    font-size: 12px;
 }
 
 .nsfw-nav-back {
@@ -1294,17 +1636,17 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border: 1px solid var(--nsfw-border);
     color: var(--nsfw-ink);
     border-radius: 999px;
-    padding: 5px 12px;
-    min-height: 32px;
-    font-family: inherit;
-    font-size: 13px;
+    padding: 5px 10px;
+    min-height: 31px;
+    font-size: 12.5px;
     font-weight: 500;
     cursor: pointer;
     flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .nsfw-studio-grid {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     display: grid;
     grid-template-columns: 390px minmax(0, 1fr);
@@ -1316,19 +1658,23 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
 }
 
 .nsfw-sidebar-scroll {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    padding: 14px;
+    overflow-x: hidden;
+    padding: 13px 13px 18px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
 }
 
 .nsfw-sidebar-footer {
-    padding: 11px 14px;
+    flex-shrink: 0;
+    padding: 10px 13px;
     border-top: 1px solid var(--nsfw-border);
     background: var(--nsfw-bg-elev);
     display: flex;
@@ -1338,21 +1684,24 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .nsfw-studio-main {
     min-height: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px 20px;
+    padding: 14px 18px;
     background: var(--nsfw-bg);
 }
 
 .nsfw-studio-main > .nsfw-result-shell {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
 }
 
 .nsfw-studio-main .nsfw-stage-panels {
-    flex: 1;
+    flex: 1 1 auto;
     overflow-y: auto;
+    overflow-x: hidden;
     padding-right: 2px;
+    padding-bottom: 16px;
 }
 
 @media (min-width: 861px) {
@@ -1389,7 +1738,8 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 .nsfw-sheet-title {
     margin: 0;
-    font-size: 16px;
+    font-family: var(--nsfw-font-title) !important;
+    font-size: 16.5px;
     font-weight: 600;
     color: var(--nsfw-ink);
 }
@@ -1410,22 +1760,35 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
 /* ── 手机端深度适配 (<= 860px) ──────────────── */
 @media (max-width: 860px) {
+    /* 手机抽屉内整个插件高度严格控制在 72dvh 以内，按钮常驻在底框内 */
+    #nsfw_gen_panel .nsfw-plugin-frame {
+        max-height: min(72dvh, 560px);
+        padding: 9px;
+    }
+
     /* 16px 字号防止 iOS Safari 聚焦输入框自动放大视口 */
     .nsfw-root .nsfw-select,
     .nsfw-root .nsfw-input,
-    .nsfw-root .nsfw-textarea {
+    .nsfw-root .nsfw-textarea,
+    .nsfw-root .nsfw-native-select-overlay {
         font-size: 16px;
     }
 
     .nsfw-root .nsfw-select,
     .nsfw-root .nsfw-input {
-        min-height: 42px;
+        min-height: 40px;
+    }
+
+    .nsfw-font-select {
+        max-width: 134px;
+        font-size: 12px;
+        padding: 4px 8px;
     }
 
     .nsfw-part-pill {
-        min-height: 38px;
-        padding: 7px 14px;
-        font-size: 13.5px;
+        min-height: 36px;
+        padding: 6px 13px;
+        font-size: 13px;
     }
 
     .nsfw-studio-dialog {
@@ -1440,15 +1803,14 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     }
 
     .nsfw-studio-header {
-        height: 48px;
-        padding: 0 12px;
+        min-height: 48px;
+        padding: 5px 10px;
     }
 
     .nsfw-studio-grid {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    /* 手机全屏下清爽两页切换：选部位页 vs 读文稿页，绝不上下挤压 */
     .nsfw-studio-dialog[data-mobile-view="setup"] .nsfw-studio-main {
         display: none !important;
     }
@@ -1459,35 +1821,35 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
     .nsfw-studio-sidebar {
         border-right: none;
-        min-width: 0;
     }
 
     .nsfw-sidebar-scroll {
-        padding: 12px;
+        padding: 10px 10px 18px;
         gap: 10px;
-        overflow-x: hidden;
     }
 
     .nsfw-sidebar-footer {
-        padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+        padding: 9px 10px calc(9px + env(safe-area-inset-bottom, 0px));
     }
 
     .nsfw-studio-main {
-        padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+        padding: 9px 10px calc(10px + env(safe-area-inset-bottom, 0px));
         gap: 8px;
-        min-width: 0;
     }
 
     .oui-card {
-        padding: 13px 14px;
+        padding: 12px 13px;
+    }
+
+    .oui-prose-wrap:not(.is-expanded) > .oui-prose {
+        max-height: 175px;
     }
 
     .oui-prose {
         font-size: 15px;
-        line-height: 1.8;
+        line-height: 1.82;
     }
 
-    /* 手机端倾向询问弹窗采用贴底抽屉式 Bottom Sheet，单手拇指直接够到 */
     .nsfw-tendency-dialog {
         width: 100%;
         max-width: 100%;
@@ -1511,6 +1873,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     }
 
     .nsfw-two-col {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }

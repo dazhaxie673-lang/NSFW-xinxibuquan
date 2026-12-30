@@ -303,6 +303,18 @@ export function synthesizeAstFromMarkdown(markdown, character = null) {
             curH3 = { title: h3[1].trim(), lines: [] };
             continue;
         }
+        if (/^\[私密与情事表现/.test(line.trim())) {
+            flushH2();
+            curH2 = { heading: '关起门后的身体与情事', lines: [], h3s: [] };
+            continue;
+        }
+        const legacyTag = line.match(/^\[([^\]]{2,10})\]\s*(.*)/);
+        if (legacyTag) {
+            if (!curH2) curH2 = { heading: '关起门后的身体与情事', lines: [], h3s: [] };
+            flushH3();
+            curH3 = { title: legacyTag[1].trim(), lines: legacyTag[2] ? [legacyTag[2]] : [] };
+            continue;
+        }
         if (curH3) {
             curH3.lines.push(line);
         } else if (curH2) {

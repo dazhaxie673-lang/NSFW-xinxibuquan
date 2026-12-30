@@ -1,8 +1,8 @@
 /**
- * 私密自述补全 · 移动端优先温润交互界面
- * - 彻底摒弃生硬流派预设、冰冷机械词与繁杂仪表盘；
- * - 三步直觉流：1. 选人物（自动判断全篇复写为第一人称 MD 自述 vs 无缝续写）→ 2. 写本次倾向（生成前未填自动弹窗询问）→ 3. 点选细腻身体部位胶囊；
- * - 同时提供「宿主抽屉内联面板」与「全屏沉浸手札工作台」，手机单手即可顺畅操作。
+ * 私密自述补全 · 移动端优先温润交互界面 (v2.1)
+ * - 插件整体限高 + 滚动边缘渐隐下拉提示 + 底部常驻不隐藏动作栏（按钮永远在框内可见）；
+ * - 条目名 / 角色名 / 按钮文案超长时自动缩小字号并多行折行收进框内，绝不横向撑破溢出；
+ * - 内置 5 款精选中文美学字体实时切换（霞鹜文楷 / 思源宋体 / 小薇簪花 / 复古明朝 / 柔润圆黑）。
  */
 
 import {
@@ -10,6 +10,7 @@ import {
     DEFAULT_INTIMATE_TRIGGER_KEYS,
     DEFAULT_TIMEOUT_MINUTES,
     EXT_ID,
+    FONT_PRESETS,
     REWRITE_MODES,
     WRITE_MODES,
 } from './const.js';
@@ -33,7 +34,7 @@ import {
     synthesizeAstFromMarkdown,
     updateNodeProseInAst,
 } from './openui-lore.js';
-import { renderOpenUiDossierHtml, renderSafeMarkdown } from './openui-renderer.js';
+import { getNameLengthTier, renderOpenUiDossierHtml, renderSafeMarkdown } from './openui-renderer.js';
 import {
     DEFAULT_SYSTEM_PROMPT,
     buildComposedPrompt,
@@ -55,7 +56,6 @@ import {
     replaceEntryContent,
     saveStandaloneCharacterWorldBook,
     smartWriteEntry,
-    splitEntryBaseAndContinuation,
     upsertCompanionIntimateEntry,
 } from './worldbook.js';
 import {
@@ -73,6 +73,8 @@ import {
 import { PANEL_CSS } from './styles.js';
 
 const STYLE_ID = 'nsfw-gen-inline-style';
+const WEBFONT_GF_ID = 'nsfw-gen-webfont-gf';
+const WEBFONT_WK_ID = 'nsfw-gen-webfont-wenkai';
 const STUDIO_ID = 'nsfw_gen_studio_dialog';
 const TENDENCY_DIALOG_ID = 'nsfw_tendency_dialog';
 
@@ -104,8 +106,8 @@ const state = {
     versions: [],
     activeVersionId: '',
     backups: [],
-    activeTab: 'cards', // 'cards' | 'markdown' | 'diff' | 'sim'
-    mobileView: 'setup', // 'setup' | 'result' (全屏工作台在窄屏下的两步页面)
+    activeTab: 'cards',
+    mobileView: 'setup',
     simInput: SIM_ACTIONS[0],
     simOutput: '',
     simBusy: false,
@@ -117,6 +119,7 @@ const state = {
     ticker: null,
     rafPending: false,
     wakeLock: null,
+    fadeObserver: null,
 };
 
 const $ = selector => document.querySelector(selector);
@@ -139,6 +142,15 @@ function escapeAttr(text) {
     return escapeHtml(text).replace(/"/g, '&quot;');
 }
 
+/** 按钮与自适应选择框文本长度分档（越长字号越柔和缩小并自动多行换行） */
+function getBoxTextTier(text) {
+    const len = Array.from(String(text ?? '').trim()).length;
+    if (len <= 11) return 'short';
+    if (len <= 18) return 'mid';
+    if (len <= 26) return 'long';
+    return 'xlong';
+}
+
 function ensureStyles() {
     let style = document.getElementById(STYLE_ID);
     if (!style) {
@@ -147,9 +159,29 @@ function ensureStyles() {
         document.head.append(style);
     }
     style.textContent = PANEL_CSS;
+    ensureWebFonts();
 }
 
-/** 兼容旧版配置，自动清理失效模块 ID 与旧模式名 */
+/** 异步非阻塞加载精选开源中文 WebFont（离线或受限网络下自动无感回退本地字体） */
+function ensureWebFonts() {
+    if (!document.getElementById(WEBFONT_WK_ID)) {
+        const wk = document.createElement('link');
+        wk.id = WEBFONT_WK_ID;
+        wk.rel = 'stylesheet';
+        wk.href = 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css';
+        wk.crossOrigin = 'anonymous';
+        document.head.append(wk);
+    }
+    if (!document.getElementById(WEBFONT_GF_ID)) {
+        const gf = document.createElement('link');
+        gf.id = WEBFONT_GF_ID;
+        gf.rel = 'stylesheet';
+        gf.href = 'https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600;700&family=Shippori+Mincho:wght@500;700&family=ZCOOL+XiaoWei&display=swap';
+        gf.crossOrigin = 'anonymous';
+        document.head.append(gf);
+    }
+}
+
 function sanitizeLoadedConfig(raw) {
     const cfg = { ...DEFAULT_CONFIG, ...(raw && typeof raw === 'object' ? raw : {}) };
     const validModules = Array.isArray(cfg.modules)
@@ -170,6 +202,9 @@ function sanitizeLoadedConfig(raw) {
     if (!['darkroom', 'manuscript'].includes(cfg.theme)) {
         cfg.theme = 'darkroom';
     }
+    if (!FONT_PRESETS.some(f => f.id === cfg.fontPreset)) {
+        cfg.fontPreset = 'wenkai';
+    }
     const mins = Number(cfg.timeoutMinutes);
     cfg.timeoutMinutes = Number.isFinite(mins) && mins >= 1 ? Math.min(120, Math.round(mins)) : DEFAULT_TIMEOUT_MINUTES;
     cfg.tendency = String(cfg.tendency ?? '');
@@ -177,7 +212,6 @@ function sanitizeLoadedConfig(raw) {
     return cfg;
 }
 
-/** 手机端长连接防息屏唤醒锁（配合 30 分钟超长不断联） */
 async function acquireWakeLock() {
     try {
         if (navigator.wakeLock?.request && !state.wakeLock) {
@@ -187,7 +221,7 @@ async function acquireWakeLock() {
             });
         }
     } catch {
-        // 浏览器不支持或未授权时静默跳过
+        // ignore
     }
 }
 
@@ -230,6 +264,7 @@ function setStatus(text, tone = '') {
         el.dataset.tone = tone;
         el.hidden = !text;
     }
+    scheduleFadeRefresh();
 }
 
 function applyTheme(theme) {
@@ -244,8 +279,60 @@ function applyTheme(theme) {
     }
 }
 
+function applyFontPreset(presetId) {
+    const hit = FONT_PRESETS.find(f => f.id === presetId) ?? FONT_PRESETS[0];
+    state.config.fontPreset = hit.id;
+    for (const root of [$('#nsfw_gen_panel'), document.getElementById(STUDIO_ID), document.getElementById(TENDENCY_DIALOG_ID)]) {
+        if (root) root.dataset.nsfwFont = hit.id;
+    }
+    for (const sel of $$('[data-bind="fontPreset"]')) {
+        if (sel.value !== hit.id) sel.value = hit.id;
+    }
+    scheduleFadeRefresh();
+}
+
 async function persistConfig() {
     await saveConfig(state.config);
+}
+
+/**
+ * 动态计算每个滚动容器是否还有未露出的下方/上方内容，
+ * 驱动渐隐遮罩与「⌄ 向下拉继续看」提示（滚到底部时自动消隐，绝不挡最后一行字）。
+ */
+function updateSingleFadeScroller(scroller) {
+    if (!scroller) return;
+    const { scrollTop, scrollHeight, clientHeight } = scroller;
+    const overflow = scrollHeight - clientHeight > 8;
+    const hasMoreTop = overflow && scrollTop > 6;
+    const hasMoreBottom = overflow && (scrollTop + clientHeight < scrollHeight - 8);
+
+    scroller.classList.toggle('has-more-top', hasMoreTop);
+    scroller.classList.toggle('has-more-bottom', hasMoreBottom);
+
+    const parent = scroller.parentElement;
+    if (parent) {
+        parent.classList.toggle('is-scrollable-more', hasMoreBottom);
+    }
+}
+
+let fadeRafId = 0;
+function scheduleFadeRefresh() {
+    if (fadeRafId) return;
+    fadeRafId = requestAnimationFrame(() => {
+        fadeRafId = 0;
+        for (const scroller of $$('.nsfw-fade-scroller')) {
+            if (!scroller.dataset.fadeBound) {
+                scroller.dataset.fadeBound = '1';
+                scroller.addEventListener('scroll', () => updateSingleFadeScroller(scroller), { passive: true });
+            }
+            updateSingleFadeScroller(scroller);
+        }
+    });
+}
+
+function buildFontSelectHtml() {
+    const opts = FONT_PRESETS.map(f => `<option value="${f.id}">字体：${escapeHtml(f.label)}</option>`).join('');
+    return `<select class="nsfw-font-select" data-bind="fontPreset" aria-label="选择字体风格">${opts}</select>`;
 }
 
 /** 生成部位分组胶囊 HTML */
@@ -269,7 +356,7 @@ function buildBodyPartsPickerHtml() {
     }).join('');
 }
 
-/** 生成主配置区 HTML（内联抽屉与全屏工作台左侧共用同一套清晰三步结构） */
+/** 生成主配置三步区 HTML（世界书与角色框均采用「超长自动缩字号 + 多行完整换行」自适应框） */
 function buildSetupStepsHtml(scope) {
     const rewriteOpts = REWRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
     const writeOpts = WRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
@@ -284,18 +371,31 @@ function buildSetupStepsHtml(scope) {
         </div>
 
         <div class="nsfw-select-stack">
-            <label class="nsfw-field-row">
+            <div class="nsfw-field-row">
                 <span class="nsfw-field-label">世界书</span>
-                <select class="nsfw-select" data-bind="worldBook" aria-label="选择世界书">
-                    <option value="">正在读取世界书…</option>
-                </select>
-            </label>
-            <label class="nsfw-field-row">
+                <div class="nsfw-adaptive-select-wrap">
+                    <div class="nsfw-adaptive-select-display">
+                        <span class="nsfw-adaptive-select-text" data-role="world-display-text" data-name-tier="short">正在读取世界书…</span>
+                        <span class="nsfw-select-caret" aria-hidden="true">▾</span>
+                    </div>
+                    <select class="nsfw-native-select-overlay" data-bind="worldBook" aria-label="选择世界书">
+                        <option value="">正在读取世界书…</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="nsfw-field-row">
                 <span class="nsfw-field-label">角色</span>
-                <select class="nsfw-select" data-bind="entryUid" aria-label="选择人物条目">
-                    <option value="">请先选择世界书</option>
-                </select>
-            </label>
+                <div class="nsfw-adaptive-select-wrap">
+                    <div class="nsfw-adaptive-select-display">
+                        <span class="nsfw-adaptive-select-text" data-role="entry-display-text" data-name-tier="short">请先选择世界书</span>
+                        <span class="nsfw-select-caret" aria-hidden="true">▾</span>
+                    </div>
+                    <select class="nsfw-native-select-overlay" data-bind="entryUid" aria-label="选择人物条目">
+                        <option value="">请先选择世界书</option>
+                    </select>
+                </div>
+            </div>
         </div>
 
         <div class="nsfw-format-box" data-role="format-hint-box">
@@ -309,8 +409,11 @@ function buildSetupStepsHtml(scope) {
             </div>
         </div>
 
-        <div class="nsfw-original-box" data-role="original-preview" hidden>
-            <pre class="nsfw-original-pre" data-role="original-text">（尚未选择条目）</pre>
+        <div class="nsfw-original-wrap" data-role="original-preview" hidden>
+            <div class="nsfw-original-box nsfw-fade-scroller" data-fade-scroller="orig">
+                <pre class="nsfw-original-pre" data-role="original-text">（尚未选择条目）</pre>
+            </div>
+            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉看原文</span></div>
         </div>
     </section>
 
@@ -458,11 +561,28 @@ function buildSetupStepsHtml(scope) {
     </details>`;
 }
 
-/** 生成结果审阅与写入区 HTML */
+/** 常驻底栏里的「更多」弹出菜单 */
+function buildMoreMenuHtml() {
+    return `
+    <details class="nsfw-more-menu">
+        <summary class="nsfw-btn nsfw-btn-ghost nsfw-more-trigger" aria-label="更多操作">更多</summary>
+        <div class="nsfw-more-popover">
+            <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制 Markdown 全文</button>
+            <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
+            <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
+            <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复写入前原文备份</button>
+            <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空当前草稿</button>
+        </div>
+    </details>`;
+}
+
+/** 生成结果审阅舞台 HTML（内联版省略重复底部写入栏，统一收进永不隐藏的插件底栏；全屏版带固定底栏） */
 function buildResultStageHtml(scope) {
     const simChips = SIM_ACTIONS.map(act => `
         <button type="button" class="nsfw-sim-chip" data-action="pick-sim-preset" data-sim-text="${escapeAttr(act)}">${escapeHtml(act)}</button>
     `).join('');
+    const isStudio = scope === 'studio';
 
     return `
     <div class="nsfw-result-shell" data-result-scope="${scope}">
@@ -476,36 +596,39 @@ function buildResultStageHtml(scope) {
             <select class="nsfw-mini-select" data-role="version-select" aria-label="历史版本切换" hidden></select>
         </div>
 
-        <div class="nsfw-stage-panels">
-            <div role="tabpanel" class="nsfw-tabpanel" data-panel="cards">
-                <div class="nsfw-cards-viewport" data-role="cards-canvas"></div>
-            </div>
+        <div class="nsfw-stage-panels-wrap">
+            <div class="nsfw-stage-panels ${isStudio ? 'nsfw-fade-scroller' : ''}" ${isStudio ? 'data-fade-scroller="studio-main"' : ''}>
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="cards">
+                    <div class="nsfw-cards-viewport" data-role="cards-canvas"></div>
+                </div>
 
-            <div role="tabpanel" class="nsfw-tabpanel" data-panel="markdown" hidden>
-                <div class="nsfw-md-box">
-                    <div class="nsfw-between-row">
-                        <span class="nsfw-help-note">可直接手动增删字句，写入世界书时以此处全文为准</span>
-                        <span class="nsfw-help-note" data-role="md-char-count">0 字</span>
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="markdown" hidden>
+                    <div class="nsfw-md-box">
+                        <div class="nsfw-between-row">
+                            <span class="nsfw-help-note">可直接手动增删字句，写入世界书时以此处全文为准</span>
+                            <span class="nsfw-help-note" data-role="md-char-count">0 字</span>
+                        </div>
+                        <textarea class="nsfw-textarea nsfw-md-editor" data-role="markdown-editor" rows="12" placeholder="生成后的第一人称 Markdown 自述会显示在这里…"></textarea>
                     </div>
-                    <textarea class="nsfw-textarea nsfw-md-editor" data-role="markdown-editor" rows="16" placeholder="生成后的第一人称 Markdown 自述会显示在这里…"></textarea>
+                </div>
+
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="diff" hidden>
+                    <div class="nsfw-diff-viewport" data-role="diff-canvas"></div>
+                </div>
+
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="sim" hidden>
+                    <div class="nsfw-sim-box">
+                        <p class="nsfw-help-note">输入一句挑逗或触碰动作，测试这段第一人称自述在实战对手戏里够不够活、够不够色：</p>
+                        <div class="nsfw-sim-presets">${simChips}</div>
+                        <div class="nsfw-inline-row">
+                            <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你对她的动作或话语…" />
+                            <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim">试演一段</button>
+                        </div>
+                        <div class="nsfw-sim-output" data-role="sim-output">点击「试演一段」即可看到角色即时反应。</div>
+                    </div>
                 </div>
             </div>
-
-            <div role="tabpanel" class="nsfw-tabpanel" data-panel="diff" hidden>
-                <div class="nsfw-diff-viewport" data-role="diff-canvas"></div>
-            </div>
-
-            <div role="tabpanel" class="nsfw-tabpanel" data-panel="sim" hidden>
-                <div class="nsfw-sim-box">
-                    <p class="nsfw-help-note">输入一句挑逗或触碰动作，测试这段第一人称自述在实战对手戏里够不够活、够不够色：</p>
-                    <div class="nsfw-sim-presets">${simChips}</div>
-                    <div class="nsfw-inline-row">
-                        <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你对她的动作或话语…" />
-                        <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim">试演一段</button>
-                    </div>
-                    <div class="nsfw-sim-output" data-role="sim-output">点击「试演一段」即可看到角色即时反应。</div>
-                </div>
-            </div>
+            ${isStudio ? '<div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>' : ''}
         </div>
 
         <!-- 一句话返修栏 -->
@@ -514,81 +637,92 @@ function buildResultStageHtml(scope) {
                 type="text"
                 class="nsfw-input"
                 data-role="director-input"
-                placeholder="哪儿不够对味？写一句让它改（如：足部再羞耻一点、语气再嘴硬一点）"
+                placeholder="哪儿不够对味？写一句让它改（如：足部再羞耻一点）"
             />
             <button type="button" class="nsfw-chip-btn is-blush" data-action="director-send">微调</button>
         </div>
 
-        <!-- 底部写入动作栏 -->
+        ${isStudio ? `
         <div class="nsfw-write-bar">
             <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-write-main" data-action="write-worldbook" disabled>
                 写入当前角色条目
             </button>
-            <details class="nsfw-more-menu">
-                <summary class="nsfw-btn nsfw-btn-ghost nsfw-more-trigger" aria-label="更多操作">更多</summary>
-                <div class="nsfw-more-popover">
-                    <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制 Markdown 全文</button>
-                    <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
-                    <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
-                    <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
-                    <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复写入前原文备份</button>
-                    <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空当前草稿</button>
-                </div>
-            </details>
-        </div>
+            ${buildMoreMenuHtml()}
+        </div>` : ''}
     </div>`;
 }
 
-/** 宿主设置抽屉内的紧凑面板 */
+/**
+ * 宿主设置抽屉内的限高紧凑面板：
+ * - 顶部固定（字体切换 + 日夜主题 + 全屏按钮）
+ * - 中间限高滚动区（超出自动底部淡出渐隐 + 「⌄ 继续向下拉」提示）
+ * - 底部常驻动作坞（开始复写/续写 + 写入世界书 + 更多，永远不隐藏！）
+ */
 function buildInlinePanelHtml() {
     return `
-    <div id="nsfw_gen_panel" class="inline-drawer nsfw-root" data-nsfw-theme="darkroom">
+    <div id="nsfw_gen_panel" class="inline-drawer nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai">
         <datalist id="nsfw_model_datalist"></datalist>
         <div class="inline-drawer-toggle inline-drawer-header nsfw-drawer-header">
             <b>私密自述补全</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content nsfw-drawer-body">
-            <div class="nsfw-top-strip">
-                <span class="nsfw-top-tagline">第一人称 Markdown 角色私密自述</span>
-                <div class="nsfw-top-btns">
-                    <button type="button" class="nsfw-chip-btn" data-action="toggle-theme">信笺</button>
-                    <button type="button" id="nsfw_open_studio_btn" class="nsfw-chip-btn is-blush" data-action="open-studio">全屏工作台</button>
+            <div class="nsfw-plugin-frame">
+                <div class="nsfw-top-strip">
+                    ${buildFontSelectHtml()}
+                    <div class="nsfw-top-btns">
+                        <button type="button" class="nsfw-chip-btn" data-action="toggle-theme">信笺</button>
+                        <button type="button" id="nsfw_open_studio_btn" class="nsfw-chip-btn is-blush" data-action="open-studio">全屏</button>
+                    </div>
                 </div>
-            </div>
 
-            ${buildSetupStepsHtml('inline')}
+                <div class="nsfw-drawer-scroll-shell">
+                    <div class="nsfw-drawer-scroll nsfw-fade-scroller" data-fade-scroller="inline-drawer">
+                        ${buildSetupStepsHtml('inline')}
 
-            <div class="nsfw-generate-row">
-                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-generate-btn" data-action="generate-click">
-                    开始写她的自述
-                </button>
-                <button type="button" class="nsfw-btn nsfw-btn-danger" data-action="stop-stream" hidden>
-                    停止
-                </button>
-            </div>
+                        <div class="nsfw-inline-result-wrap" data-role="inline-result-wrap" hidden>
+                            ${buildResultStageHtml('inline')}
+                        </div>
+                    </div>
+                    <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>
+                </div>
 
-            <div class="nsfw-status" data-role="status-bar" hidden></div>
-
-            <div class="nsfw-inline-result-wrap" data-role="inline-result-wrap" hidden>
-                ${buildResultStageHtml('inline')}
+                <!-- 底部常驻动作坞：所有主按钮永远固定在插件底框内，绝不被长文顶出视野 -->
+                <div class="nsfw-sticky-dock">
+                    <div class="nsfw-status" data-role="status-bar" hidden></div>
+                    <div class="nsfw-dock-row">
+                        <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-generate-btn" data-role="inline-gen-btn" data-action="generate-click">
+                            开始写她的自述
+                        </button>
+                        <button type="button" class="nsfw-btn nsfw-btn-danger" data-action="stop-stream" hidden>
+                            停止
+                        </button>
+                    </div>
+                    <div class="nsfw-dock-row" data-role="inline-write-dock" hidden>
+                        <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-write-main" data-action="write-worldbook" disabled>
+                            写入当前角色条目
+                        </button>
+                        ${buildMoreMenuHtml()}
+                    </div>
+                </div>
             </div>
         </div>
     </div>`;
 }
 
-/** 全屏沉浸手札工作台（桌面左右双栏，手机端单栏两步清爽切换） */
+/** 全屏沉浸手札工作台 */
 function buildStudioDialogHtml() {
     return `
-    <dialog id="${STUDIO_ID}" class="nsfw-studio-dialog nsfw-root" data-nsfw-theme="darkroom" data-mobile-view="setup" aria-label="角色私密自述工作台">
+    <dialog id="${STUDIO_ID}" class="nsfw-studio-dialog nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai" data-mobile-view="setup" aria-label="角色私密自述工作台">
         <div class="nsfw-studio-frame">
             <header class="nsfw-studio-header">
                 <div class="nsfw-studio-left-nav">
-                    <button type="button" class="nsfw-nav-back" data-action="mobile-to-setup" hidden>‹ 改部位与倾向</button>
-                    <span class="nsfw-studio-brand" data-role="studio-title">私密自述工作台</span>
+                    <button type="button" class="nsfw-nav-back" data-action="mobile-to-setup" hidden>‹ 改部位</button>
+                    <span class="nsfw-studio-brand" data-role="studio-title" data-name-tier="short">私密自述工作台</span>
                 </div>
                 <div class="nsfw-studio-right-nav">
                     <button type="button" class="nsfw-chip-btn nsfw-mobile-only" data-action="mobile-to-result" data-role="mobile-to-result-btn" hidden>看文稿 ›</button>
+                    ${buildFontSelectHtml()}
                     <button type="button" class="nsfw-chip-btn" data-action="toggle-theme">信笺</button>
                     <button type="button" class="nsfw-close-btn" data-action="close-studio" aria-label="关闭工作台">✕</button>
                 </div>
@@ -596,8 +730,11 @@ function buildStudioDialogHtml() {
 
             <div class="nsfw-studio-grid">
                 <aside class="nsfw-studio-sidebar">
-                    <div class="nsfw-sidebar-scroll">
-                        ${buildSetupStepsHtml('studio')}
+                    <div class="nsfw-sidebar-scroll-shell">
+                        <div class="nsfw-sidebar-scroll nsfw-fade-scroller" data-fade-scroller="studio-sidebar">
+                            ${buildSetupStepsHtml('studio')}
+                        </div>
+                        <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>
                     </div>
                     <div class="nsfw-sidebar-footer">
                         <div class="nsfw-status" data-role="status-bar" hidden></div>
@@ -624,7 +761,7 @@ function buildStudioDialogHtml() {
 /** 生成前「本次倾向」轻量询问弹窗 */
 function buildTendencyDialogHtml() {
     return `
-    <dialog id="${TENDENCY_DIALOG_ID}" class="nsfw-tendency-dialog nsfw-root" data-nsfw-theme="darkroom" aria-label="输入本次倾向">
+    <dialog id="${TENDENCY_DIALOG_ID}" class="nsfw-tendency-dialog nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai" aria-label="输入本次倾向">
         <form method="dialog" class="nsfw-tendency-sheet" id="nsfw_tendency_form">
             <div class="nsfw-sheet-head">
                 <h3 class="nsfw-sheet-title">先定一下这次的倾向？</h3>
@@ -647,6 +784,25 @@ function buildTendencyDialogHtml() {
     </dialog>`;
 }
 
+/** 同步自适应世界书/角色名称框（超长自动缩小字号并完整换行在框内） */
+function syncAdaptiveSelectDisplays() {
+    const wbSelect = $('[data-bind="worldBook"]');
+    const wbText = wbSelect?.selectedOptions?.[0]?.textContent?.trim() || '请选择世界书…';
+    const wbTier = getBoxTextTier(wbText);
+    for (const el of $$('[data-role="world-display-text"]')) {
+        el.textContent = wbText;
+        el.dataset.nameTier = wbTier;
+    }
+
+    const entrySelect = $('[data-bind="entryUid"]');
+    const entryText = entrySelect?.selectedOptions?.[0]?.textContent?.trim() || '请先选择世界书';
+    const entryTier = getBoxTextTier(entryText);
+    for (const el of $$('[data-role="entry-display-text"]')) {
+        el.textContent = entryText;
+        el.dataset.nameTier = entryTier;
+    }
+}
+
 /** 同步所有 data-bind 表单控件的显示值 */
 function syncFormControls() {
     const cfg = state.config;
@@ -656,6 +812,9 @@ function syncFormControls() {
     for (const el of $$('[data-bind="entryUid"]')) {
         const val = state.entryUid !== null && state.entryUid !== undefined ? String(state.entryUid) : '';
         if (el.value !== val) el.value = val;
+    }
+    for (const el of $$('[data-bind="fontPreset"]')) {
+        el.value = cfg.fontPreset || 'wenkai';
     }
     for (const el of $$('[data-bind="rewriteMode"]')) {
         el.value = cfg.rewriteMode || 'auto';
@@ -703,7 +862,6 @@ function syncFormControls() {
         if (document.activeElement !== el) el.value = state.composedPromptText;
     }
 
-    // 绿灯触发词输入框显隐与写入模式说明
     const modeMeta = WRITE_MODES.find(m => m.id === cfg.writeMode) ?? WRITE_MODES[0];
     for (const el of $$('[data-role="write-mode-desc"]')) {
         el.textContent = modeMeta.desc;
@@ -719,9 +877,11 @@ function syncFormControls() {
         hint.textContent = `${apiName} · 超时 ${cfg.timeoutMinutes || DEFAULT_TIMEOUT_MINUTES} 分钟`;
     }
 
+    syncAdaptiveSelectDisplays();
     renderProfilesSelect();
     renderBodyPartPills();
     renderSubjectAndButtons();
+    scheduleFadeRefresh();
 }
 
 function renderProfilesSelect() {
@@ -736,7 +896,6 @@ function renderProfilesSelect() {
     }
 }
 
-/** 刷新所有身体部位胶囊的高亮态与计数 */
 function renderBodyPartPills() {
     const picked = new Set(state.config.modules || []);
     const customList = parseCustomPartNames(state.config.customParts);
@@ -751,14 +910,18 @@ function renderBodyPartPills() {
     }
 }
 
-/** 刷新人物条目格式判断提示、生成按钮文案与落盘按钮文案 */
+/** 刷新标题、智能复写/续写说明与永不溢出按钮文案 */
 function renderSubjectAndButtons() {
     const hasEntry = state.entryUid !== null && state.entryUid !== undefined;
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
+    const hasResult = state.result.trim() !== '';
 
+    const studioTitle = hasEntry ? `${subject.name} · 私密自述` : '私密自述工作台';
+    const titleTier = getNameLengthTier(studioTitle);
     for (const titleEl of $$('[data-role="studio-title"]')) {
-        titleEl.textContent = hasEntry ? `${subject.name} · 私密自述` : '私密自述工作台';
+        titleEl.textContent = studioTitle;
+        titleEl.dataset.nameTier = titleTier;
     }
 
     for (const dot of $$('[data-role="format-dot"]')) {
@@ -783,23 +946,29 @@ function renderSubjectAndButtons() {
         pre.textContent = state.entryContent.trim() || '（该条目暂无正文）';
     }
 
-    // 主生成按钮文案随角色与复写/续写动作自然变化
+    // 生成按钮：自适应字号档位 + 完整换行收在框内
     const genLabel = !hasEntry
         ? '先选一个角色条目'
         : isRewrite
             ? `开始复写「${subject.name}」的自述`
             : `顺着「${subject.name}」续写所选部位`;
+    const genTier = getBoxTextTier(state.busy ? '正在落笔…' : genLabel);
 
     for (const btn of $$('[data-action="generate-click"]')) {
         btn.disabled = state.busy || !hasEntry;
         btn.textContent = state.busy ? '正在落笔…' : genLabel;
+        btn.dataset.nameTier = genTier;
+        // 内联底栏在已有草稿时让生成按钮变紧凑次要态，突出写入按钮
+        if (btn.dataset.role === 'inline-gen-btn') {
+            btn.classList.toggle('nsfw-btn-ghost', hasResult && !state.busy);
+            btn.classList.toggle('nsfw-btn-primary', !hasResult || state.busy);
+        }
     }
     for (const stopBtn of $$('[data-action="stop-stream"]')) {
         stopBtn.hidden = !state.busy;
     }
 
-    // 写入按钮文案
-    const hasResult = state.result.trim() !== '';
+    // 写入按钮文案（同样带自适应缩字号 + 自动折行）
     let writeLabel = '写入当前角色条目';
     if (state.config.writeMode === 'standalone_book') {
         writeLabel = `生成「${subject.name}」单独角色世界书`;
@@ -810,18 +979,23 @@ function renderSubjectAndButtons() {
             ? `写入「${subject.name}」（更新为第一人称自述）`
             : `续写进「${subject.name}」原条目`;
     }
+    const writeTier = getBoxTextTier(writeLabel);
 
     for (const wBtn of $$('[data-action="write-worldbook"]')) {
         wBtn.disabled = state.busy || !hasResult || (!hasEntry && state.config.writeMode !== 'standalone_book');
         wBtn.textContent = writeLabel;
+        wBtn.dataset.nameTier = writeTier;
     }
 
-    // 内联面板结果框：有草稿或正在生成时才展开，平时保持极简清爽
+    // 内联面板：有草稿时在底部常驻动作坞直接亮出「写入 + 更多」行，按钮永远不被遮挡！
+    for (const dockRow of $$('[data-role="inline-write-dock"]')) {
+        dockRow.hidden = !hasResult;
+    }
+
     for (const wrap of $$('[data-role="inline-result-wrap"]')) {
         wrap.hidden = !state.busy && !hasResult;
     }
 
-    // 手机全屏工作台顶部左右导航按钮
     const studio = document.getElementById(STUDIO_ID);
     if (studio) {
         studio.dataset.mobileView = state.mobileView;
@@ -833,10 +1007,12 @@ function renderSubjectAndButtons() {
         goResBtn.hidden = state.mobileView === 'result' || (!hasResult && !state.busy);
     }
 
-    // 备份恢复按钮
     for (const rBtn of $$('[data-role="restore-btn"]')) {
         rBtn.hidden = state.backups.length === 0;
     }
+
+    syncAdaptiveSelectDisplays();
+    scheduleFadeRefresh();
 }
 
 function refreshComposedPrompt({ force = false } = {}) {
@@ -857,7 +1033,6 @@ function refreshComposedPrompt({ force = false } = {}) {
     }
 }
 
-/** 渲染世界书下拉框 */
 function renderWorldOptions() {
     const html = state.worldBooks.length === 0
         ? '<option value="">未找到世界书</option>'
@@ -870,13 +1045,14 @@ function renderWorldOptions() {
         sel.innerHTML = html;
         sel.value = state.config.worldBook || '';
     }
+    syncAdaptiveSelectDisplays();
 }
 
-/** 渲染角色条目下拉框（人物置顶 + 清晰标注是否已是第一人称自述） */
 function renderEntryOptions() {
     if (state.entries.length === 0) {
         const emptyHtml = '<option value="">该世界书暂无条目</option>';
         for (const sel of $$('[data-bind="entryUid"]')) sel.innerHTML = emptyHtml;
+        syncAdaptiveSelectDisplays();
         return;
     }
 
@@ -904,9 +1080,9 @@ function renderEntryOptions() {
         sel.innerHTML = html;
         sel.value = val;
     }
+    syncAdaptiveSelectDisplays();
 }
 
-/** 渲染历史版本下拉器 */
 function renderVersionSelect() {
     const hasVersions = state.versions.length > 0;
     const html = [...state.versions]
@@ -923,12 +1099,10 @@ function renderVersionSelect() {
     }
 }
 
-/** 渲染全部文稿视图（分卡调色 / MD 全文 / 原文对比 / 试戏） */
 function renderAllViews() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
 
-    // 1. 分卡调色视图
     const astToRender = state.ast ?? (state.result.trim() ? synthesizeAstFromMarkdown(state.result, { name: subject.name }) : null);
     const cardsHtml = renderOpenUiDossierHtml(astToRender, {
         pinnedModules: state.config.pinnedModules || [],
@@ -940,7 +1114,6 @@ function renderAllViews() {
         box.innerHTML = cardsHtml;
     }
 
-    // 2. Markdown 全文编辑器
     for (const ta of $$('[data-role="markdown-editor"]')) {
         if (document.activeElement !== ta) {
             ta.value = state.result;
@@ -950,7 +1123,6 @@ function renderAllViews() {
         cnt.textContent = `${state.result.length} 字`;
     }
 
-    // 3. 原文对比视图
     const diffHtml = renderDiffViewHtml({
         baseText: state.entryBaseText,
         beforeText: isRewrite ? state.entryContent : state.existingContinuation,
@@ -961,7 +1133,6 @@ function renderAllViews() {
         box.innerHTML = diffHtml;
     }
 
-    // 4. 试戏输出
     for (const simBox of $$('[data-role="sim-output"]')) {
         if (state.simOutput.trim()) {
             simBox.innerHTML = renderSafeMarkdown(state.simOutput);
@@ -972,9 +1143,9 @@ function renderAllViews() {
 
     renderVersionSelect();
     renderSubjectAndButtons();
+    scheduleFadeRefresh();
 }
 
-/** 切换结果视图标签（分卡调色 / MD 全文 / 原文对比 / 试戏） */
 function switchTab(tabId) {
     state.activeTab = tabId;
     for (const tab of $$('[data-tab-target]')) {
@@ -985,6 +1156,7 @@ function switchTab(tabId) {
     for (const panel of $$('.nsfw-tabpanel[data-panel]')) {
         panel.hidden = panel.dataset.panel !== tabId;
     }
+    scheduleFadeRefresh();
 }
 
 function setMobileView(view) {
@@ -1021,8 +1193,10 @@ async function loadEntries(worldBookName, { preserveDraft = false } = {}) {
 
         const savedUid = Number(state.config.entryUid);
         const hit = state.entries.find(e => e.uid === savedUid) ?? state.entries[0] ?? null;
-        await selectEntry(hit ? hit.uid : null, { preserveDraft, isUserSwitch: false });
+        // 先渲染下拉选项，再选中并刷新自适应名称显示框
+        state.entryUid = hit ? hit.uid : null;
         renderEntryOptions();
+        await selectEntry(hit ? hit.uid : null, { preserveDraft, isUserSwitch: false });
     } catch (error) {
         setStatus(`读取世界书《${worldBookName}》失败：${error.message}`, 'error');
     }
@@ -1044,7 +1218,6 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
         state.entryKeys = entry.keys;
         state.entryConstant = entry.constant;
 
-        // 用户手动切换到另一个不同角色时，清空上个角色的专属倾向，方便生成前针对新角色询问倾向
         if (isUserSwitch && prevUid !== null && prevUid !== entry.uid) {
             state.config.tendency = '';
         }
@@ -1124,7 +1297,6 @@ function validateApiReady() {
     }
 }
 
-/** 点击生成入口：若尚未填写「本次倾向」，先弹出干净的倾向输入面板让用户定调！ */
 function onGenerateButtonClick({ forceAskTendency = false } = {}) {
     if (state.busy) return;
     if (state.entryUid === null || state.entryUid === undefined) {
@@ -1170,7 +1342,6 @@ function openTendencyModal() {
     setTimeout(() => ta?.focus(), 30);
 }
 
-/** 核心流式生成（全篇第一人称 MD 复写 或 第一人称 MD 无缝续写） */
 async function runGeneration() {
     if (state.busy) return;
     try {
@@ -1204,10 +1375,13 @@ async function runGeneration() {
     state.ast = null;
     state.controller = new AbortController();
 
-    // 窄屏全屏工作台下自动切到文稿页，实时观看第一人称自述流式生长
     setMobileView('result');
     switchTab('cards');
     renderAllViews();
+
+    // 在抽屉内联模式下，自动把限高滚动框平滑滚到结果卡片处，方便直接看流式出字
+    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
+    inlineRes?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     const actionWord = isRewrite ? `正在复写「${subject.name}」的第一人称自述` : `正在续写「${subject.name}」的私密部位`;
     setStatus(`${actionWord}…`, 'busy');
@@ -1259,7 +1433,6 @@ async function runGeneration() {
             },
         });
 
-        // 终态定稿解析
         if (looksLikeOpenUiLang(rawOut)) {
             state.openuiCode = rawOut;
             const finalParsed = streamSession.feed(rawOut, true);
@@ -1280,7 +1453,6 @@ async function runGeneration() {
             throw new Error('模型返回内容为空，请检查模型或放宽输出上限');
         }
 
-        // 存入版本历史
         if (state.config.worldBook && state.entryUid !== null) {
             state.versions = await pushEntryVersion({
                 world: state.config.worldBook,
@@ -1295,7 +1467,7 @@ async function runGeneration() {
             state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
         }
 
-        setStatus(`已完成（共 ${state.result.length} 字），满意即可点击下方写入世界书`, 'ok');
+        setStatus(`已完成（共 ${state.result.length} 字），下方按钮可直接写入世界书`, 'ok');
     } catch (error) {
         if (error?.name === 'AbortError') {
             setStatus('已手动停止生成（已生成的部分仍保留在下方）', 'warn');
@@ -1312,7 +1484,6 @@ async function runGeneration() {
     }
 }
 
-/** 单个身体部位卡片重写（换种写法 / 更色一点 / 更有活人味） */
 async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
     if (state.busy || !partId) return;
     try {
@@ -1410,7 +1581,6 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
     }
 }
 
-/** 一句话意见微调全文 */
 async function onDirectorRefine(instructionRaw) {
     const instruction = String(instructionRaw ?? '').trim();
     if (!instruction) {
@@ -1526,7 +1696,6 @@ async function onDirectorRefine(instructionRaw) {
     }
 }
 
-/** 试戏小剧场 */
 async function onRunSandboxSim(actionText) {
     const userAction = String(actionText ?? '').trim();
     if (!userAction) {
@@ -1590,7 +1759,6 @@ async function onRunSandboxSim(actionText) {
     }
 }
 
-/** 写入世界书（支持当前条目智能复写/续写、另存单独角色世界书、同书绿灯子条目） */
 async function onWriteToWorldBook({ forceStandalone = false } = {}) {
     if (state.busy || !state.result.trim()) return;
     const subject = currentSubject();
@@ -1638,7 +1806,6 @@ async function onWriteToWorldBook({ forceStandalone = false } = {}) {
             return;
         }
 
-        // 默认主模式：智能写入当前角色条目（写入前永久保存原文备份！）
         await saveEntryBackup({
             world: state.config.worldBook,
             uid: state.entryUid,
@@ -1654,7 +1821,6 @@ async function onWriteToWorldBook({ forceStandalone = false } = {}) {
             mergeSubsections: true,
         });
 
-        // 重新载入该条目最新状态（若刚完成全篇第一人称 MD 复写，下次再选她会自动识别为「已是自述 → 无缝续写」！）
         await loadEntries(state.config.worldBook, { preserveDraft: true });
 
         const tip = res.mode === 'rewrite'
@@ -1668,7 +1834,6 @@ async function onWriteToWorldBook({ forceStandalone = false } = {}) {
     }
 }
 
-/** 导出单独角色世界书 JSON 文件下载 */
 function onExportStandaloneJson() {
     if (!state.result.trim()) {
         toast('warning', '请先生成内容后再导出');
@@ -1695,7 +1860,6 @@ function onExportStandaloneJson() {
     setStatus(`已导出《${subject.name}_私密自述世界书.json》`, 'ok');
 }
 
-/** 恢复写入前的初始原文备份 */
 async function onRestoreBackup() {
     if (!state.config.worldBook || state.entryUid === null) return;
     const backups = await loadEntryBackups({ world: state.config.worldBook, uid: state.entryUid });
@@ -1718,12 +1882,22 @@ async function onRestoreBackup() {
     }
 }
 
-/** 处理卡片内部交互（单部位重写 / 锁定 / 原地手动改字） */
 function handleCardCanvasClick(event) {
     const btn = event.target.closest('[data-oui-action]');
     if (!btn) return;
     const action = btn.dataset.ouiAction;
     const compId = btn.dataset.compId;
+
+    if (action === 'toggle-expand' && compId) {
+        const card = btn.closest('[data-comp-id]');
+        const wrap = card?.querySelector(`[data-prose-wrap="${compId}"]`);
+        if (wrap) {
+            const expanded = wrap.classList.toggle('is-expanded');
+            btn.textContent = expanded ? '收起' : '展开';
+            scheduleFadeRefresh();
+        }
+        return;
+    }
 
     if (action === 'reroll-part') {
         void onRerollSinglePart({
@@ -1750,12 +1924,13 @@ function handleCardCanvasClick(event) {
     if (action === 'edit-inline' && compId) {
         const card = btn.closest('[data-comp-id]');
         if (!card) return;
-        const view = card.querySelector(`[data-prose-view="${compId}"]`);
+        const wrap = card.querySelector(`[data-prose-wrap="${compId}"]`);
         const editor = card.querySelector(`[data-prose-editor="${compId}"]`);
-        if (view && editor) {
-            view.hidden = true;
+        if (wrap && editor) {
+            wrap.hidden = true;
             editor.hidden = false;
             editor.querySelector('textarea')?.focus();
+            scheduleFadeRefresh();
         }
         return;
     }
@@ -1784,7 +1959,6 @@ function handleCardCanvasClick(event) {
     }
 }
 
-/** 统一事件委托绑定 */
 function bindAllEvents() {
     const handleInputOrChange = async event => {
         const el = event.target;
@@ -1793,6 +1967,7 @@ function bindAllEvents() {
 
         if (bind === 'worldBook' && event.type === 'change') {
             state.config.worldBook = el.value;
+            syncAdaptiveSelectDisplays();
             await persistConfig();
             await loadEntries(el.value);
             return;
@@ -1800,6 +1975,12 @@ function bindAllEvents() {
 
         if (bind === 'entryUid' && event.type === 'change') {
             await selectEntry(el.value, { preserveDraft: false, isUserSwitch: true });
+            return;
+        }
+
+        if (bind === 'fontPreset' && event.type === 'change') {
+            applyFontPreset(el.value);
+            await persistConfig();
             return;
         }
 
@@ -1941,13 +2122,11 @@ function bindAllEvents() {
     };
 
     const handleRootClick = async event => {
-        // 卡片画布动作
         if (event.target.closest('[data-oui-action]')) {
             handleCardCanvasClick(event);
             return;
         }
 
-        // 单个身体部位胶囊点击
         const partBtn = event.target.closest('[data-part-toggle]');
         if (partBtn) {
             const id = partBtn.dataset.partToggle;
@@ -1961,7 +2140,6 @@ function bindAllEvents() {
             return;
         }
 
-        // 按部位分组整组切换
         const grpBtn = event.target.closest('[data-group-toggle]');
         if (grpBtn) {
             const gid = grpBtn.dataset.groupToggle;
@@ -1979,7 +2157,6 @@ function bindAllEvents() {
             return;
         }
 
-        // 视图标签切换
         const tabBtn = event.target.closest('[data-tab-target]');
         if (tabBtn) {
             switchTab(tabBtn.dataset.tabTarget);
@@ -1990,7 +2167,6 @@ function bindAllEvents() {
         if (!actEl) return;
         const action = actEl.dataset.action;
 
-        // 点击「更多」菜单里的选项后自动收起菜单
         const parentMenu = actEl.closest('details.nsfw-more-menu');
         if (parentMenu) parentMenu.open = false;
 
@@ -2006,6 +2182,7 @@ function bindAllEvents() {
                     state.mobileView = state.result.trim() || state.busy ? 'result' : 'setup';
                     renderSubjectAndButtons();
                     dlg.showModal();
+                    scheduleFadeRefresh();
                 }
                 break;
             }
@@ -2036,6 +2213,7 @@ function bindAllEvents() {
                 if (box) {
                     box.hidden = !box.hidden;
                     actEl.textContent = box.hidden ? '查看原文' : '收起原文';
+                    scheduleFadeRefresh();
                 }
                 break;
             }
@@ -2226,9 +2404,11 @@ function bindAllEvents() {
         root.addEventListener('input', handleInputOrChange);
         root.addEventListener('change', handleInputOrChange);
         root.addEventListener('click', handleRootClick);
+        root.addEventListener('toggle', () => scheduleFadeRefresh(), true);
     }
 
-    // 生成前倾向弹窗表单提交
+    window.addEventListener('resize', () => scheduleFadeRefresh(), { passive: true });
+
     document.getElementById('nsfw_tendency_form')?.addEventListener('submit', e => {
         e.preventDefault();
         const ta = document.getElementById('nsfw_tendency_modal_ta');
@@ -2241,7 +2421,6 @@ function bindAllEvents() {
         void runGeneration();
     });
 
-    // 点击原生 <dialog> 遮罩空白处关闭弹窗
     for (const id of [STUDIO_ID, TENDENCY_DIALOG_ID]) {
         const dlg = document.getElementById(id);
         dlg?.addEventListener('click', e => {
@@ -2249,7 +2428,6 @@ function bindAllEvents() {
         });
     }
 
-    // Markdown 全文手动编辑同步回状态与卡片
     for (const mdTa of $$('[data-role="markdown-editor"]')) {
         mdTa.addEventListener('input', () => {
             state.result = mdTa.value;
@@ -2265,7 +2443,6 @@ function bindAllEvents() {
         });
     }
 
-    // 历史版本切换
     for (const vSel of $$('[data-role="version-select"]')) {
         vSel.addEventListener('change', () => {
             const hit = state.versions.find(v => v.id === vSel.value);
@@ -2281,7 +2458,6 @@ function bindAllEvents() {
         });
     }
 
-    // 回车快捷发送微调或试戏
     for (const inp of $$('[data-role="director-input"]')) {
         inp.addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -2299,7 +2475,6 @@ function bindAllEvents() {
         });
     }
 
-    // 无障碍 Tab 键盘方向键切换
     for (const list of $$('.nsfw-seg-tabs')) {
         list.addEventListener('keydown', e => {
             if (!['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
@@ -2315,14 +2490,12 @@ function bindAllEvents() {
         });
     }
 
-    // 切后台再回前台自动续期手机防息屏锁
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && (state.busy || state.simBusy)) {
             void acquireWakeLock();
         }
     });
 
-    // 监听酒馆角色卡切换
     const ctx = globalThis.SillyTavern?.getContext?.();
     if (ctx?.eventSource?.on && ctx?.eventTypes) {
         const onHostSwitch = () => {
@@ -2366,6 +2539,7 @@ export async function mountPanel() {
     }
 
     applyTheme(state.config.theme);
+    applyFontPreset(state.config.fontPreset);
     bindAllEvents();
     syncFormControls();
     renderAllViews();
@@ -2379,4 +2553,5 @@ export async function mountPanel() {
         await loadEntries(state.config.worldBook);
     }
     refreshComposedPrompt({ force: true });
+    scheduleFadeRefresh();
 }

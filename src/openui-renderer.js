@@ -1,6 +1,7 @@
 /**
  * 角色第一人称私密自述分卡渲染器：
- * 摒弃冰冷仪表盘、雷达图和英文工程标签，呈现温润、有呼吸感、适合手机单手阅读与逐段润色的私房手札卡片。
+ * - 长名字自动缩字号 + 多行完整折行进框内（绝不溢出或截断）
+ * - 长正文卡片自带限高与底部渐隐下拉提示，确保所有操作按钮始终露在视野内不被顶出屏幕
  */
 
 import { isElementNode, marked } from './vendor/openui-runtime.js';
@@ -21,6 +22,15 @@ function escapeAttr(text) {
     return escapeHtml(text).replace(/"/g, '&quot;');
 }
 
+/** 根据标题/名字长度返回自适应字号档位，确保长名字自动缩小字号并换行收在框内 */
+export function getNameLengthTier(text) {
+    const len = Array.from(String(text ?? '').trim()).length;
+    if (len <= 6) return 'short';
+    if (len <= 12) return 'mid';
+    if (len <= 20) return 'long';
+    return 'xlong';
+}
+
 /** 安全渲染 Markdown 正文 */
 export function renderSafeMarkdown(mdText) {
     const normalized = String(mdText ?? '')
@@ -32,22 +42,29 @@ export function renderSafeMarkdown(mdText) {
 
 function renderBioSection(node, { interactive = true } = {}) {
     const compId = escapeAttr(node.componentId || '');
-    const heading = escapeHtml(node.props?.heading ?? '我的自述');
+    const rawHeading = String(node.props?.heading ?? '我的自述');
+    const heading = escapeHtml(rawHeading);
+    const tier = getNameLengthTier(rawHeading);
     const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
     const streaming = Boolean(node.partial);
+    const isLong = rawProse.length > 170;
 
     return `
     <article class="oui-card oui-bio-card ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}">
         <header class="oui-card-head">
             <div class="oui-card-titles">
                 <span class="oui-card-kicker">日常自述</span>
-                <h3 class="oui-card-title">${heading}</h3>
+                <h3 class="oui-card-title" data-name-tier="${tier}">${heading}</h3>
             </div>
-            ${interactive ? `
-            <button type="button" class="oui-chip-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>
-            ` : ''}
+            <div class="oui-head-btns">
+                ${isLong ? `<button type="button" class="oui-chip-btn" data-oui-action="toggle-expand" data-comp-id="${compId}">展开</button>` : ''}
+                ${interactive ? `<button type="button" class="oui-chip-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>` : ''}
+            </div>
         </header>
-        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+        <div class="oui-prose-wrap" data-prose-wrap="${compId}">
+            <div class="oui-prose nsfw-fade-scroller" data-fade-scroller="card" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉继续看</span></div>
+        </div>
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
             <textarea class="nsfw-textarea oui-edit-ta" rows="5">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
@@ -61,25 +78,34 @@ function renderBioSection(node, { interactive = true } = {}) {
 function renderBodyPartCard(node, { pinnedSet = new Set(), interactive = true } = {}) {
     const compId = escapeAttr(node.componentId || '');
     const partId = String(node.props?.partId ?? '').trim();
-    const partName = escapeHtml(node.props?.partName ?? '身体部位');
+    const rawPartName = String(node.props?.partName ?? '身体部位');
+    const partName = escapeHtml(rawPartName);
+    const tier = getNameLengthTier(rawPartName);
     const tease = escapeHtml(String(node.props?.tease ?? '').replace(/\\n/g, ' ').trim());
     const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
     const pinned = pinnedSet.has(partId);
     const streaming = Boolean(node.partial);
+    const isLong = rawProse.length > 170;
 
     return `
     <article class="oui-card oui-part-card ${pinned ? 'is-pinned' : ''} ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}" data-part-id="${escapeAttr(partId)}">
         <header class="oui-card-head">
             <div class="oui-card-titles">
-                <h3 class="oui-card-title">${partName}</h3>
+                <h3 class="oui-card-title" data-name-tier="${tier}">${partName}</h3>
                 ${tease ? `<p class="oui-card-tease">${tease}</p>` : ''}
             </div>
-            ${interactive ? `
-            <button type="button" class="oui-pin-btn ${pinned ? 'is-active' : ''}" data-oui-action="toggle-pin" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="锁定后整篇重写时会保留这一段">
-                ${pinned ? '已锁定' : '锁定'}
-            </button>` : ''}
+            <div class="oui-head-btns">
+                ${isLong ? `<button type="button" class="oui-pin-btn" data-oui-action="toggle-expand" data-comp-id="${compId}">展开</button>` : ''}
+                ${interactive ? `
+                <button type="button" class="oui-pin-btn ${pinned ? 'is-active' : ''}" data-oui-action="toggle-pin" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="锁定后整篇重写时会保留这一段">
+                    ${pinned ? '已锁定' : '锁定'}
+                </button>` : ''}
+            </div>
         </header>
-        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+        <div class="oui-prose-wrap" data-prose-wrap="${compId}">
+            <div class="oui-prose nsfw-fade-scroller" data-fade-scroller="card" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉继续看</span></div>
+        </div>
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
             <textarea class="nsfw-textarea oui-edit-ta" rows="6">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
@@ -115,7 +141,9 @@ export function renderOpenUiDossierHtml(rootNode, {
     }
 
     const props = rootNode.props ?? {};
-    const name = escapeHtml(props.name ?? '我');
+    const rawName = String(props.name ?? '我');
+    const name = escapeHtml(rawName);
+    const nameTier = getNameLengthTier(rawName);
     const whisper = escapeHtml(String(props.whisper ?? '').replace(/\\n/g, ' ').trim());
     const children = Array.isArray(props.children) ? props.children.filter(isElementNode) : [];
     const pinnedSet = new Set(pinnedModules);
@@ -136,7 +164,7 @@ export function renderOpenUiDossierHtml(rootNode, {
     <div class="oui-dossier ${isStreaming ? 'is-streaming' : ''}">
         <header class="oui-dossier-hero">
             <div class="oui-hero-row">
-                <h2 class="oui-hero-name">${name}</h2>
+                <h2 class="oui-hero-name" data-name-tier="${nameTier}">${name}</h2>
                 <span class="oui-mode-pill">${isStreaming ? '正在落笔…' : modeBadge}</span>
             </div>
             ${whisper ? `<blockquote class="oui-hero-whisper">「${whisper.replace(/^[「“"]|[」”"]$/g, '')}」</blockquote>` : ''}

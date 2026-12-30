@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "a24.css",
     "author": "dazhaxie673-lang",
-    "version": "2.0.0",
-    "description": "将世界书中的角色条目智能复写或无缝续写为极具活人感与色气的第一人称 Markdown 私密自述；支持生成前输入本次倾向、18 项细腻身体部位点选、单部位加色气/改口气与单独角色世界书生成。",
+    "version": "2.1.0",
+    "description": "将世界书中的角色条目智能复写或无缝续写为极具活人感与色气的第一人称 Markdown 私密自述；专为手机端限高渐隐下拉、长名自动缩字折行、常驻按键与多款中文字体优化。",
     "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
 }

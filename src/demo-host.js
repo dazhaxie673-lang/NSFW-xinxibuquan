@@ -77,6 +77,19 @@ const MOCK_WORLDBOOKS = {
                     content: `秦红袖，二十九岁，「镇远镖局」少当家，使一口九环雁翎刀。常年走南闯北押镖，皮肤是健康的浅蜜色，腰腿紧实有力，右肩头有一道三寸长的旧刀疤。
 为人豪爽泼辣、风流不羁，喝酒划拳从不输男人，平日最爱调戏脸皮薄的读书人与年轻后生，看似游刃有余、主动撩拨，实则极度护短且吃不得半点背叛。`,
                 },
+                4: {
+                    uid: 4,
+                    key: ['洛琪希', '米格路迪亚'],
+                    keysecondary: ['水圣级', '魔杖'],
+                    comment: '角色:洛琪希·米格路迪亚(青少年篇·魔大陆寻人旅途)',
+                    constant: true,
+                    selective: false,
+                    order: 130,
+                    position: 0,
+                    depth: 4,
+                    disable: false,
+                    content: `洛琪希·米格路迪亚，成年米格路迪亚族水圣级魔术师（因种族特征外貌娇小，身高一米四五，已成年独立行旅多年）。常年披耐磨灰袍与防风斗篷，蓝发编成两条麻花辫垂在胸前。平日认真严谨、礼数周全，唯独对依旧稚嫩的身形暗自有些自卑，在绝对信任的伴侣面前卸下斗篷时会下意识抓紧衣摆。`,
+                },
             },
         },
     },
@@ -279,11 +292,15 @@ function getCharacterVoiceBank(charName, tendency = '', tone = 'normal') {
 }
 
 function buildMockOpenUiProgram({ userPrompt }) {
-    let charName = '沈青芜';
-    for (const candidate of ['沈青芜', '小桃', '秦红袖', '伊芙琳·维斯']) {
-        if (userPrompt.includes(candidate)) {
-            charName = candidate;
-            break;
+    const dynName = userPrompt.match(/- 角色姓名：([^\n]+?)（(?:已联动|以原条目)/)?.[1]?.trim()
+        || userPrompt.match(/角色：「([^」]+)」/)?.[1]?.trim();
+    let charName = dynName || '沈青芜';
+    if (!dynName) {
+        for (const candidate of ['沈青芜', '小桃', '秦红袖', '伊芙琳·维斯']) {
+            if (userPrompt.includes(candidate)) {
+                charName = candidate;
+                break;
+            }
         }
     }
 

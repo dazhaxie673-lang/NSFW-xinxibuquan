@@ -106,6 +106,7 @@ export function resolveTargetSubject({
 }) {
     const cleanEntryName = String(entryLabel ?? '')
         .replace(/^[\[【(（][^\]】)）]+[\]】)）]\s*/, '')
+        .replace(/^(?:角色|人物|NPC|女主|男主|配角|档案|条目)\s*[:：\-—·]\s*/i, '')
         .replace(/\s*[·\-—:：]\s*(?:人物|角色|设定|档案|基础|自述).*$/, '')
         .trim();
 
