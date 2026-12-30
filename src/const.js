@@ -112,11 +112,17 @@ export const DEFAULT_INTIMATE_TRIGGER_KEYS = [
     '抚摸', '指尖', '滚烫', '潮红', '呼吸', '亲昵',
 ];
 
+/** 默认最长等待/空闲自动断联时间：30 分钟（适配慢速深度思考模型、大批量续写与本地推理） */
+export const DEFAULT_TIMEOUT_MINUTES = 30;
+export const DEFAULT_TIMEOUT_MS = DEFAULT_TIMEOUT_MINUTES * 60 * 1000;
+
 export const DEFAULT_CONFIG = {
     baseURL: 'https://api.openai.com/v1',
     model: '',
     temperature: 0.85,
     maxTokens: 4096,
+    /** 自动断联超时时长（分钟），默认 30 分钟 */
+    timeoutMinutes: DEFAULT_TIMEOUT_MINUTES,
     /** 自定义请求头，JSON 对象文本 */
     headers: '',
     /** 自定义系统提示词；空字符串表示用内置的 */

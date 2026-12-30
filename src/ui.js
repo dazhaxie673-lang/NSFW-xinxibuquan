@@ -7,6 +7,7 @@
 
 import {
     DEFAULT_CONFIG,
+    DEFAULT_TIMEOUT_MINUTES,
     EXT_ID,
     PERSPECTIVE_MODES,
     VOICE_LENSES,
@@ -664,7 +665,39 @@ function renderVersionBar() {
     }
 }
 
-// ── 忙碌计时器 ──────────────────────────────────────────
+// ── 防息屏断联唤醒锁 & 忙碌计时器（默认 30 分钟长连保护） ───
+
+let activeWakeLock = null;
+
+async function acquireWakeLock() {
+    if (!('wakeLock' in navigator) || activeWakeLock) return;
+    try {
+        activeWakeLock = await navigator.wakeLock.request('screen');
+        activeWakeLock.addEventListener('release', () => {
+            activeWakeLock = null;
+        });
+    } catch {
+        // 浏览器未授权或处于后台时静默降级
+    }
+}
+
+async function releaseWakeLock() {
+    if (!activeWakeLock) return;
+    try {
+        await activeWakeLock.release();
+    } catch {
+        // ignore
+    } finally {
+        activeWakeLock = null;
+    }
+}
+
+function formatElapsed(sec) {
+    if (sec < 60) return `${sec}s`;
+    const m = Math.floor(sec / 60);
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}m${s}s`;
+}
 
 function setBusy(busy, label = '') {
     state.busy = busy;
@@ -683,16 +716,19 @@ function setBusy(busy, label = '') {
     }
 
     if (busy) {
+        void acquireWakeLock();
         state.startedAt = Date.now();
         state.streamChars = 0;
+        const limitMin = Number(state.config.timeoutMinutes) || DEFAULT_TIMEOUT_MINUTES;
         clearInterval(state.ticker);
         state.ticker = setInterval(() => {
             if (!state.busy) return;
             const sec = Math.max(1, Math.round((Date.now() - state.startedAt) / 1000));
             const speed = state.streamChars > 0 ? ` · ${Math.round(state.streamChars / sec)} 字/s` : '';
-            setStatus(`流式续写中 ${sec}s${speed}`, 'busy');
+            setStatus(`流式续写中 ${formatElapsed(sec)} / ${limitMin}m 长连保护${speed}`, 'busy');
         }, 500);
     } else {
+        void releaseWakeLock();
         clearInterval(state.ticker);
         state.ticker = null;
     }
@@ -824,6 +860,7 @@ function readApiSettingsFromDom(sourcePrefix = 'nsfw_gen') {
     const modelEl = $(`#${sourcePrefix}_model`);
     const tempEl = $(`#${sourcePrefix}_temp`);
     const maxEl = $(`#${sourcePrefix}_maxtokens`);
+    const timeoutEl = $(`#${sourcePrefix}_timeout`);
     const hdrEl = $(`#${sourcePrefix}_headers`);
     const sysEl = $(`#${sourcePrefix}_sysprompt`);
     const streamEl = $(`#${sourcePrefix}_stream`);
@@ -835,6 +872,7 @@ function readApiSettingsFromDom(sourcePrefix = 'nsfw_gen') {
     if (modelEl) config.model = modelEl.value.trim();
     if (tempEl) config.temperature = Number(tempEl.value);
     if (maxEl) config.maxTokens = Number(maxEl.value) || 4096;
+    if (timeoutEl) config.timeoutMinutes = Math.min(120, Math.max(1, Number(timeoutEl.value) || DEFAULT_TIMEOUT_MINUTES));
     if (hdrEl) config.headers = hdrEl.value;
     if (sysEl) config.systemPrompt = sysEl.value;
     if (streamEl) config.stream = streamEl.checked;
@@ -852,6 +890,7 @@ function populateSettingsInputs() {
         if ($(`#${pfx}_temp`)) $(`#${pfx}_temp`).value = String(c.temperature);
         if ($(`#${pfx}_temp_val`)) $(`#${pfx}_temp_val`).textContent = String(c.temperature);
         if ($(`#${pfx}_maxtokens`)) $(`#${pfx}_maxtokens`).value = String(c.maxTokens);
+        if ($(`#${pfx}_timeout`)) $(`#${pfx}_timeout`).value = String(c.timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES);
         if ($(`#${pfx}_headers`)) $(`#${pfx}_headers`).value = c.headers ?? '';
         if ($(`#${pfx}_sysprompt`)) $(`#${pfx}_sysprompt`).value = c.systemPrompt ?? '';
         if ($(`#${pfx}_key`)) $(`#${pfx}_key`).value = state.apiKey;
@@ -929,11 +968,18 @@ async function runStreamingGeneration({
             model: state.config.model,
             temperature: state.config.temperature,
             maxTokens: state.config.maxTokens,
+            timeoutMinutes: state.config.timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES,
             messages,
             signal: state.controller.signal,
             headers: prep.headerMap,
             stream: state.config.stream !== false,
             useHostApi: Boolean(state.config.useHostApi),
+            onReconnect: ({ attempt, maxAttempts, leftMinutes, hasPartial }) => {
+                setStatus(
+                    `网关连接中断，正在第 ${attempt}/${maxAttempts} 次自动重连${hasPartial ? '并从断点续接' : ''}（剩余保护窗口 ${leftMinutes} 分钟）…`,
+                    'warn',
+                );
+            },
             onChunk: ({ text, isThinking, done }) => {
                 state.streamChars = text.length;
                 if (isThinking && !text) {
@@ -1212,6 +1258,7 @@ async function onRunSandboxSim(stimulusText) {
     const simStage = $('#oui_sim_output');
     if (simStage) simStage.textContent = '正在调用新续写的设定试演对手戏…';
     state.simBusy = true;
+    void acquireWakeLock();
 
     try {
         const subject = currentSubject();
@@ -1227,6 +1274,7 @@ async function onRunSandboxSim(stimulusText) {
             model: state.config.model,
             temperature: 0.88,
             maxTokens: 900,
+            timeoutMinutes: state.config.timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES,
             messages,
             headers: prep.headerMap,
             stream: state.config.stream !== false,
@@ -1240,6 +1288,7 @@ async function onRunSandboxSim(stimulusText) {
         if (simStage) simStage.textContent = `试戏出错：${error.message}`;
     } finally {
         state.simBusy = false;
+        if (!state.busy) void releaseWakeLock();
     }
 }
 
@@ -1523,6 +1572,7 @@ function buildApiSetupFieldsHtml(pfx) {
         </label>
         <label>温度 <div style="display:flex;align-items:center;gap:8px"><input id="${pfx}_temp" type="range" min="0" max="1.4" step="0.05" value="0.85" style="flex:1"><span id="${pfx}_temp_val" class="mono" style="font-size:10px;width:32px">0.85</span></div></label>
         <label>上限 <input id="${pfx}_maxtokens" type="number" min="256" max="32000" step="256" value="4096"></label>
+        <label title="慢速深度推理模型或大批量续写时的自动断联上限（默认 30 分钟，中途网关掐断会自动重连与断点续接）">超时 <div style="display:flex;align-items:center;gap:6px"><input id="${pfx}_timeout" type="number" min="1" max="120" step="1" value="30" style="flex:1"><span class="mono" style="font-size:10px;color:var(--a24-i2);white-space:nowrap">分钟（防断联）</span></div></label>
         <label class="nsfw-textarea-row">触发词 <input id="${pfx}_compkeys" type="text" placeholder="拆分绿灯子条目时的亲密次级触发词，逗号分隔"></label>
         <label class="nsfw-textarea-row">标头 <textarea id="${pfx}_headers" class="nsfw-prompt" style="min-height:68px;margin-top:0;font-family:var(--a24-mono);font-size:11px" rows="3" spellcheck="false" placeholder='{"HTTP-Referer": "https://example.com"}'></textarea></label>
         <div class="nsfw-field-actions">
@@ -1941,6 +1991,7 @@ function bindEvents() {
                 state.config.headers = hit.headers ?? '';
                 state.config.temperature = hit.temperature ?? 0.85;
                 state.config.maxTokens = hit.maxTokens ?? 4096;
+                state.config.timeoutMinutes = hit.timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES;
                 if (state.profileSecrets[pid] !== undefined) {
                     state.apiKey = state.profileSecrets[pid];
                     await saveApiKey(state.apiKey);
@@ -1964,7 +2015,7 @@ function bindEvents() {
         }
         // 其它 API 表单项同步
         const pfx = t.id?.startsWith('oui_studio_') ? 'oui_studio' : t.id?.startsWith('nsfw_gen_') ? 'nsfw_gen' : '';
-        if (pfx && /_(base|model|temp|maxtokens|headers|sysprompt|stream|usehost|linkcard|compkeys)$/.test(t.id)) {
+        if (pfx && /_(base|model|temp|maxtokens|timeout|headers|sysprompt|stream|usehost|linkcard|compkeys)$/.test(t.id)) {
             state.config = readApiSettingsFromDom(pfx);
             populateSettingsInputs();
             if (t.id.endsWith('_linkcard')) {
@@ -2284,6 +2335,7 @@ function bindEvents() {
                         headers: state.config.headers,
                         temperature: state.config.temperature,
                         maxTokens: state.config.maxTokens,
+                        timeoutMinutes: state.config.timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES,
                     },
                 ];
                 state.config.activeProfileId = pid;
@@ -2383,6 +2435,13 @@ function bindEvents() {
             if (panel.dataset.panel) switchStudioTab(panel.dataset.panel);
         });
     }
+
+    // 手机/桌面切后台再切回前台时，若仍在 30 分钟长连生成中，自动续期防息屏唤醒锁
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && (state.busy || state.simBusy)) {
+            void acquireWakeLock();
+        }
+    });
 
     // 监听宿主角色卡切换事件
     const ctx = globalThis.SillyTavern?.getContext?.();

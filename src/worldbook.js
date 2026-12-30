@@ -1,7 +1,7 @@
 /** 世界书读写：支持原条目无缝续写、同书绿灯私密子条目，以及一键生成/导出「单独角色世界书」。 */
 
-import { GROUP_TRIGGER_KEYWORDS } from './const.js';
-import { estimateTokens } from './llm.js';
+import { DEFAULT_TIMEOUT_MS, GROUP_TRIGGER_KEYWORDS } from './const.js';
+import { createManagedTimeoutController, estimateTokens } from './llm.js';
 import { APPEND_ANCHOR, GROUPS, MODULE_INDEX } from './modules.js';
 
 function headers() {
@@ -13,17 +13,23 @@ async function postJson(path, body) {
     if (typeof globalThis.__NSFW_LORE_MOCK_WORLDINFO__ === 'function') {
         return globalThis.__NSFW_LORE_MOCK_WORLDINFO__(path, body);
     }
-    const response = await fetch(path, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify(body),
-        cache: 'no-cache',
-    });
-    if (!response.ok) {
-        const text = await response.text().catch(() => '');
-        throw new Error(`${path} 失败 (${response.status}) ${text.slice(0, 160)}`);
+    const guard = createManagedTimeoutController({ timeoutMs: DEFAULT_TIMEOUT_MS });
+    try {
+        const response = await fetch(path, {
+            method: 'POST',
+            headers: headers(),
+            body: JSON.stringify(body),
+            cache: 'no-cache',
+            signal: guard.signal,
+        });
+        if (!response.ok) {
+            const text = await response.text().catch(() => '');
+            throw new Error(`${path} 失败 (${response.status}) ${text.slice(0, 160)}`);
+        }
+        return await response.json();
+    } finally {
+        guard.cleanup();
     }
-    return response.json();
 }
 
 /**

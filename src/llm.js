@@ -1,6 +1,14 @@
 /**
- * OpenAI 兼容接口客户端：支持 SSE 实时流式输出、思考链剥离、宿主 API 借用、连通性测速与非流式自动回退。
+ * OpenAI 兼容接口客户端：
+ * - 支持 30 分钟（默认 1,800,000 ms，可自定义）超长连接与空闲看门狗保护
+ * - 支持网关/移动网络中途断流自动重连与断点无缝续接（30 分钟窗口内绝不轻易丢稿）
+ * - 支持 SSE 实时流式输出、推理模型 <think> 剥离、宿主 API 借用与连通测速
  */
+
+import { DEFAULT_TIMEOUT_MINUTES, DEFAULT_TIMEOUT_MS } from './const.js';
+
+const RETRYABLE_HTTP_STATUS = new Set([408, 429, 502, 503, 504, 522, 524]);
+const MAX_AUTO_RECONNECTS = 4;
 
 /** "https://x/v1" / "https://x/v1/" / "…/chat/completions" 都归一到 chat completions 端点。 */
 export function chatEndpoint(baseURL) {
@@ -13,6 +21,54 @@ export function chatEndpoint(baseURL) {
 function authHeaders(apiKey) {
     const key = String(apiKey ?? '').trim();
     return key ? { Authorization: `Bearer ${key}` } : {};
+}
+
+/** 将分钟配置安全转换为毫秒（默认 30 分钟，范围 1 ~ 120 分钟）。 */
+export function resolveTimeoutMs(timeoutMinutes) {
+    const mins = Number(timeoutMinutes);
+    if (!Number.isFinite(mins) || mins <= 0) return DEFAULT_TIMEOUT_MS;
+    return Math.min(120, Math.max(1, mins)) * 60 * 1000;
+}
+
+/**
+ * 创建带滑动空闲看门狗（默认 30 分钟）与外部用户取消信号联动的控制器。
+ * 只要流式通道有任意字节/心跳到达，touch() 就会刷新 30 分钟计时器。
+ */
+export function createManagedTimeoutController({ userSignal, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+    const controller = new AbortController();
+    let timedOut = false;
+    let timer = null;
+
+    const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort(new Error(`TIMEOUT_${timeoutMs}`));
+        }, timeoutMs);
+    };
+
+    const onUserAbort = () => {
+        clearTimeout(timer);
+        controller.abort(userSignal?.reason);
+    };
+
+    if (userSignal) {
+        if (userSignal.aborted) onUserAbort();
+        else userSignal.addEventListener('abort', onUserAbort, { once: true });
+    }
+
+    arm();
+
+    return {
+        signal: controller.signal,
+        touch: arm,
+        isTimedOut: () => timedOut,
+        isUserAborted: () => Boolean(userSignal?.aborted),
+        cleanup() {
+            clearTimeout(timer);
+            if (userSignal) userSignal.removeEventListener('abort', onUserAbort);
+        },
+    };
 }
 
 /**
@@ -44,8 +100,6 @@ export function parseHeaderLines(text) {
  * 解析自定义标头。默认格式是 JSON 对象：
  *   {"HTTP-Referer": "https://example.com", "X-Api-Key": "sk-1"}
  * 为了兼容旧配置，也接受一行一个 `Name: value` 的写法。
- * @param {string} text
- * @returns {Record<string, string>}
  */
 export function parseHeaders(text) {
     const raw = String(text ?? '').trim();
@@ -137,21 +191,198 @@ async function generateViaHost({ messages, signal, onChunk }) {
     throw new Error('当前宿主未暴露 generateRaw / generateQuietPrompt，请关闭「借用宿主接口」并填写独立 API');
 }
 
+function isTransientNetworkError(err) {
+    if (!err) return false;
+    if (err.retryable === true) return true;
+    if (err.name === 'TypeError') return true;
+    const msg = String(err.message ?? '');
+    return /network|fetch|terminated|reset|incomplete|aborted|socket|stream|timeout|502|503|504|524/i.test(msg);
+}
+
+async function sleepWithAbort(ms, userSignal) {
+    if (userSignal?.aborted) {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        throw err;
+    }
+    await new Promise((resolve, reject) => {
+        const id = setTimeout(resolve, ms);
+        const onAbort = () => {
+            clearTimeout(id);
+            const err = new Error('Aborted');
+            err.name = 'AbortError';
+            reject(err);
+        };
+        userSignal?.addEventListener('abort', onAbort, { once: true });
+    });
+}
+
 /**
- * 流式或非流式补全（默认 SSE 流式，若中转站直接返回 JSON 对象也能无缝兼容）。
- * @param {{
- *   baseURL: string,
- *   apiKey: string,
- *   model: string,
- *   temperature?: number,
- *   maxTokens?: number,
- *   messages: Array<{role:string,content:string}>,
- *   signal?: AbortSignal,
- *   headers?: Record<string,string>,
- *   stream?: boolean,
- *   useHostApi?: boolean,
- *   onChunk?: (info: { text: string, delta: string, thinking: string, isThinking: boolean, done: boolean }) => void
- * }} options
+ * 单次底层 HTTP 请求尝试（受 30 分钟滑动看门狗保护）。
+ */
+async function executeSingleAttempt({
+    endpoint,
+    apiKey,
+    model,
+    temperature,
+    maxTokens,
+    messages,
+    headers,
+    wantStream,
+    timeoutMs,
+    userSignal,
+    accumulatedPrefix = '',
+    onProgress,
+}) {
+    const guard = createManagedTimeoutController({ userSignal, timeoutMs });
+    let localRaw = '';
+    let localReasoning = '';
+    let sawStreamDone = false;
+
+    try {
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: wantStream ? 'text/event-stream, application/json' : 'application/json',
+                ...authHeaders(apiKey),
+                ...(headers ?? {}),
+            },
+            body: JSON.stringify({
+                model,
+                messages,
+                temperature: Number.isFinite(temperature) ? temperature : 0.85,
+                max_tokens: Number.isFinite(maxTokens) ? maxTokens : 4096,
+                stream: wantStream,
+            }),
+            signal: guard.signal,
+        });
+
+        guard.touch();
+
+        if (!response.ok) {
+            const text = await response.text().catch(() => '');
+            if (response.status === 401 || response.status === 403) {
+                throw new Error(`鉴权失败 (${response.status})，请检查 API Key 或该 Key 是否拥有此模型权限`);
+            }
+            const err = new Error(`接口返回 ${response.status}: ${text.slice(0, 320)}`);
+            if (RETRYABLE_HTTP_STATUS.has(response.status)) err.retryable = true;
+            throw err;
+        }
+
+        const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+        if (!wantStream || !response.body || contentType.includes('application/json')) {
+            const data = await response.json().catch(() => null);
+            guard.touch();
+            const raw = data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '';
+            if (typeof raw !== 'string' || raw.trim() === '') {
+                throw new Error('接口没有返回可用的文本内容');
+            }
+            localRaw = raw;
+            sawStreamDone = true;
+            onProgress?.({ fullRaw: accumulatedPrefix + localRaw, delta: localRaw, reasoning: '', done: true });
+            return { raw: localRaw, reasoning: '', completedCleanly: true };
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        const processLine = line => {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith(':')) return; // SSE 注释心跳行（已在 read 后 touch 刷新 30 分钟计时）
+            const payload = trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed;
+            if (payload === '[DONE]') {
+                sawStreamDone = true;
+                return;
+            }
+            try {
+                const parsed = JSON.parse(payload);
+                const choice = parsed?.choices?.[0];
+                if (choice?.finish_reason) sawStreamDone = true;
+                const deltaObj = choice?.delta ?? choice?.message ?? {};
+                const reasoningDelta = deltaObj?.reasoning_content ?? deltaObj?.reasoning ?? '';
+                if (typeof reasoningDelta === 'string' && reasoningDelta) {
+                    localReasoning += reasoningDelta;
+                }
+                const piece = deltaObj?.content ?? choice?.text ?? '';
+                if (typeof piece === 'string' && piece) {
+                    localRaw += piece;
+                    onProgress?.({
+                        fullRaw: accumulatedPrefix + localRaw,
+                        delta: piece,
+                        reasoning: localReasoning,
+                        done: false,
+                    });
+                } else if (reasoningDelta) {
+                    onProgress?.({
+                        fullRaw: accumulatedPrefix + localRaw,
+                        delta: '',
+                        reasoning: localReasoning,
+                        done: false,
+                    });
+                }
+            } catch {
+                // 忽略非 JSON 心跳行
+            }
+        };
+
+        try {
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                guard.touch(); // 任意数据块到达即重置 30 分钟自动断联计时器
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split(/\r?\n/);
+                buffer = lines.pop() ?? '';
+                for (const line of lines) processLine(line);
+            }
+            buffer += decoder.decode();
+            if (buffer.trim()) {
+                if (localRaw === '' && buffer.trim().startsWith('{')) {
+                    try {
+                        const parsed = JSON.parse(buffer.trim());
+                        const direct = parsed?.choices?.[0]?.message?.content ?? parsed?.choices?.[0]?.text ?? '';
+                        if (direct) {
+                            localRaw = direct;
+                            sawStreamDone = true;
+                        }
+                    } catch {
+                        for (const line of buffer.split(/\r?\n/)) processLine(line);
+                    }
+                } else {
+                    for (const line of buffer.split(/\r?\n/)) processLine(line);
+                }
+            }
+        } finally {
+            reader.releaseLock();
+        }
+
+        return { raw: localRaw, reasoning: localReasoning, completedCleanly: sawStreamDone || localRaw.length > 0 };
+    } catch (error) {
+        if (guard.isUserAborted()) {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+        }
+        if (guard.isTimedOut()) {
+            const mins = Math.round(timeoutMs / 60000);
+            const timeoutErr = new Error(`请求超过 ${mins} 分钟无响应，已自动断联（已接收 ${accumulatedPrefix.length + localRaw.length} 字）`);
+            timeoutErr.partialRaw = accumulatedPrefix + localRaw;
+            timeoutErr.isTimeout = true;
+            throw timeoutErr;
+        }
+        error.partialChunk = localRaw;
+        throw error;
+    } finally {
+        guard.cleanup();
+    }
+}
+
+/**
+ * 流式或非流式补全：
+ * - 默认允许长达 30 分钟（timeoutMinutes = 30）的思考/生成窗口；
+ * - 若中间网关（如 Cloudflare 100s / Nginx 60s）在 30 分钟窗口内提前掐断连接，自动重连或从断点无缝续接！
  */
 export async function chatStream(options) {
     const {
@@ -160,152 +391,131 @@ export async function chatStream(options) {
         model,
         temperature,
         maxTokens,
+        timeoutMinutes = DEFAULT_TIMEOUT_MINUTES,
         messages,
         signal,
         headers,
         stream = true,
         useHostApi = false,
         onChunk,
+        onReconnect,
     } = options;
 
-    // 演示沙盒或显式启用宿主 API
     if (useHostApi || (typeof globalThis.__NSFW_LORE_MOCK_STREAM__ === 'function' && String(baseURL).startsWith('mock://'))) {
         return generateViaHost({ messages, signal, onChunk });
     }
 
     if (!String(model ?? '').trim()) throw new Error('请先填写模型名');
 
+    const endpoint = chatEndpoint(baseURL);
     const wantStream = Boolean(stream);
-    const response = await fetch(chatEndpoint(baseURL), {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: wantStream ? 'text/event-stream, application/json' : 'application/json',
-            ...authHeaders(apiKey),
-            ...(headers ?? {}),
-        },
-        body: JSON.stringify({
-            model,
-            messages,
-            temperature: Number.isFinite(temperature) ? temperature : 0.85,
-            max_tokens: Number.isFinite(maxTokens) ? maxTokens : 4096,
-            stream: wantStream,
-        }),
-        signal,
-    });
+    const timeoutMs = resolveTimeoutMs(timeoutMinutes);
+    const deadline = Date.now() + timeoutMs;
 
-    if (!response.ok) {
-        const text = await response.text().catch(() => '');
-        if (response.status === 401 || response.status === 403) {
-            throw new Error(`鉴权失败 (${response.status})，请检查 API Key 或该 Key 是否拥有此模型权限`);
-        }
-        throw new Error(`接口返回 ${response.status}: ${text.slice(0, 320)}`);
-    }
+    let accumulatedContent = '';
+    let accumulatedReasoning = '';
+    let attempt = 0;
 
-    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-    // 非流式或中转站忽略了 stream:true 直接返回 JSON
-    if (!wantStream || !response.body || contentType.includes('application/json')) {
-        const data = await response.json().catch(() => null);
-        const raw = data?.choices?.[0]?.message?.content ?? data?.choices?.[0]?.text ?? '';
-        if (typeof raw !== 'string' || raw.trim() === '') {
-            throw new Error('接口没有返回可用的文本内容');
-        }
-        const split = splitThinkingBlock(raw);
-        const finalContent = split.content || raw;
-        onChunk?.({
-            text: finalContent,
-            delta: finalContent,
-            thinking: split.thinking,
-            isThinking: false,
-            done: true,
-        });
-        return finalContent;
-    }
-
-    // SSE 流式读取
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    let fullRaw = '';
-    let reasoningAcc = '';
-
-    const emitProgress = (deltaText, done = false) => {
-        const split = splitThinkingBlock(fullRaw);
-        const combinedThinking = [reasoningAcc, split.thinking].filter(Boolean).join('\n');
+    const emitUnified = (rawText, deltaText, reasoningText, done) => {
+        const split = splitThinkingBlock(rawText);
+        const combinedThinking = [accumulatedReasoning, reasoningText, split.thinking].filter(Boolean).join('\n');
         onChunk?.({
             text: split.content,
             delta: deltaText,
             thinking: combinedThinking,
-            isThinking: !done && (split.isThinking || (reasoningAcc !== '' && split.content === '')),
+            isThinking: !done && (split.isThinking || (combinedThinking !== '' && split.content === '')),
             done,
         });
     };
 
-    const processLine = line => {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith(':')) return;
-        const payload = trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed;
-        if (payload === '[DONE]') return;
+    while (true) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 1000) {
+            if (accumulatedContent.trim()) break;
+            throw new Error(`请求已达 ${Math.round(timeoutMs / 60000)} 分钟最长等待上限，已自动断联`);
+        }
+
+        const attemptMessages = accumulatedContent.trim() === ''
+            ? messages
+            : [
+                ...messages,
+                { role: 'assistant', content: accumulatedContent },
+                {
+                    role: 'user',
+                    content: '连接刚才在传输中途断开。请紧接你上一条输出的末尾最后一个字符往后继续输出剩余未完成的部分，严禁重复已输出过的前文，也不要加任何解释或开场白。',
+                },
+            ];
+
         try {
-            const parsed = JSON.parse(payload);
-            const choice = parsed?.choices?.[0];
-            const deltaObj = choice?.delta ?? choice?.message ?? {};
-            const reasoningDelta = deltaObj?.reasoning_content ?? deltaObj?.reasoning ?? '';
-            if (typeof reasoningDelta === 'string' && reasoningDelta) {
-                reasoningAcc += reasoningDelta;
-            }
-            const piece = deltaObj?.content ?? choice?.text ?? '';
-            if (typeof piece === 'string' && piece) {
-                fullRaw += piece;
-                emitProgress(piece, false);
-            } else if (reasoningDelta) {
-                emitProgress('', false);
-            }
-        } catch {
-            // 忽略非 JSON 心跳行
-        }
-    };
+            const res = await executeSingleAttempt({
+                endpoint,
+                apiKey,
+                model,
+                temperature,
+                maxTokens,
+                messages: attemptMessages,
+                headers,
+                wantStream,
+                timeoutMs: remainingMs,
+                userSignal: signal,
+                accumulatedPrefix: accumulatedContent,
+                onProgress: ({ fullRaw, delta, reasoning, done }) => {
+                    emitUnified(fullRaw, delta, reasoning, done);
+                },
+            });
 
-    try {
-        while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop() ?? '';
-            for (const line of lines) processLine(line);
-        }
-        buffer += decoder.decode();
-        if (buffer.trim()) {
-            // 某些不规范网关没有发 data: 前缀而是直接吐了整块 JSON
-            if (fullRaw === '' && buffer.trim().startsWith('{')) {
-                try {
-                    const parsed = JSON.parse(buffer.trim());
-                    const direct = parsed?.choices?.[0]?.message?.content ?? parsed?.choices?.[0]?.text ?? '';
-                    if (direct) fullRaw = direct;
-                } catch {
-                    for (const line of buffer.split(/\r?\n/)) processLine(line);
+            accumulatedContent += res.raw;
+            if (res.reasoning) accumulatedReasoning += `\n${res.reasoning}`;
+            break;
+        } catch (error) {
+            if (error?.name === 'AbortError') throw error;
+
+            // 先把本次断流前已经收到的正文片段抢救进累积缓冲
+            if (typeof error?.partialChunk === 'string' && error.partialChunk) {
+                const splitPartial = splitThinkingBlock(error.partialChunk);
+                if (splitPartial.content) {
+                    accumulatedContent += splitPartial.content;
                 }
-            } else {
-                for (const line of buffer.split(/\r?\n/)) processLine(line);
             }
+
+            const leftMs = deadline - Date.now();
+            const canRetry = !error?.isTimeout
+                && attempt < MAX_AUTO_RECONNECTS
+                && leftMs > 5000
+                && isTransientNetworkError(error);
+
+            if (!canRetry) {
+                // 若已经收到了可观的正文但最后一次重连仍失败，保留已生成内容给上层，避免前功尽弃
+                if (accumulatedContent.trim().length >= 80) {
+                    emitUnified(accumulatedContent, '', '', true);
+                    return accumulatedContent.trim();
+                }
+                throw error;
+            }
+
+            attempt += 1;
+            const leftMin = Math.max(1, Math.ceil(leftMs / 60000));
+            const backoffMs = Math.min(6000, 1200 * attempt);
+            onReconnect?.({
+                attempt,
+                maxAttempts: MAX_AUTO_RECONNECTS,
+                leftMinutes: leftMin,
+                hasPartial: accumulatedContent.length > 0,
+            });
+            await sleepWithAbort(backoffMs, signal);
         }
-    } finally {
-        reader.releaseLock();
     }
 
-    const finalSplit = splitThinkingBlock(fullRaw);
-    const resultText = (finalSplit.content || fullRaw).trim();
+    const finalSplit = splitThinkingBlock(accumulatedContent);
+    const resultText = (finalSplit.content || accumulatedContent).trim();
     if (!resultText) {
-        throw new Error('流式响应已结束，但未收到有效正文内容');
+        throw new Error('响应已结束，但未收到有效正文内容');
     }
-    emitProgress('', true);
+    emitUnified(accumulatedContent, '', '', true);
     return resultText;
 }
 
-/**
- * 兼容旧版一次性补全签名。
- */
+/** 兼容旧版一次性补全签名。 */
 export async function chatComplete(options) {
     return chatStream({ ...options, stream: false });
 }
@@ -318,11 +528,19 @@ export async function listModels(baseURL, apiKey, headers) {
     const base = String(baseURL ?? '').trim().replace(/\/+$/, '');
     if (base === '') throw new Error('请先填写 Base URL');
     const url = base.endsWith('/models') ? base : `${base}/models`;
-    const response = await fetch(url, { headers: { ...authHeaders(apiKey), ...(headers ?? {}) } });
-    if (!response.ok) throw new Error(`/models 返回 ${response.status}`);
-    const data = await response.json().catch(() => null);
-    const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-    return list.map(item => String(item?.id ?? item)).filter(Boolean);
+    const guard = createManagedTimeoutController({ timeoutMs: 60_000 });
+    try {
+        const response = await fetch(url, {
+            headers: { ...authHeaders(apiKey), ...(headers ?? {}) },
+            signal: guard.signal,
+        });
+        if (!response.ok) throw new Error(`/models 返回 ${response.status}`);
+        const data = await response.json().catch(() => null);
+        const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+        return list.map(item => String(item?.id ?? item)).filter(Boolean);
+    } finally {
+        guard.cleanup();
+    }
 }
 
 /** 一键测试接口连通性与首包延迟（ms）。 */
@@ -340,7 +558,6 @@ export async function pingEndpoint({ baseURL, apiKey, model, headers }) {
             mode: `/models 可用 (${models.length} 个模型)`,
         };
     } catch {
-        // 某些中转站屏蔽了 /models，退回发一个 1-token 探针
         if (!String(model ?? '').trim()) {
             throw new Error('/models 不可用，请先填写模型名再测速');
         }
@@ -350,6 +567,7 @@ export async function pingEndpoint({ baseURL, apiKey, model, headers }) {
             model,
             maxTokens: 8,
             temperature: 0,
+            timeoutMinutes: 2,
             stream: false,
             headers,
             messages: [{ role: 'user', content: 'ping' }],
