@@ -1,12 +1,12 @@
 {
-    "display_name": "NSFW 世界书补全",
+    "display_name": "NSFW 世界书续写补全 · OpenUI Studio",
     "loading_order": 120,
     "requires": [],
     "optional": [],
     "js": "index.js",
     "css": "a24.css",
     "author": "dazhaxie673-lang",
-    "version": "0.6.0",
-    "description": "把世界书里的已有条目整篇改写成第一人称 Markdown 角色自述，NSFW 设定也以自述口吻写进去。",
+    "version": "1.0.0",
+    "description": "选定世界书中的角色条目无缝续写 NSFW 私密模块；集成 OpenUI 流式交互档案画布、单块重骰、导演对话返修、品控体检、试戏沙盒与单独角色世界书生成。",
     "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
 }
