@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>NSFW 世界书角色续写补全 · OpenUI Studio 实时交互工作台</title>
-    <meta name="description" content="TauriTavern / SillyTavern 世界书角色条目无缝续写与单独角色世界书生成实时预览沙盒。">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230B0B0A'/><circle cx='16' cy='16' r='7' fill='%23D4654C'/></svg>">
+    <title>私密自述补全 · 角色世界书第一人称自述预览台</title>
+    <meta name="description" content="TauriTavern / SillyTavern 角色世界书第一人称 Markdown 私密自述复写与续写预览工作台。">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23140E11'/><circle cx='16' cy='16' r='7' fill='%23D4666F'/></svg>">
     <link rel="stylesheet" href="./a24.css">
     <style>
         :root {
@@ -13,9 +13,9 @@
         }
         body {
             margin: 0;
-            background: #070706;
-            color: #EAE7DF;
-            font-family: "Inter", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
+            background: #0F0A0C;
+            color: #F4EAE7;
+            font-family: "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
             min-height: 100vh;
             overflow-wrap: break-word;
         }
@@ -24,35 +24,142 @@
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 12px;
-            padding: 12px 22px;
-            background: #10100E;
-            border-bottom: 1px solid #252421;
+            gap: 10px;
+            padding: 12px 20px;
+            background: #171014;
+            border-bottom: 1px solid #2E2026;
         }
         .demo-topbar h1 {
             margin: 0;
-            font-size: 14px;
-            letter-spacing: 0.05em;
-            font-family: ui-monospace, "SF Mono", monospace;
+            font-size: 15px;
+            font-weight: 600;
+            color: #F6ECE9;
         }
         .demo-topbar p {
             margin: 2px 0 0;
-            font-size: 12px;
-            color: #96938B;
+            font-size: 12.5px;
+            color: #A99197;
+        }
+        .demo-cta-btn {
+            padding: 9px 16px;
+            min-height: 40px;
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #FFF8F7;
+            background: #D4666F;
+            border: 1px solid #D4666F;
+            border-radius: 999px;
+            cursor: pointer;
         }
         .demo-layout {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 430px;
+            grid-template-columns: minmax(0, 1fr) 420px;
             gap: 20px;
-            max-width: 1520px;
+            max-width: 1440px;
             margin: 0 auto;
-            padding: 18px 22px 36px;
+            padding: 18px 20px 36px;
             align-items: start;
         }
-        @media (max-width: 980px) {
+        .demo-host-pane {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .demo-section-box {
+            border: 1px solid #2E2026;
+            border-radius: 14px;
+            background: #161013;
+            padding: 14px 16px;
+        }
+        .demo-box-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #DFB892;
+            margin-bottom: 4px;
+        }
+        .demo-sub {
+            font-size: 12px;
+            color: #A99197;
+        }
+        .demo-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .demo-chip {
+            padding: 6px 12px;
+            min-height: 34px;
+            font-family: inherit;
+            font-size: 12.5px;
+            color: #DFCECA;
+            background: #22181D;
+            border: 1px solid #38282F;
+            border-radius: 999px;
+            cursor: pointer;
+        }
+        .demo-chip.is-on {
+            color: #FFF8F7;
+            background: rgba(212, 102, 111, 0.24);
+            border-color: #9E4F59;
+            font-weight: 600;
+        }
+        .demo-book-card {
+            border: 1px solid #2E2026;
+            border-radius: 11px;
+            background: #1B1317;
+            padding: 12px 14px;
+            margin-top: 10px;
+        }
+        .demo-book-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #2E2026;
+            font-size: 13.5px;
+        }
+        .demo-entry-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .demo-entry-det {
+            border: 1px solid #2A1D22;
+            border-radius: 9px;
+            background: #130D10;
+            padding: 8px 11px;
+        }
+        .demo-entry-det > summary {
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+        .demo-keys {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #DFB892;
+        }
+        .demo-entry-pre {
+            margin: 8px 0 2px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: inherit;
+            font-size: 12.5px;
+            line-height: 1.72;
+            color: #D7C5C0;
+        }
+        .demo-layout > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+        @media (max-width: 960px) {
             .demo-layout {
-                grid-template-columns: 1fr;
-                padding: 12px 12px 28px;
+                grid-template-columns: minmax(0, 1fr);
+                padding: 10px 10px 28px;
                 gap: 14px;
             }
             .demo-topbar {
@@ -62,129 +169,34 @@
                 width: 100%;
                 min-height: 44px;
             }
-            /* 手机端把真实扩展抽屉置顶，方便打开即点 */
             #extensions_settings {
                 order: -1;
             }
-        }
-        .demo-host-pane {
-            display: grid;
-            gap: 14px;
-        }
-        .demo-section-box {
-            border: 1px solid #252421;
-            border-radius: 8px;
-            background: #0E0E0C;
-            padding: 14px 16px;
-        }
-        .demo-mono {
-            font-family: ui-monospace, "SF Mono", monospace;
-            font-size: 11px;
-            color: #88857D;
-        }
-        .demo-chip-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 8px;
-        }
-        .demo-chip {
-            padding: 5px 10px;
-            font-size: 11.5px;
-            color: #9E9B93;
-            background: #161614;
-            border: 1px solid #2A2925;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        .demo-chip.is-on {
-            color: #0B0B0A;
-            background: #F3F0E8;
-            border-color: #F3F0E8;
-            font-weight: 600;
-        }
-        .demo-book-card {
-            border: 1px solid #262522;
-            border-radius: 6px;
-            background: #131311;
-            padding: 12px 14px;
-            margin-top: 10px;
-        }
-        .demo-book-head {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-bottom: 8px;
-            border-bottom: 1px solid #262522;
-            font-size: 13px;
-        }
-        .demo-entry-stack {
-            display: grid;
-            gap: 6px;
-            margin-top: 8px;
-        }
-        .demo-entry-det {
-            border: 1px solid #242320;
-            border-radius: 4px;
-            background: #0B0B0A;
-            padding: 7px 10px;
-        }
-        .demo-entry-det > summary {
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
-        }
-        .demo-keys {
-            margin-top: 6px;
-            font-size: 11px;
-            color: #D6A142;
-        }
-        .demo-entry-pre {
-            margin: 8px 0 2px;
-            white-space: pre-wrap;
-            word-break: break-word;
-            font-family: inherit;
-            font-size: 12px;
-            line-height: 1.7;
-            color: #C4C0B7;
-        }
-        .demo-cta-btn {
-            padding: 7px 14px;
-            font-family: ui-monospace, "SF Mono", monospace;
-            font-size: 12px;
-            font-weight: 700;
-            color: #FFF;
-            background: #D4654C;
-            border: 1px solid #D4654C;
-            border-radius: 4px;
-            cursor: pointer;
         }
     </style>
 </head>
 <body>
     <header class="demo-topbar">
         <div>
-            <h1>TAURITAVERN HOST SANDBOX // NSFW-XINXIBUQUAN v1.0</h1>
-            <p>左侧实时观测宿主世界书数据库变化（原条目续写 vs 新建单独角色世界书）；右侧为真实挂载的扩展抽屉面板，已内置免 Key 演示流（也可填真实 API）。</p>
+            <h1>私密自述补全 · 酒馆扩展实时预览</h1>
+            <p>支持直接操作扩展抽屉，或点右侧进入全屏手札工作台（已内置免密钥演示流，也可在接口设置里填入真实 API）。</p>
         </div>
-        <button type="button" class="demo-cta-btn" onclick="document.getElementById('nsfw_open_studio_btn')?.click()">⤢ 直接打开全屏 OpenUI 工作台</button>
+        <button type="button" class="demo-cta-btn" onclick="document.getElementById('nsfw_open_studio_btn')?.click()">打开全屏工作台</button>
     </header>
 
     <div class="demo-layout">
-        <section class="demo-host-pane" aria-label="模拟宿主世界书数据库实时观测区">
-            <div class="demo-section-box">
-                <div class="demo-mono">HOST CHARACTER CONTEXT · 模拟酒馆当前打开的角色卡（测试同名联动与多角色世界书防串卡）</div>
-                <div class="demo-chip-row" id="demo_char_switcher"></div>
-            </div>
-
-            <div class="demo-section-box">
-                <div class="demo-mono">LIVE WORLDBOOK DATABASE · 宿主世界书实时落盘检视器（点击右侧「续写进原条目」或「生成单独角色世界书」后此处即时更新）</div>
+        <details class="demo-section-box" open>
+            <summary class="demo-box-title" style="cursor:pointer">宿主世界书实时观测（《沈青芜》为第三人称→自动整篇复写；《小桃》已是第一人称MD→自动无缝续写）</summary>
+            <div class="demo-host-pane" style="margin-top:10px">
+                <div>
+                    <div class="demo-sub">模拟酒馆当前打开的角色卡：</div>
+                    <div class="demo-chip-row" id="demo_char_switcher"></div>
+                </div>
                 <div id="demo_wb_inspector"></div>
             </div>
-        </section>
+        </details>
 
-        <aside id="extensions_settings" aria-label="宿主扩展抽屉容器"></aside>
+        <aside id="extensions_settings" aria-label="酒馆扩展抽屉"></aside>
     </div>
 
     <script type="module">
