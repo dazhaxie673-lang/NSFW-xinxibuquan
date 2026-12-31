@@ -8,7 +8,7 @@
 import { DEFAULT_TIMEOUT_MS, GROUP_TRIGGER_KEYWORDS } from './const.js';
 import { createManagedTimeoutController, estimateTokens } from './llm.js';
 import { GROUPS, INTIMATE_SECTION_HEADING, MODULE_INDEX, MODULES } from './modules.js';
-import { detectFirstPersonMarkdown, guessIsCharacterEntry } from './prompt.js';
+import { classifyWorldBookEntry, detectFirstPersonMarkdown } from './prompt.js';
 
 const LEGACY_ANCHOR = '[私密与情事表现（仅在亲密接触或情欲场景下激活）]';
 const INTIMATE_HEADING_RE = /(?:^|\n)(##\s*(?:关起门后的身体与情事|关起门后|我在亲密时|身体与情事|私密与情事)[^\n]*)/;
@@ -211,7 +211,8 @@ export function listEntries(data) {
             const secondaryKeys = Array.isArray(entry.keysecondary) ? entry.keysecondary.filter(Boolean) : [];
             const split = splitEntryBaseAndContinuation(content);
             const baseForDetect = split.baseText || content;
-            const isCharacter = guessIsCharacterEntry({ label, content: baseForDetect });
+            const cls = classifyWorldBookEntry({ label, keys, content: baseForDetect });
+            const isCharacter = cls.category === 'character';
             const isFirstPersonMd = detectFirstPersonMarkdown(baseForDetect, label);
             return {
                 uid: Number(entry.uid),
@@ -221,6 +222,8 @@ export function listEntries(data) {
                 existingContinuation: split.existingContinuation,
                 hasContinuation: split.hasExistingContinuation,
                 isCharacter,
+                scanTag: cls.tag,
+                scanReason: cls.reason,
                 isFirstPersonMd,
                 keys,
                 secondaryKeys,

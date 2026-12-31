@@ -1,7 +1,7 @@
 /**
- * 角色第一人称私密自述分卡渲染器：
- * - 长名字自动缩字号 + 多行完整折行进框内（绝不溢出或截断）
- * - 长正文卡片自带限高与底部渐隐下拉提示，确保所有操作按钮始终露在视野内不被顶出屏幕
+ * 角色第一人称私密自述分卡渲染器 (v2.2)：
+ * - 去掉小条目的「向下拉继续看」标签与嵌套滚动条，阅读一气呵成；
+ * - 去掉多余的「更色一点 / 更有活人味」可选按钮（默认第一遍生成就必须满格色气 + 满格活人感 + 鲜明个人自评特点），只保留精简的「重写 / 改字 / 锁定」。
  */
 
 import { isElementNode, marked } from './vendor/openui-runtime.js';
@@ -47,7 +47,6 @@ function renderBioSection(node, { interactive = true } = {}) {
     const tier = getNameLengthTier(rawHeading);
     const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
     const streaming = Boolean(node.partial);
-    const isLong = rawProse.length > 170;
 
     return `
     <article class="oui-card oui-bio-card ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}">
@@ -56,15 +55,12 @@ function renderBioSection(node, { interactive = true } = {}) {
                 <span class="oui-card-kicker">日常自述</span>
                 <h3 class="oui-card-title" data-name-tier="${tier}">${heading}</h3>
             </div>
+            ${interactive ? `
             <div class="oui-head-btns">
-                ${isLong ? `<button type="button" class="oui-chip-btn" data-oui-action="toggle-expand" data-comp-id="${compId}">展开</button>` : ''}
-                ${interactive ? `<button type="button" class="oui-chip-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>` : ''}
-            </div>
+                <button type="button" class="oui-pin-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>
+            </div>` : ''}
         </header>
-        <div class="oui-prose-wrap" data-prose-wrap="${compId}">
-            <div class="oui-prose nsfw-fade-scroller" data-fade-scroller="card" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
-            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉继续看</span></div>
-        </div>
+        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
             <textarea class="nsfw-textarea oui-edit-ta" rows="5">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
@@ -85,7 +81,6 @@ function renderBodyPartCard(node, { pinnedSet = new Set(), interactive = true } 
     const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
     const pinned = pinnedSet.has(partId);
     const streaming = Boolean(node.partial);
-    const isLong = rawProse.length > 170;
 
     return `
     <article class="oui-card oui-part-card ${pinned ? 'is-pinned' : ''} ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}" data-part-id="${escapeAttr(partId)}">
@@ -94,18 +89,16 @@ function renderBodyPartCard(node, { pinnedSet = new Set(), interactive = true } 
                 <h3 class="oui-card-title" data-name-tier="${tier}">${partName}</h3>
                 ${tease ? `<p class="oui-card-tease">${tease}</p>` : ''}
             </div>
+            ${interactive ? `
             <div class="oui-head-btns">
-                ${isLong ? `<button type="button" class="oui-pin-btn" data-oui-action="toggle-expand" data-comp-id="${compId}">展开</button>` : ''}
-                ${interactive ? `
+                <button type="button" class="oui-pin-btn" data-oui-action="reroll-part" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="换个切入点重新写这一处">重写</button>
+                <button type="button" class="oui-pin-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>
                 <button type="button" class="oui-pin-btn ${pinned ? 'is-active' : ''}" data-oui-action="toggle-pin" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="锁定后整篇重写时会保留这一段">
-                    ${pinned ? '已锁定' : '锁定'}
-                </button>` : ''}
-            </div>
+                    ${pinned ? '已锁' : '锁定'}
+                </button>
+            </div>` : ''}
         </header>
-        <div class="oui-prose-wrap" data-prose-wrap="${compId}">
-            <div class="oui-prose nsfw-fade-scroller" data-fade-scroller="card" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
-            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉继续看</span></div>
-        </div>
+        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
             <textarea class="nsfw-textarea oui-edit-ta" rows="6">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
@@ -113,13 +106,6 @@ function renderBodyPartCard(node, { pinnedSet = new Set(), interactive = true } 
                 <button type="button" class="oui-chip-btn" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
             </div>
         </div>
-        ${interactive ? `
-        <footer class="oui-card-actions">
-            <button type="button" class="oui-chip-btn" data-oui-action="reroll-part" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" data-tone="reroll">换种写法</button>
-            <button type="button" class="oui-chip-btn is-blush" data-oui-action="reroll-part" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" data-tone="erotic">更色一点</button>
-            <button type="button" class="oui-chip-btn" data-oui-action="reroll-part" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" data-tone="human">更有活人味</button>
-            <button type="button" class="oui-chip-btn" data-oui-action="edit-inline" data-comp-id="${compId}">手动改字</button>
-        </footer>` : ''}
     </article>`;
 }
 
@@ -135,8 +121,8 @@ export function renderOpenUiDossierHtml(rootNode, {
     if (!rootNode || !isElementNode(rootNode)) {
         return `
         <div class="oui-empty">
-            <p class="oui-empty-title">挑好角色与想写的部位，随时动笔</p>
-            <p class="oui-empty-desc">若原条目不是第一人称 Markdown，会借鉴原文全部设定复写为「我」的鲜活自述；若已是第一人称 Markdown，则会顺着原口气无缝续写所选部位。</p>
+            <p class="oui-empty-title">挑好角色与想写的部位，或扫描全书一键续写</p>
+            <p class="oui-empty-desc">非第一人称 MD 原文会吸收全部设定复写为带角色鲜明主观脾气的「我」自述；已是第一人称 MD 则顺着原口气无缝续写所选部位。</p>
         </div>`;
     }
 
@@ -178,7 +164,7 @@ export function renderOpenUiDossierHtml(rootNode, {
 
         ${partCards.length > 0 ? `
         <section class="oui-section-group">
-            <div class="oui-group-divider"><span>关起门后的身体与情事（可逐段调整）</span></div>
+            <div class="oui-group-divider"><span>关起门后的身体与情事</span></div>
             <div class="oui-card-stack">${partCards.join('')}</div>
         </section>` : ''}
 

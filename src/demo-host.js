@@ -90,6 +90,32 @@ const MOCK_WORLDBOOKS = {
                     disable: false,
                     content: `洛琪希·米格路迪亚，成年米格路迪亚族水圣级魔术师（因种族特征外貌娇小，身高一米四五，已成年独立行旅多年）。常年披耐磨灰袍与防风斗篷，蓝发编成两条麻花辫垂在胸前。平日认真严谨、礼数周全，唯独对依旧稚嫩的身形暗自有些自卑，在绝对信任的伴侣面前卸下斗篷时会下意识抓紧衣摆。`,
                 },
+                5: {
+                    uid: 5,
+                    key: ['魔大陆', '魔术等级'],
+                    keysecondary: [],
+                    comment: '魔大陆地理与水圣级魔术体系',
+                    constant: false,
+                    selective: false,
+                    order: 60,
+                    position: 0,
+                    depth: 4,
+                    disable: false,
+                    content: '魔大陆常年遍布高危魔物与岩石荒原，城镇之间相隔数日路程。水系魔术自初级至水圣级、水王级逐阶递进，水圣级可呼唤大范围豪雨雷云。',
+                },
+                6: {
+                    uid: 6,
+                    key: ['状态栏'],
+                    keysecondary: [],
+                    comment: '状态栏与变量初始化',
+                    constant: true,
+                    selective: false,
+                    order: 10,
+                    position: 0,
+                    depth: 4,
+                    disable: false,
+                    content: '<status>\n当前时辰：戌时\n好感度变量：{{getvar::affection}}\n</status>',
+                },
             },
         },
     },
@@ -402,7 +428,23 @@ globalThis.__NSFW_LORE_MOCK_STREAM__ = async ({ messages, signal, onChunk }) => 
     const usr = messages.filter(m => m.role !== 'system').map(m => m.content).join('\n');
 
     let fullText = '';
-    if (sys.includes('近距离对手戏测试')) {
+    if (sys.includes('世界书结构分析器')) {
+        let items = [];
+        try {
+            const digest = JSON.parse(usr);
+            items = digest.map(d => {
+                const isWorld = /宵禁|行规|地理|体系|状态栏|变量/.test(d.title) || /<status>/.test(d.excerpt);
+                return {
+                    uid: d.uid,
+                    type: isWorld ? 'world' : 'character',
+                    tag: isWorld ? (/状态栏/.test(d.title) ? '系统/状态' : '世界观') : '人物',
+                };
+            });
+        } catch {
+            items = [];
+        }
+        fullText = JSON.stringify({ items });
+    } else if (sys.includes('近距离对手戏测试')) {
         const charMatch = sys.match(/扮演「([^」]+)」/);
         const cname = charMatch ? charMatch[1] : '沈青芜';
         fullText = `灯芯轻轻爆开一朵细小火花。${cname}被你这记猝不及防的贴近弄得脊背猛地绷紧，原本垂在身侧的手指一下攥紧了衣角，连呼吸都在喉间乱了半拍。\n\n薄红几乎是肉眼可见地从耳廓一路烧进领口深处。想拿平日里的规矩架子去压你，可被你碰到的那处皮肤烫得厉害，腿根都不争气地有些发软，半晌才偏过发红的眼尾，从齿缝里挤出一句又羞又哑的低语：\n「……别闹。门只落了一道闩……你先把灯吹了，手不许乱往那儿按。」\n\n（呼应部位：耳廓与脖颈热息反应、嘴硬求吹灯的床第脾气）`;

@@ -1,8 +1,8 @@
 /**
- * 私密自述补全 · 移动端优先温润交互界面 (v2.1)
- * - 插件整体限高 + 滚动边缘渐隐下拉提示 + 底部常驻不隐藏动作栏（按钮永远在框内可见）；
- * - 条目名 / 角色名 / 按钮文案超长时自动缩小字号并多行折行收进框内，绝不横向撑破溢出；
- * - 内置 5 款精选中文美学字体实时切换（霞鹜文楷 / 思源宋体 / 小薇簪花 / 复古明朝 / 柔润圆黑）。
+ * 私密自述补全 · 移动端优先温润交互界面 (v2.2)
+ * - 新增「扫描全书自动分拣人物 vs 世界观其他事物」+「一键批量续写所选人物」；
+ * - 去掉小条目的「向下拉继续看」浮签与卡片内多余的「更色一点/更有活人味」按钮，插件整体保持限高底部淡出 + 底部动作按钮永久固定不隐藏；
+ * - 接入 src/fonts.js 防系统默认字体劫持引擎（剥离 local() + 私有族名 + 国内高速镜像竞速 + 支持直接导入手机本地 .ttf/.woff2 字体文件）。
  */
 
 import {
@@ -14,6 +14,11 @@ import {
     REWRITE_MODES,
     WRITE_MODES,
 } from './const.js';
+import {
+    bootAntiHijackWebFonts,
+    getCustomFontName,
+    importCustomFontFile,
+} from './fonts.js';
 import {
     canUseHostGenerator,
     chatStream,
@@ -42,8 +47,10 @@ import {
     buildFinalMessages,
     buildModulePatchMessages,
     buildSandboxSimMessages,
+    buildWholeBookScanMessages,
     parseCustomPartNames,
     parseEntryOutput,
+    parseWholeBookScanOutput,
     resolveTargetSubject,
     snapshotCharacter,
 } from './prompt.js';
@@ -73,10 +80,9 @@ import {
 import { PANEL_CSS } from './styles.js';
 
 const STYLE_ID = 'nsfw-gen-inline-style';
-const WEBFONT_GF_ID = 'nsfw-gen-webfont-gf';
-const WEBFONT_WK_ID = 'nsfw-gen-webfont-wenkai';
 const STUDIO_ID = 'nsfw_gen_studio_dialog';
 const TENDENCY_DIALOG_ID = 'nsfw_tendency_dialog';
+const CUSTOM_FONT_INPUT_ID = 'nsfw_custom_font_file_input';
 
 const SIM_ACTIONS = [
     '从背后贴近，温热鼻息拂过她的后颈与耳廓，手指轻轻拢住手腕',
@@ -91,6 +97,14 @@ const state = {
     profileSecrets: {},
     worldBooks: [],
     entries: [],
+    /** 全书扫描面板开关与覆盖状态 */
+    scanOpen: false,
+    scanBusy: false,
+    scanSource: 'local', // 'local' | 'ai'
+    manualCharOverrides: new Map(), // uid -> boolean (true=人物, false=世界观)
+    batchSelectedUids: new Set(),
+    batchProgress: new Map(), // uid -> { state: 'pending'|'running'|'done'|'error', text: string }
+    batchModePending: false, // 倾向弹窗确认后是走单人还是批量
     entryUid: null,
     entryContent: '',
     entryBaseText: '',
@@ -119,7 +133,6 @@ const state = {
     ticker: null,
     rafPending: false,
     wakeLock: null,
-    fadeObserver: null,
 };
 
 const $ = selector => document.querySelector(selector);
@@ -142,7 +155,6 @@ function escapeAttr(text) {
     return escapeHtml(text).replace(/"/g, '&quot;');
 }
 
-/** 按钮与自适应选择框文本长度分档（越长字号越柔和缩小并自动多行换行） */
 function getBoxTextTier(text) {
     const len = Array.from(String(text ?? '').trim()).length;
     if (len <= 11) return 'short';
@@ -151,35 +163,16 @@ function getBoxTextTier(text) {
     return 'xlong';
 }
 
+/** 确保扩展样式表始终排在 head 末尾，压过酒馆主题后续动态注入的全局字体覆盖 */
 function ensureStyles() {
     let style = document.getElementById(STYLE_ID);
     if (!style) {
         style = document.createElement('style');
         style.id = STYLE_ID;
-        document.head.append(style);
     }
     style.textContent = PANEL_CSS;
-    ensureWebFonts();
-}
-
-/** 异步非阻塞加载精选开源中文 WebFont（离线或受限网络下自动无感回退本地字体） */
-function ensureWebFonts() {
-    if (!document.getElementById(WEBFONT_WK_ID)) {
-        const wk = document.createElement('link');
-        wk.id = WEBFONT_WK_ID;
-        wk.rel = 'stylesheet';
-        wk.href = 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css';
-        wk.crossOrigin = 'anonymous';
-        document.head.append(wk);
-    }
-    if (!document.getElementById(WEBFONT_GF_ID)) {
-        const gf = document.createElement('link');
-        gf.id = WEBFONT_GF_ID;
-        gf.rel = 'stylesheet';
-        gf.href = 'https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;600;700&family=Shippori+Mincho:wght@500;700&family=ZCOOL+XiaoWei&display=swap';
-        gf.crossOrigin = 'anonymous';
-        document.head.append(gf);
-    }
+    document.head.append(style);
+    void bootAntiHijackWebFonts();
 }
 
 function sanitizeLoadedConfig(raw) {
@@ -279,15 +272,30 @@ function applyTheme(theme) {
     }
 }
 
+function refreshFontSelectOptions() {
+    const customName = getCustomFontName();
+    const html = FONT_PRESETS.map(f => {
+        const label = f.id === 'custom' && customName
+            ? `字体：${customName}`
+            : `字体：${f.label}`;
+        return `<option value="${f.id}">${escapeHtml(label)}</option>`;
+    }).join('');
+    for (const sel of $$('[data-bind="fontPreset"]')) {
+        sel.innerHTML = html;
+        sel.value = state.config.fontPreset || 'wenkai';
+    }
+    for (const btn of $$('[data-action="pick-local-font"]')) {
+        btn.hidden = state.config.fontPreset !== 'custom';
+    }
+}
+
 function applyFontPreset(presetId) {
     const hit = FONT_PRESETS.find(f => f.id === presetId) ?? FONT_PRESETS[0];
     state.config.fontPreset = hit.id;
     for (const root of [$('#nsfw_gen_panel'), document.getElementById(STUDIO_ID), document.getElementById(TENDENCY_DIALOG_ID)]) {
         if (root) root.dataset.nsfwFont = hit.id;
     }
-    for (const sel of $$('[data-bind="fontPreset"]')) {
-        if (sel.value !== hit.id) sel.value = hit.id;
-    }
+    refreshFontSelectOptions();
     scheduleFadeRefresh();
 }
 
@@ -295,10 +303,7 @@ async function persistConfig() {
     await saveConfig(state.config);
 }
 
-/**
- * 动态计算每个滚动容器是否还有未露出的下方/上方内容，
- * 驱动渐隐遮罩与「⌄ 向下拉继续看」提示（滚到底部时自动消隐，绝不挡最后一行字）。
- */
+/** 更新主滚动容器边缘的柔和淡出遮罩（没有任何浮动小标签干扰阅读） */
 function updateSingleFadeScroller(scroller) {
     if (!scroller) return;
     const { scrollTop, scrollHeight, clientHeight } = scroller;
@@ -308,11 +313,6 @@ function updateSingleFadeScroller(scroller) {
 
     scroller.classList.toggle('has-more-top', hasMoreTop);
     scroller.classList.toggle('has-more-bottom', hasMoreBottom);
-
-    const parent = scroller.parentElement;
-    if (parent) {
-        parent.classList.toggle('is-scrollable-more', hasMoreBottom);
-    }
 }
 
 let fadeRafId = 0;
@@ -332,10 +332,13 @@ function scheduleFadeRefresh() {
 
 function buildFontSelectHtml() {
     const opts = FONT_PRESETS.map(f => `<option value="${f.id}">字体：${escapeHtml(f.label)}</option>`).join('');
-    return `<select class="nsfw-font-select" data-bind="fontPreset" aria-label="选择字体风格">${opts}</select>`;
+    return `
+    <div class="nsfw-font-bar">
+        <select class="nsfw-font-select" data-bind="fontPreset" aria-label="选择字体风格">${opts}</select>
+        <button type="button" class="nsfw-chip-btn" data-action="pick-local-font" title="从手机导入 .ttf / .woff2 字体文件" hidden>选字体文件</button>
+    </div>`;
 }
 
-/** 生成部位分组胶囊 HTML */
 function buildBodyPartsPickerHtml() {
     return GROUPS.map(group => {
         const mods = MODULES.filter(m => m.group === group.id);
@@ -356,18 +359,136 @@ function buildBodyPartsPickerHtml() {
     }).join('');
 }
 
-/** 生成主配置三步区 HTML（世界书与角色框均采用「超长自动缩字号 + 多行完整换行」自适应框） */
+/** 获取应用手动修正后的全书分拣结果 */
+function getEffectiveClassifiedEntries() {
+    return state.entries.map(entry => {
+        const override = state.manualCharOverrides.has(entry.uid)
+            ? state.manualCharOverrides.get(entry.uid)
+            : entry.isCharacter;
+        return {
+            ...entry,
+            effectiveIsChar: Boolean(override),
+        };
+    });
+}
+
+/** 渲染全书扫描分拣面板（自动区分人物 vs 世界观其他事物 + 一键批量续写） */
+function renderBookScanPanel() {
+    const panels = $$('[data-role="book-scan-panel"]');
+    if (panels.length === 0) return;
+
+    for (const panel of panels) {
+        panel.hidden = !state.scanOpen;
+    }
+    if (!state.scanOpen) return;
+
+    const all = getEffectiveClassifiedEntries();
+    const chars = all.filter(e => e.effectiveIsChar);
+    const worlds = all.filter(e => !e.effectiveIsChar);
+    const pickedCount = chars.filter(e => state.batchSelectedUids.has(e.uid)).length;
+    const scanBadge = state.scanBusy
+        ? 'AI 正在复核全书条目…'
+        : state.scanSource === 'ai'
+            ? 'AI + 特征双重识别完成'
+            : '全书特征分拣完成';
+
+    const charRows = chars.length === 0
+        ? '<div class="nsfw-help-note">未扫描出人物条目（可在下方被排除条目中手动点「归为人物」）。</div>'
+        : chars.map(entry => {
+            const checked = state.batchSelectedUids.has(entry.uid);
+            const tier = getBoxTextTier(entry.label);
+            const modeTag = entry.isFirstPersonMd ? '已是自述→续写' : '非自述→整篇复写';
+            const prog = state.batchProgress.get(entry.uid);
+            const progHtml = prog
+                ? `<span class="nsfw-scan-prog" data-prog-state="${escapeAttr(prog.state)}">${escapeHtml(prog.text)}</span>`
+                : `<span class="nsfw-scan-tag">${escapeHtml(modeTag)}</span>`;
+
+            return `
+            <div class="nsfw-scan-row ${checked ? 'is-checked' : ''}">
+                <label class="nsfw-scan-check-wrap">
+                    <input type="checkbox" data-scan-check="${entry.uid}" ${checked ? 'checked' : ''} ${state.busy ? 'disabled' : ''} />
+                    <span class="nsfw-scan-name" data-name-tier="${tier}">${escapeHtml(entry.label)}</span>
+                </label>
+                <div class="nsfw-scan-meta">
+                    ${progHtml}
+                    <button type="button" class="nsfw-text-btn" data-scan-flip="${entry.uid}" data-to-char="0" title="将此条目移至世界观/其他事物" ${state.busy ? 'disabled' : ''}>排除</button>
+                </div>
+            </div>`;
+        }).join('');
+
+    const worldRows = worlds.map(entry => {
+        const tier = getBoxTextTier(entry.label);
+        return `
+        <div class="nsfw-scan-row is-world">
+            <span class="nsfw-scan-name" data-name-tier="${tier}">${escapeHtml(entry.label)}</span>
+            <div class="nsfw-scan-meta">
+                <span class="nsfw-scan-world-tag">${escapeHtml(entry.scanTag || '世界观/事物')}</span>
+                <button type="button" class="nsfw-text-btn" data-scan-flip="${entry.uid}" data-to-char="1" ${state.busy ? 'disabled' : ''}>归为人物</button>
+            </div>
+        </div>`;
+    }).join('');
+
+    const batchBtnLabel = state.busy
+        ? '正在批量续写人物…'
+        : pickedCount > 0
+            ? `一键续写/复写所选 ${pickedCount} 位人物`
+            : '请勾选要续写的人物';
+
+    const html = `
+    <div class="nsfw-scan-head">
+        <div class="nsfw-scan-summary">
+            <strong>识出 ${chars.length} 位人物</strong>
+            <span class="nsfw-help-note">· 已排除 ${worlds.length} 项世界观/事物（${escapeHtml(scanBadge)}）</span>
+        </div>
+        <div class="nsfw-head-actions">
+            <button type="button" class="nsfw-text-btn" data-action="scan-pick-unwritten" ${state.busy ? 'disabled' : ''}>只选未补全</button>
+            <button type="button" class="nsfw-text-btn" data-action="scan-pick-all" ${state.busy ? 'disabled' : ''}>全选</button>
+            <button type="button" class="nsfw-text-btn" data-action="close-scan">收起</button>
+        </div>
+    </div>
+
+    <div class="nsfw-scan-list">
+        ${charRows}
+    </div>
+
+    ${worlds.length > 0 ? `
+    <details class="nsfw-sub-details">
+        <summary>查看已自动排除的 ${worlds.length} 项世界观 / 规则 / 其他事物</summary>
+        <div class="nsfw-scan-list" style="margin-top:8px">
+            ${worldRows}
+        </div>
+    </details>` : ''}
+
+    <div class="nsfw-scan-actions">
+        <button
+            type="button"
+            class="nsfw-btn nsfw-btn-primary nsfw-generate-btn"
+            data-action="batch-generate-chars"
+            data-name-tier="${getBoxTextTier(batchBtnLabel)}"
+            ${state.busy || pickedCount === 0 ? 'disabled' : ''}
+        >${escapeHtml(batchBtnLabel)}</button>
+    </div>`;
+
+    for (const panel of panels) {
+        panel.innerHTML = html;
+    }
+    scheduleFadeRefresh();
+}
+
 function buildSetupStepsHtml(scope) {
     const rewriteOpts = REWRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
     const writeOpts = WRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
 
     return `
-    <!-- 第一步：选人物 -->
+    <!-- 第一步：选人物 或 扫描全书人物一键续写 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">1</span>
             <span class="nsfw-step-title">选择世界书角色</span>
-            <button type="button" class="nsfw-text-btn" data-action="refresh-worlds" title="重新读取世界书列表">刷新列表</button>
+            <div class="nsfw-head-actions">
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="scan-whole-book" title="自动分辨全书里哪些是人物、哪些是世界观设定，并支持一键批量续写">扫描全书人物</button>
+                <button type="button" class="nsfw-text-btn" data-action="refresh-worlds" title="重新读取世界书列表">刷新</button>
+            </div>
         </div>
 
         <div class="nsfw-select-stack">
@@ -398,6 +519,9 @@ function buildSetupStepsHtml(scope) {
             </div>
         </div>
 
+        <!-- 全书人物 vs 世界观智能分拣与一键续写面板 -->
+        <div class="nsfw-scan-box" data-role="book-scan-panel" hidden></div>
+
         <div class="nsfw-format-box" data-role="format-hint-box">
             <div class="nsfw-format-main">
                 <span class="nsfw-format-dot" data-role="format-dot"></span>
@@ -410,10 +534,9 @@ function buildSetupStepsHtml(scope) {
         </div>
 
         <div class="nsfw-original-wrap" data-role="original-preview" hidden>
-            <div class="nsfw-original-box nsfw-fade-scroller" data-fade-scroller="orig">
+            <div class="nsfw-original-box">
                 <pre class="nsfw-original-pre" data-role="original-text">（尚未选择条目）</pre>
             </div>
-            <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 向下拉看原文</span></div>
         </div>
     </section>
 
@@ -428,7 +551,7 @@ function buildSetupStepsHtml(scope) {
             class="nsfw-textarea nsfw-tendency-ta"
             data-bind="tendency"
             rows="2"
-            placeholder="写下这次想看的反差、性癖或相处氛围（例如：平时端着冷淡架子，其实后颈和足心特别怕痒，动情了也死咬嘴唇不肯叫出声……）"
+            placeholder="写下这次想看的个人特点、反差或性癖（例如：对自己身材有点自卑总爱遮着，嘴上保守害羞，其实底下特别敏感易湿……）"
         ></textarea>
     </section>
 
@@ -548,20 +671,19 @@ function buildSetupStepsHtml(scope) {
             </details>
 
             <details class="nsfw-sub-details">
-                <summary>底层文风与去 AI 味系统提示词</summary>
+                <summary>底层文风与主观活人感系统提示词</summary>
                 <div class="nsfw-sub-body">
                     <div class="nsfw-between-row">
-                        <span class="nsfw-help-note">控制活人口吻与情色描写尺度（留空即用内置黄金规范）</span>
+                        <span class="nsfw-help-note">控制主观自评特点、活人说话腔与满格色气规范（留空即用内置规范）</span>
                         <button type="button" class="nsfw-text-btn" data-action="fill-default-sys">填入默认模板</button>
                     </div>
-                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置去 AI 味 + 第一人称直白色气规范"></textarea>
+                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置主观自评滤镜 + 去人机味 + 满格色气规范"></textarea>
                 </div>
             </details>
         </div>
     </details>`;
 }
 
-/** 常驻底栏里的「更多」弹出菜单 */
 function buildMoreMenuHtml() {
     return `
     <details class="nsfw-more-menu">
@@ -577,7 +699,6 @@ function buildMoreMenuHtml() {
     </details>`;
 }
 
-/** 生成结果审阅舞台 HTML（内联版省略重复底部写入栏，统一收进永不隐藏的插件底栏；全屏版带固定底栏） */
 function buildResultStageHtml(scope) {
     const simChips = SIM_ACTIONS.map(act => `
         <button type="button" class="nsfw-sim-chip" data-action="pick-sim-preset" data-sim-text="${escapeAttr(act)}">${escapeHtml(act)}</button>
@@ -588,7 +709,7 @@ function buildResultStageHtml(scope) {
     <div class="nsfw-result-shell" data-result-scope="${scope}">
         <div class="nsfw-view-bar">
             <div class="nsfw-seg-tabs" role="tablist" aria-label="文稿视图切换">
-                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">分卡调色</button>
+                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">分卡阅读</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">MD 全文</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diff" aria-selected="false">原文对比</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">试戏</button>
@@ -618,7 +739,7 @@ function buildResultStageHtml(scope) {
 
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="sim" hidden>
                     <div class="nsfw-sim-box">
-                        <p class="nsfw-help-note">输入一句挑逗或触碰动作，测试这段第一人称自述在实战对手戏里够不够活、够不够色：</p>
+                        <p class="nsfw-help-note">输入一句挑逗或触碰动作，测试这段第一人称自述在实战对手戏里够不够有性格、够不够色：</p>
                         <div class="nsfw-sim-presets">${simChips}</div>
                         <div class="nsfw-inline-row">
                             <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你对她的动作或话语…" />
@@ -628,7 +749,6 @@ function buildResultStageHtml(scope) {
                     </div>
                 </div>
             </div>
-            ${isStudio ? '<div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>' : ''}
         </div>
 
         <!-- 一句话返修栏 -->
@@ -637,7 +757,7 @@ function buildResultStageHtml(scope) {
                 type="text"
                 class="nsfw-input"
                 data-role="director-input"
-                placeholder="哪儿不够对味？写一句让它改（如：足部再羞耻一点）"
+                placeholder="哪儿想微调？写一句让它改（如：语气再自卑害羞一点）"
             />
             <button type="button" class="nsfw-chip-btn is-blush" data-action="director-send">微调</button>
         </div>
@@ -652,16 +772,11 @@ function buildResultStageHtml(scope) {
     </div>`;
 }
 
-/**
- * 宿主设置抽屉内的限高紧凑面板：
- * - 顶部固定（字体切换 + 日夜主题 + 全屏按钮）
- * - 中间限高滚动区（超出自动底部淡出渐隐 + 「⌄ 继续向下拉」提示）
- * - 底部常驻动作坞（开始复写/续写 + 写入世界书 + 更多，永远不隐藏！）
- */
 function buildInlinePanelHtml() {
     return `
     <div id="nsfw_gen_panel" class="inline-drawer nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai">
         <datalist id="nsfw_model_datalist"></datalist>
+        <input type="file" id="${CUSTOM_FONT_INPUT_ID}" accept=".ttf,.otf,.woff,.woff2,.ttc" hidden />
         <div class="inline-drawer-toggle inline-drawer-header nsfw-drawer-header">
             <b>私密自述补全</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
@@ -684,10 +799,9 @@ function buildInlinePanelHtml() {
                             ${buildResultStageHtml('inline')}
                         </div>
                     </div>
-                    <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>
                 </div>
 
-                <!-- 底部常驻动作坞：所有主按钮永远固定在插件底框内，绝不被长文顶出视野 -->
+                <!-- 底部常驻动作坞：主按钮永远固定在底框内，绝不被长文隐藏 -->
                 <div class="nsfw-sticky-dock">
                     <div class="nsfw-status" data-role="status-bar" hidden></div>
                     <div class="nsfw-dock-row">
@@ -710,7 +824,6 @@ function buildInlinePanelHtml() {
     </div>`;
 }
 
-/** 全屏沉浸手札工作台 */
 function buildStudioDialogHtml() {
     return `
     <dialog id="${STUDIO_ID}" class="nsfw-studio-dialog nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai" data-mobile-view="setup" aria-label="角色私密自述工作台">
@@ -734,7 +847,6 @@ function buildStudioDialogHtml() {
                         <div class="nsfw-sidebar-scroll nsfw-fade-scroller" data-fade-scroller="studio-sidebar">
                             ${buildSetupStepsHtml('studio')}
                         </div>
-                        <div class="nsfw-fade-cue" aria-hidden="true"><span>⌄ 继续向下拉</span></div>
                     </div>
                     <div class="nsfw-sidebar-footer">
                         <div class="nsfw-status" data-role="status-bar" hidden></div>
@@ -758,7 +870,6 @@ function buildStudioDialogHtml() {
     </dialog>`;
 }
 
-/** 生成前「本次倾向」轻量询问弹窗 */
 function buildTendencyDialogHtml() {
     return `
     <dialog id="${TENDENCY_DIALOG_ID}" class="nsfw-tendency-dialog nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai" aria-label="输入本次倾向">
@@ -768,23 +879,22 @@ function buildTendencyDialogHtml() {
                 <button type="button" class="nsfw-close-btn" data-action="cancel-tendency-modal" aria-label="关闭">✕</button>
             </div>
             <p class="nsfw-sheet-desc" id="nsfw_tendency_modal_sub">
-                写一两句你这次想看的反差、性癖、敏感反应或相处调调，每个身体部位都会顺着这个味儿去写。
+                写一两句你这次想看的性格态度、反差或性癖（也可直接跳过，完全顺着角色原本的自卑/保守/放浪脾气发挥）。
             </p>
             <textarea
                 id="nsfw_tendency_modal_ta"
                 class="nsfw-textarea"
                 rows="3"
-                placeholder="例如：表面清冷嘴硬端着架子，但后颈和足心极其敏感，动情了也死咬嘴唇抓紧我的手腕不肯叫出声……"
+                placeholder="例如：对自己身材有点自卑不敢开灯看，嘴上保守害羞总爱找借口，但后颈和足心极其敏感易湿……"
             ></textarea>
             <div class="nsfw-sheet-actions">
-                <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">不设限，直接按原人设写</button>
+                <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">不设限，按角色原性格写</button>
                 <button type="submit" class="nsfw-btn nsfw-btn-primary" data-action="confirm-tendency-generate">按这个倾向开始写</button>
             </div>
         </form>
     </dialog>`;
 }
 
-/** 同步自适应世界书/角色名称框（超长自动缩小字号并完整换行在框内） */
 function syncAdaptiveSelectDisplays() {
     const wbSelect = $('[data-bind="worldBook"]');
     const wbText = wbSelect?.selectedOptions?.[0]?.textContent?.trim() || '请选择世界书…';
@@ -803,7 +913,6 @@ function syncAdaptiveSelectDisplays() {
     }
 }
 
-/** 同步所有 data-bind 表单控件的显示值 */
 function syncFormControls() {
     const cfg = state.config;
     for (const el of $$('[data-bind="worldBook"]')) {
@@ -813,9 +922,7 @@ function syncFormControls() {
         const val = state.entryUid !== null && state.entryUid !== undefined ? String(state.entryUid) : '';
         if (el.value !== val) el.value = val;
     }
-    for (const el of $$('[data-bind="fontPreset"]')) {
-        el.value = cfg.fontPreset || 'wenkai';
-    }
+    refreshFontSelectOptions();
     for (const el of $$('[data-bind="rewriteMode"]')) {
         el.value = cfg.rewriteMode || 'auto';
     }
@@ -880,6 +987,7 @@ function syncFormControls() {
     syncAdaptiveSelectDisplays();
     renderProfilesSelect();
     renderBodyPartPills();
+    renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
 }
@@ -910,7 +1018,6 @@ function renderBodyPartPills() {
     }
 }
 
-/** 刷新标题、智能复写/续写说明与永不溢出按钮文案 */
 function renderSubjectAndButtons() {
     const hasEntry = state.entryUid !== null && state.entryUid !== undefined;
     const subject = currentSubject();
@@ -933,7 +1040,7 @@ function renderSubjectAndButtons() {
             txt.textContent = '请先在上方选定一个世界书人物条目';
         } else if (isRewrite) {
             txt.textContent = subject.isAlreadyFirstPersonMd
-                ? '已设为强制全篇复写 → 将吸收原文整篇重写为「我」的第一人称 MD 自述'
+                ? '已设为强制全篇复写 → 将吸收原文整篇重写为带鲜明个人脾气的「我」自述'
                 : '原文还不是第一人称 MD → 将借鉴原文全部事实，整篇复写为「我」的自述';
         } else {
             txt.textContent = subject.isAlreadyFirstPersonMd
@@ -946,7 +1053,6 @@ function renderSubjectAndButtons() {
         pre.textContent = state.entryContent.trim() || '（该条目暂无正文）';
     }
 
-    // 生成按钮：自适应字号档位 + 完整换行收在框内
     const genLabel = !hasEntry
         ? '先选一个角色条目'
         : isRewrite
@@ -958,7 +1064,6 @@ function renderSubjectAndButtons() {
         btn.disabled = state.busy || !hasEntry;
         btn.textContent = state.busy ? '正在落笔…' : genLabel;
         btn.dataset.nameTier = genTier;
-        // 内联底栏在已有草稿时让生成按钮变紧凑次要态，突出写入按钮
         if (btn.dataset.role === 'inline-gen-btn') {
             btn.classList.toggle('nsfw-btn-ghost', hasResult && !state.busy);
             btn.classList.toggle('nsfw-btn-primary', !hasResult || state.busy);
@@ -968,7 +1073,6 @@ function renderSubjectAndButtons() {
         stopBtn.hidden = !state.busy;
     }
 
-    // 写入按钮文案（同样带自适应缩字号 + 自动折行）
     let writeLabel = '写入当前角色条目';
     if (state.config.writeMode === 'standalone_book') {
         writeLabel = `生成「${subject.name}」单独角色世界书`;
@@ -987,7 +1091,6 @@ function renderSubjectAndButtons() {
         wBtn.dataset.nameTier = writeTier;
     }
 
-    // 内联面板：有草稿时在底部常驻动作坞直接亮出「写入 + 更多」行，按钮永远不被遮挡！
     for (const dockRow of $$('[data-role="inline-write-dock"]')) {
         dockRow.hidden = !hasResult;
     }
@@ -1056,22 +1159,24 @@ function renderEntryOptions() {
         return;
     }
 
-    const charEntries = state.entries.filter(e => e.isCharacter);
-    const otherEntries = state.entries.filter(e => !e.isCharacter);
+    const classified = getEffectiveClassifiedEntries();
+    const charEntries = classified.filter(e => e.effectiveIsChar);
+    const otherEntries = classified.filter(e => !e.effectiveIsChar);
 
     const formatOption = entry => {
         const tag = entry.isFirstPersonMd ? ' · 已是自述' : '';
         const tail = entry.hasContinuation ? ' · 含私密篇' : '';
-        const prefix = entry.isCharacter ? '✦ ' : '';
-        return `<option value="${entry.uid}">${prefix}${escapeHtml(entry.label)}${tag}${tail}</option>`;
+        const prefix = entry.effectiveIsChar ? '✦ ' : '';
+        const worldHint = !entry.effectiveIsChar && entry.scanTag ? ` [${entry.scanTag}]` : '';
+        return `<option value="${entry.uid}">${prefix}${escapeHtml(entry.label)}${worldHint}${tag}${tail}</option>`;
     };
 
     const groups = [];
     if (charEntries.length > 0 && otherEntries.length > 0) {
-        groups.push(`<optgroup label="人物条目（推荐）">${charEntries.map(formatOption).join('')}</optgroup>`);
-        groups.push(`<optgroup label="其他设定条目">${otherEntries.map(formatOption).join('')}</optgroup>`);
+        groups.push(`<optgroup label="人物角色（共 ${charEntries.length} 位）">${charEntries.map(formatOption).join('')}</optgroup>`);
+        groups.push(`<optgroup label="世界观与其他事物（共 ${otherEntries.length} 项）">${otherEntries.map(formatOption).join('')}</optgroup>`);
     } else {
-        groups.push(state.entries.map(formatOption).join(''));
+        groups.push(classified.map(formatOption).join(''));
     }
 
     const html = groups.join('');
@@ -1142,6 +1247,7 @@ function renderAllViews() {
     }
 
     renderVersionSelect();
+    renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
 }
@@ -1173,7 +1279,7 @@ async function refreshWorldBooks() {
     }
 }
 
-async function loadEntries(worldBookName, { preserveDraft = false } = {}) {
+async function loadEntries(worldBookName, { preserveDraft = false, resetScan = true } = {}) {
     if (!worldBookName) {
         state.entries = [];
         state.entryUid = null;
@@ -1190,10 +1296,20 @@ async function loadEntries(worldBookName, { preserveDraft = false } = {}) {
     try {
         const { data } = await getWorldBook(worldBookName);
         state.entries = listEntries(data);
+        if (resetScan) {
+            state.manualCharOverrides.clear();
+            state.batchProgress.clear();
+            state.scanSource = 'local';
+            state.batchSelectedUids = new Set(
+                state.entries.filter(e => e.isCharacter && !e.disable).map(e => e.uid),
+            );
+        }
 
         const savedUid = Number(state.config.entryUid);
-        const hit = state.entries.find(e => e.uid === savedUid) ?? state.entries[0] ?? null;
-        // 先渲染下拉选项，再选中并刷新自适应名称显示框
+        const hit = state.entries.find(e => e.uid === savedUid)
+            ?? state.entries.find(e => e.isCharacter)
+            ?? state.entries[0]
+            ?? null;
         state.entryUid = hit ? hit.uid : null;
         renderEntryOptions();
         await selectEntry(hit ? hit.uid : null, { preserveDraft, isUserSwitch: false });
@@ -1264,6 +1380,70 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
     renderAllViews();
 }
 
+/**
+ * 扫描全书：立刻呈现本地多特征分拣结果（0 延迟），若接口可用则并发发起 AI 语义复核，精准剔除世界观/地点/规则/系统条目
+ */
+async function onScanWholeBook() {
+    if (!state.config.worldBook || state.entries.length === 0) {
+        toast('warning', '请先选择一本有条目的世界书');
+        return;
+    }
+
+    state.scanOpen = true;
+    state.batchProgress.clear();
+    // 默认勾选所有识别为人物的条目
+    const initialChars = getEffectiveClassifiedEntries().filter(e => e.effectiveIsChar && !e.disable);
+    state.batchSelectedUids = new Set(initialChars.map(e => e.uid));
+    renderBookScanPanel();
+
+    // 检查是否已配置可用接口进行 AI 深度语义复核
+    let apiReady = false;
+    try {
+        validateApiReady();
+        apiReady = true;
+    } catch {
+        apiReady = false;
+    }
+
+    if (!apiReady || state.scanBusy || state.busy) {
+        setStatus(`已完成全书特征扫描：识出 ${initialChars.length} 位人物，排除 ${state.entries.length - initialChars.length} 项世界观/事物`, 'ok');
+        return;
+    }
+
+    state.scanBusy = true;
+    renderBookScanPanel();
+    setStatus('正在用 AI 扫描复核全书条目（区分人物角色 vs 世界观其他事物）…', 'busy');
+
+    try {
+        const messages = buildWholeBookScanMessages(state.entries);
+        const raw = await chatStream({
+            baseURL: state.config.baseURL,
+            apiKey: state.apiKey,
+            model: state.config.model,
+            messages,
+            temperature: 0.1,
+            maxTokens: 1800,
+            extraHeaders: parseHeaders(state.config.headers),
+            useHostApi: Boolean(state.config.useHostApi),
+            timeoutMs: getTimeoutMs(),
+        });
+
+        state.entries = parseWholeBookScanOutput(raw, state.entries);
+        state.scanSource = 'ai';
+        const refinedChars = getEffectiveClassifiedEntries().filter(e => e.effectiveIsChar && !e.disable);
+        state.batchSelectedUids = new Set(refinedChars.map(e => e.uid));
+        renderEntryOptions();
+        renderBookScanPanel();
+        setStatus(`全书扫描完成：识出 ${refinedChars.length} 位人物，已自动排除 ${state.entries.length - refinedChars.length} 项世界观/其他事物`, 'ok');
+    } catch (err) {
+        console.warn('[nsfw-lore-gen] AI 全书扫描回退本地识别', err);
+        setStatus(`全书扫描完成（本地模式）：识出 ${initialChars.length} 位人物`, 'ok');
+    } finally {
+        state.scanBusy = false;
+        renderBookScanPanel();
+    }
+}
+
 function startElapsedTicker(labelPrefix = '正在落笔') {
     stopElapsedTicker();
     state.startedAt = Date.now();
@@ -1297,40 +1477,56 @@ function validateApiReady() {
     }
 }
 
-function onGenerateButtonClick({ forceAskTendency = false } = {}) {
-    if (state.busy) return;
-    if (state.entryUid === null || state.entryUid === undefined) {
-        toast('warning', '请先选定一个角色条目');
-        setStatus('请先在第一步选定一个角色条目', 'warn');
-        return;
-    }
-
+function validatePartsSelected() {
     const modules = selectedModuleObjects();
     const customParts = parseCustomPartNames(state.config.customParts);
     if (modules.length === 0 && customParts.length === 0) {
         toast('warning', '请至少点选一个身体部位，或在下方补充自定义部位');
         setStatus('请至少选择一个要描写的身体部位', 'warn');
-        return;
+        return false;
     }
-
-    if (forceAskTendency || state.config.tendency.trim() === '') {
-        openTendencyModal();
-        return;
-    }
-
-    void runGeneration();
+    return true;
 }
 
-function openTendencyModal() {
-    const dlg = document.getElementById(TENDENCY_DIALOG_ID);
-    if (!dlg) {
-        void runGeneration();
+function onGenerateButtonClick({ forceAskTendency = false, isBatch = false } = {}) {
+    if (state.busy) return;
+    if (!isBatch && (state.entryUid === null || state.entryUid === undefined)) {
+        toast('warning', '请先选定一个角色条目');
+        setStatus('请先在第一步选定一个角色条目', 'warn');
         return;
     }
-    const subject = currentSubject();
+    if (!validatePartsSelected()) return;
+
+    state.batchModePending = isBatch;
+
+    if (forceAskTendency || state.config.tendency.trim() === '') {
+        openTendencyModal({ isBatch });
+        return;
+    }
+
+    if (isBatch) {
+        void runBatchGeneration();
+    } else {
+        void runGeneration();
+    }
+}
+
+function openTendencyModal({ isBatch = false } = {}) {
+    const dlg = document.getElementById(TENDENCY_DIALOG_ID);
+    if (!dlg) {
+        if (isBatch) void runBatchGeneration();
+        else void runGeneration();
+        return;
+    }
     const sub = document.getElementById('nsfw_tendency_modal_sub');
     if (sub) {
-        sub.textContent = `准备写「${subject.name}」——先写一两句你这次想要的反差、性癖或床第氛围吧（也可以直接跳过按原人设发挥）：`;
+        if (isBatch) {
+            const count = getEffectiveClassifiedEntries().filter(e => e.effectiveIsChar && state.batchSelectedUids.has(e.uid)).length;
+            sub.textContent = `准备一键续写/复写选中的 ${count} 位人物——可以写一句统一的倾向基调，或直接点「不设限」让每位角色完全按各自原本的自卑/保守/傲娇/放浪性格去写：`;
+        } else {
+            const subject = currentSubject();
+            sub.textContent = `准备写「${subject.name}」——先写一两句你这次想要的反差、性癖或性格侧重吧（也可直接跳过，完全顺着她原本的性格特点发挥）：`;
+        }
     }
     const ta = document.getElementById('nsfw_tendency_modal_ta');
     if (ta) {
@@ -1342,22 +1538,13 @@ function openTendencyModal() {
     setTimeout(() => ta?.focus(), 30);
 }
 
-async function runGeneration() {
-    if (state.busy) return;
-    try {
-        validateApiReady();
-    } catch (error) {
-        setStatus(error.message, 'error');
-        toast('error', error.message);
-        for (const det of $$('.nsfw-adv-details')) det.open = true;
-        return;
-    }
-
+/** 为指定角色生成第一人称 MD 自述的核心流函数（供单人与全书批量一键续写共用） */
+async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {}) {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
     const pinnedStatements = extractPinnedModuleStatements(state.ast, state.config.pinnedModules || []);
 
-    refreshComposedPrompt({ force: false });
+    refreshComposedPrompt({ force: true });
 
     const messages = buildFinalMessages({
         composed: state.composedPromptText,
@@ -1369,24 +1556,13 @@ async function runGeneration() {
         pinnedStatements,
     });
 
-    state.busy = true;
     state.result = '';
     state.openuiCode = '';
     state.ast = null;
-    state.controller = new AbortController();
 
-    setMobileView('result');
-    switchTab('cards');
-    renderAllViews();
-
-    // 在抽屉内联模式下，自动把限高滚动框平滑滚到结果卡片处，方便直接看流式出字
-    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
-    inlineRes?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-    const actionWord = isRewrite ? `正在复写「${subject.name}」的第一人称自述` : `正在续写「${subject.name}」的私密部位`;
+    const actionWord = `${stepPrefix}${isRewrite ? `正在复写「${subject.name}」的自述` : `正在续写「${subject.name}」的部位`}`;
     setStatus(`${actionWord}…`, 'busy');
     startElapsedTicker(actionWord);
-    await acquireWakeLock();
 
     const streamSession = createOpenUiStreamSession();
 
@@ -1399,74 +1575,100 @@ async function runGeneration() {
         });
     };
 
-    try {
-        const rawOut = await chatStream({
-            baseURL: state.config.baseURL,
-            apiKey: state.apiKey,
-            model: state.config.model,
-            messages,
-            temperature: Number(state.config.temperature) || 0.9,
-            maxTokens: Number(state.config.maxTokens) || 4096,
-            extraHeaders: parseHeaders(state.config.headers),
-            useHostApi: Boolean(state.config.useHostApi),
-            timeoutMs: getTimeoutMs(),
-            signal: state.controller.signal,
-            onStatus: msg => setStatus(msg, 'warn'),
-            onChunk: ({ text, isThinking }) => {
-                if (isThinking && !text.trim()) {
-                    setStatus('模型正在构思人物语气与细节…', 'busy');
-                    return;
+    const rawOut = await chatStream({
+        baseURL: state.config.baseURL,
+        apiKey: state.apiKey,
+        model: state.config.model,
+        messages,
+        temperature: Number(state.config.temperature) || 0.92,
+        maxTokens: Number(state.config.maxTokens) || 4096,
+        extraHeaders: parseHeaders(state.config.headers),
+        useHostApi: Boolean(state.config.useHostApi),
+        timeoutMs: getTimeoutMs(),
+        signal,
+        onStatus: msg => setStatus(`${stepPrefix}${msg}`, 'warn'),
+        onChunk: ({ text, isThinking }) => {
+            if (isThinking && !text.trim()) {
+                setStatus(`${stepPrefix}正在揣摩「${subject.name}」的自我评价与说话脾气…`, 'busy');
+                return;
+            }
+            if (looksLikeOpenUiLang(text)) {
+                state.openuiCode = text;
+                const parsed = streamSession.feed(text, false);
+                if (parsed?.root) {
+                    state.ast = parsed.root;
+                    state.result = compileAstToMarkdown(parsed.root, {
+                        forceContinuationOnly: !isRewrite,
+                    });
                 }
-                if (looksLikeOpenUiLang(text)) {
-                    state.openuiCode = text;
-                    const parsed = streamSession.feed(text, false);
-                    if (parsed?.root) {
-                        state.ast = parsed.root;
-                        state.result = compileAstToMarkdown(parsed.root, {
-                            forceContinuationOnly: !isRewrite,
-                        });
-                    }
-                } else {
-                    state.result = text;
-                }
-                scheduleRender();
+            } else {
+                state.result = text;
+            }
+            scheduleRender();
+        },
+    });
+
+    if (looksLikeOpenUiLang(rawOut)) {
+        state.openuiCode = rawOut;
+        const finalParsed = streamSession.feed(rawOut, true);
+        if (finalParsed?.root) {
+            state.ast = finalParsed.root;
+            state.result = compileAstToMarkdown(finalParsed.root, {
+                forceContinuationOnly: !isRewrite,
+            });
+        }
+    } else {
+        const md = parseEntryOutput(rawOut);
+        state.result = md;
+        state.openuiCode = '';
+        state.ast = synthesizeAstFromMarkdown(md, { name: subject.name });
+    }
+
+    if (!state.result.trim()) {
+        throw new Error('模型返回内容为空，请检查模型或放宽输出上限');
+    }
+
+    if (state.config.worldBook && state.entryUid !== null) {
+        state.versions = await pushEntryVersion({
+            world: state.config.worldBook,
+            uid: state.entryUid,
+            version: {
+                note: isRewrite ? '全篇自述复写' : '身体部位续写',
+                markdown: state.result,
+                openuiCode: state.openuiCode,
+                modules: state.config.modules,
             },
         });
+        state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
+    }
 
-        if (looksLikeOpenUiLang(rawOut)) {
-            state.openuiCode = rawOut;
-            const finalParsed = streamSession.feed(rawOut, true);
-            if (finalParsed?.root) {
-                state.ast = finalParsed.root;
-                state.result = compileAstToMarkdown(finalParsed.root, {
-                    forceContinuationOnly: !isRewrite,
-                });
-            }
-        } else {
-            const md = parseEntryOutput(rawOut);
-            state.result = md;
-            state.openuiCode = '';
-            state.ast = synthesizeAstFromMarkdown(md, { name: subject.name });
-        }
+    return { subject, isRewrite };
+}
 
-        if (!state.result.trim()) {
-            throw new Error('模型返回内容为空，请检查模型或放宽输出上限');
-        }
+/** 单角色生成 */
+async function runGeneration() {
+    if (state.busy) return;
+    try {
+        validateApiReady();
+    } catch (error) {
+        setStatus(error.message, 'error');
+        toast('error', error.message);
+        for (const det of $$('.nsfw-adv-details')) det.open = true;
+        return;
+    }
 
-        if (state.config.worldBook && state.entryUid !== null) {
-            state.versions = await pushEntryVersion({
-                world: state.config.worldBook,
-                uid: state.entryUid,
-                version: {
-                    note: isRewrite ? '全篇自述复写' : '身体部位续写',
-                    markdown: state.result,
-                    openuiCode: state.openuiCode,
-                    modules: state.config.modules,
-                },
-            });
-            state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
-        }
+    state.busy = true;
+    state.controller = new AbortController();
+    setMobileView('result');
+    switchTab('cards');
+    renderAllViews();
 
+    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
+    inlineRes?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    await acquireWakeLock();
+    try {
+        await generateForCurrentSelectedEntry({ signal: state.controller.signal });
         setStatus(`已完成（共 ${state.result.length} 字），下方按钮可直接写入世界书`, 'ok');
     } catch (error) {
         if (error?.name === 'AbortError') {
@@ -1484,7 +1686,89 @@ async function runGeneration() {
     }
 }
 
-async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
+/** 一键批量续写/复写全书扫描出的所有勾选人物条目（自动备份 + 自动落盘写入） */
+async function runBatchGeneration() {
+    if (state.busy) return;
+    try {
+        validateApiReady();
+    } catch (error) {
+        setStatus(error.message, 'error');
+        toast('error', error.message);
+        for (const det of $$('.nsfw-adv-details')) det.open = true;
+        return;
+    }
+
+    const targets = getEffectiveClassifiedEntries().filter(
+        e => e.effectiveIsChar && state.batchSelectedUids.has(e.uid),
+    );
+    if (targets.length === 0) {
+        toast('warning', '请先在扫描列表中勾选至少一位人物');
+        return;
+    }
+
+    state.busy = true;
+    state.controller = new AbortController();
+    state.batchProgress.clear();
+    for (const t of targets) {
+        state.batchProgress.set(t.uid, { state: 'pending', text: '排队中' });
+    }
+    renderAllViews();
+
+    await acquireWakeLock();
+    let successCount = 0;
+
+    try {
+        for (let idx = 0; idx < targets.length; idx += 1) {
+            if (state.controller.signal.aborted) break;
+            const target = targets[idx];
+            const stepPrefix = `[${idx + 1}/${targets.length}] `;
+
+            state.batchProgress.set(target.uid, { state: 'running', text: '正在写…' });
+            await selectEntry(target.uid, { preserveDraft: false, isUserSwitch: false });
+            renderBookScanPanel();
+
+            try {
+                await generateForCurrentSelectedEntry({
+                    signal: state.controller.signal,
+                    stepPrefix,
+                });
+                await persistCurrentDraftToWorldBook({ quiet: true });
+                successCount += 1;
+                state.batchProgress.set(target.uid, {
+                    state: 'done',
+                    text: `✓ 已写入 (${state.result.length}字)`,
+                });
+            } catch (charErr) {
+                if (charErr?.name === 'AbortError') throw charErr;
+                state.batchProgress.set(target.uid, {
+                    state: 'error',
+                    text: `失败：${String(charErr.message).slice(0, 18)}`,
+                });
+            }
+            renderBookScanPanel();
+        }
+
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+        const summaryMsg = `全书人物一键续写完成：已成功写入 ${successCount}/${targets.length} 位角色！`;
+        setStatus(summaryMsg, 'ok');
+        toast('success', summaryMsg);
+    } catch (error) {
+        if (error?.name === 'AbortError') {
+            await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+            setStatus(`已暂停批量任务（已完成并写入 ${successCount}/${targets.length} 位角色）`, 'warn');
+        } else {
+            setStatus(`批量续写中断：${error.message}`, 'error');
+        }
+    } finally {
+        state.busy = false;
+        state.controller = null;
+        stopElapsedTicker();
+        await releaseWakeLock();
+        renderAllViews();
+    }
+}
+
+async function onRerollSinglePart({ partId, partName }) {
     if (state.busy || !partId) return;
     try {
         validateApiReady();
@@ -1500,7 +1784,6 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
     const currentCard = partBlocks.find(b => b.moduleId === partId || b.partName === partName);
     const useOpenUi = Boolean(state.openuiCode && looksLikeOpenUiLang(state.openuiCode));
 
-    const toneLabel = { reroll: '换种写法', erotic: '加浓色气', human: '强化活人腔调' }[tone] || '重写';
     const messages = buildModulePatchMessages({
         subject,
         partId,
@@ -1509,7 +1792,6 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
         currentMarkdown: state.result,
         currentPartProse: currentCard?.prose || '',
         tendency: state.config.tendency,
-        tone,
         protocol: useOpenUi ? 'openui' : 'markdown',
         systemPrompt: state.config.systemPrompt,
     });
@@ -1517,7 +1799,7 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
     state.busy = true;
     state.controller = new AbortController();
     renderSubjectAndButtons();
-    setStatus(`正在为「${partName}」${toneLabel}…`, 'busy');
+    setStatus(`正在重新撰写「${partName}」…`, 'busy');
     await acquireWakeLock();
 
     try {
@@ -1526,7 +1808,7 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
             apiKey: state.apiKey,
             model: state.config.model,
             messages,
-            temperature: tone === 'erotic' ? 0.96 : 0.92,
+            temperature: 0.94,
             maxTokens: 1400,
             extraHeaders: parseHeaders(state.config.headers),
             useHostApi: Boolean(state.config.useHostApi),
@@ -1558,7 +1840,7 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
                 world: state.config.worldBook,
                 uid: state.entryUid,
                 version: {
-                    note: `${partName} · ${toneLabel}`,
+                    note: `${partName} · 重写`,
                     markdown: state.result,
                     openuiCode: state.openuiCode,
                     modules: state.config.modules,
@@ -1567,7 +1849,7 @@ async function onRerollSinglePart({ partId, partName, tone = 'reroll' }) {
             state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
         }
 
-        setStatus(`「${partName}」已更新`, 'ok');
+        setStatus(`「${partName}」已重写更新`, 'ok');
     } catch (error) {
         if (error?.name !== 'AbortError') {
             setStatus(`局部重写失败：${error.message}`, 'error');
@@ -1632,7 +1914,7 @@ async function onDirectorRefine(instructionRaw) {
             apiKey: state.apiKey,
             model: state.config.model,
             messages,
-            temperature: Number(state.config.temperature) || 0.88,
+            temperature: Number(state.config.temperature) || 0.9,
             maxTokens: Number(state.config.maxTokens) || 4096,
             extraHeaders: parseHeaders(state.config.headers),
             useHostApi: Boolean(state.config.useHostApi),
@@ -1759,75 +2041,86 @@ async function onRunSandboxSim(actionText) {
     }
 }
 
-async function onWriteToWorldBook({ forceStandalone = false } = {}) {
-    if (state.busy || !state.result.trim()) return;
+/** 将当前 state.result 按配置落盘写入世界书 */
+async function persistCurrentDraftToWorldBook({ forceStandalone = false, quiet = false } = {}) {
     const subject = currentSubject();
     const mode = forceStandalone ? 'standalone_book' : (state.config.writeMode || 'smart_entry');
 
-    try {
-        if (mode === 'standalone_book') {
-            const { bioSections, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
-            const whisper = String(state.ast?.props?.whisper ?? '').trim();
-            const res = await saveStandaloneCharacterWorldBook({
-                bookName: `${subject.name}_私密自述书`,
-                characterName: subject.name,
-                whisper,
-                primaryKeys: state.entryKeys.length > 0 ? state.entryKeys : [subject.name],
-                baseBioText: state.entryBaseText,
-                bioSections,
-                partBlocks,
-            });
+    if (mode === 'standalone_book') {
+        const { bioSections, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
+        const whisper = String(state.ast?.props?.whisper ?? '').trim();
+        const res = await saveStandaloneCharacterWorldBook({
+            bookName: `${subject.name}_私密自述书`,
+            characterName: subject.name,
+            whisper,
+            primaryKeys: state.entryKeys.length > 0 ? state.entryKeys : [subject.name],
+            baseBioText: state.entryBaseText,
+            bioSections,
+            partBlocks,
+        });
+        if (!quiet) {
             await refreshWorldBooks();
             setStatus(`已生成单独角色世界书《${res.bookName}》（共 ${res.entryCount} 条目）`, 'ok');
             toast('success', `已生成单独角色世界书《${res.bookName}》`);
-            return;
         }
+        return res;
+    }
 
-        if (!state.config.worldBook || state.entryUid === null) {
-            throw new Error('请先选择世界书与目标角色条目');
-        }
+    if (!state.config.worldBook || state.entryUid === null) {
+        throw new Error('请先选择世界书与目标角色条目');
+    }
 
-        if (mode === 'companion') {
-            const intimateOnly = extractIntimateSection(state.result, state.ast);
-            const secKeys = String(state.config.companionKeys || DEFAULT_INTIMATE_TRIGGER_KEYS.join(', '))
-                .split(/[,，、\s]+/)
-                .map(s => s.trim())
-                .filter(Boolean);
-            const res = await upsertCompanionIntimateEntry({
-                worldBook: state.config.worldBook,
-                sourceUid: state.entryUid,
-                characterName: subject.name,
-                intimateContent: intimateOnly,
-                secondaryKeys: secKeys,
-            });
-            await loadEntries(state.config.worldBook, { preserveDraft: true });
+    if (mode === 'companion') {
+        const intimateOnly = extractIntimateSection(state.result, state.ast);
+        const secKeys = String(state.config.companionKeys || DEFAULT_INTIMATE_TRIGGER_KEYS.join(', '))
+            .split(/[,，、\s]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        const res = await upsertCompanionIntimateEntry({
+            worldBook: state.config.worldBook,
+            sourceUid: state.entryUid,
+            characterName: subject.name,
+            intimateContent: intimateOnly,
+            secondaryKeys: secKeys,
+        });
+        if (!quiet) {
+            await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
             setStatus(`已写入同书绿灯子条目《${res.label}》`, 'ok');
             toast('success', `已写入《${res.label}》`);
-            return;
         }
+        return res;
+    }
 
-        await saveEntryBackup({
-            world: state.config.worldBook,
-            uid: state.entryUid,
-            label: state.entryLabel || subject.name,
-            content: state.entryContent,
-        });
+    await saveEntryBackup({
+        world: state.config.worldBook,
+        uid: state.entryUid,
+        label: state.entryLabel || subject.name,
+        content: state.entryContent,
+    });
 
-        const res = await smartWriteEntry({
-            worldBook: state.config.worldBook,
-            uid: state.entryUid,
-            content: state.result,
-            effectiveAction: subject.effectiveAction,
-            mergeSubsections: true,
-        });
+    const res = await smartWriteEntry({
+        worldBook: state.config.worldBook,
+        uid: state.entryUid,
+        content: state.result,
+        effectiveAction: subject.effectiveAction,
+        mergeSubsections: true,
+    });
 
-        await loadEntries(state.config.worldBook, { preserveDraft: true });
-
+    if (!quiet) {
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
         const tip = res.mode === 'rewrite'
             ? `已将《${res.label}》更新为第一人称 MD 自述（原文已自动备份，随时可恢复）`
             : `已将新部位无缝续写进《${res.label}》（共 ${res.after} 字）`;
         setStatus(tip, 'ok');
         toast('success', tip);
+    }
+    return res;
+}
+
+async function onWriteToWorldBook({ forceStandalone = false } = {}) {
+    if (state.busy || !state.result.trim()) return;
+    try {
+        await persistCurrentDraftToWorldBook({ forceStandalone, quiet: false });
     } catch (error) {
         setStatus(`写入失败：${error.message}`, 'error');
         toast('error', error.message);
@@ -1874,7 +2167,7 @@ async function onRestoreBackup() {
             uid: state.entryUid,
             content: target.content,
         });
-        await loadEntries(state.config.worldBook, { preserveDraft: true });
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
         setStatus(`已恢复《${state.entryLabel}》的初始原文（${target.content.length} 字）`, 'ok');
         toast('success', '已恢复写入前原文');
     } catch (error) {
@@ -1888,22 +2181,10 @@ function handleCardCanvasClick(event) {
     const action = btn.dataset.ouiAction;
     const compId = btn.dataset.compId;
 
-    if (action === 'toggle-expand' && compId) {
-        const card = btn.closest('[data-comp-id]');
-        const wrap = card?.querySelector(`[data-prose-wrap="${compId}"]`);
-        if (wrap) {
-            const expanded = wrap.classList.toggle('is-expanded');
-            btn.textContent = expanded ? '收起' : '展开';
-            scheduleFadeRefresh();
-        }
-        return;
-    }
-
     if (action === 'reroll-part') {
         void onRerollSinglePart({
             partId: btn.dataset.partId,
             partName: btn.dataset.partName,
-            tone: btn.dataset.tone || 'reroll',
         });
         return;
     }
@@ -1924,10 +2205,10 @@ function handleCardCanvasClick(event) {
     if (action === 'edit-inline' && compId) {
         const card = btn.closest('[data-comp-id]');
         if (!card) return;
-        const wrap = card.querySelector(`[data-prose-wrap="${compId}"]`);
+        const view = card.querySelector(`[data-prose-view="${compId}"]`);
         const editor = card.querySelector(`[data-prose-editor="${compId}"]`);
-        if (wrap && editor) {
-            wrap.hidden = true;
+        if (view && editor) {
+            view.hidden = true;
             editor.hidden = false;
             editor.querySelector('textarea')?.focus();
             scheduleFadeRefresh();
@@ -1962,11 +2243,22 @@ function handleCardCanvasClick(event) {
 function bindAllEvents() {
     const handleInputOrChange = async event => {
         const el = event.target;
+
+        // 全书扫描勾选框切换
+        if (el.dataset?.scanCheck !== undefined && event.type === 'change') {
+            const uid = Number(el.dataset.scanCheck);
+            if (el.checked) state.batchSelectedUids.add(uid);
+            else state.batchSelectedUids.delete(uid);
+            renderBookScanPanel();
+            return;
+        }
+
         const bind = el.dataset?.bind;
         if (!bind) return;
 
         if (bind === 'worldBook' && event.type === 'change') {
             state.config.worldBook = el.value;
+            state.scanOpen = false;
             syncAdaptiveSelectDisplays();
             await persistConfig();
             await loadEntries(el.value);
@@ -1981,6 +2273,10 @@ function bindAllEvents() {
         if (bind === 'fontPreset' && event.type === 'change') {
             applyFontPreset(el.value);
             await persistConfig();
+            // 若选了「手机本地字体」且尚未导入过文件，自动唤起手机文件选择器
+            if (el.value === 'custom' && !getCustomFontName()) {
+                document.getElementById(CUSTOM_FONT_INPUT_ID)?.click();
+            }
             return;
         }
 
@@ -2127,6 +2423,19 @@ function bindAllEvents() {
             return;
         }
 
+        // 全书扫描手动把某条在「人物」与「世界观」之间移转
+        const flipBtn = event.target.closest('[data-scan-flip]');
+        if (flipBtn) {
+            const uid = Number(flipBtn.dataset.scanFlip);
+            const toChar = flipBtn.dataset.toChar === '1';
+            state.manualCharOverrides.set(uid, toChar);
+            if (toChar) state.batchSelectedUids.add(uid);
+            else state.batchSelectedUids.delete(uid);
+            renderEntryOptions();
+            renderBookScanPanel();
+            return;
+        }
+
         const partBtn = event.target.closest('[data-part-toggle]');
         if (partBtn) {
             const id = partBtn.dataset.partToggle;
@@ -2176,9 +2485,43 @@ function bindAllEvents() {
                 void persistConfig();
                 break;
 
+            case 'pick-local-font':
+                document.getElementById(CUSTOM_FONT_INPUT_ID)?.click();
+                break;
+
+            case 'scan-whole-book':
+                await onScanWholeBook();
+                break;
+
+            case 'close-scan':
+                state.scanOpen = false;
+                renderBookScanPanel();
+                break;
+
+            case 'scan-pick-all': {
+                const chars = getEffectiveClassifiedEntries().filter(e => e.effectiveIsChar);
+                state.batchSelectedUids = new Set(chars.map(e => e.uid));
+                renderBookScanPanel();
+                break;
+            }
+
+            case 'scan-pick-unwritten': {
+                const unwritten = getEffectiveClassifiedEntries().filter(
+                    e => e.effectiveIsChar && !e.hasContinuation && !e.isFirstPersonMd,
+                );
+                state.batchSelectedUids = new Set(unwritten.map(e => e.uid));
+                renderBookScanPanel();
+                break;
+            }
+
+            case 'batch-generate-chars':
+                onGenerateButtonClick({ forceAskTendency: false, isBatch: true });
+                break;
+
             case 'open-studio': {
                 const dlg = document.getElementById(STUDIO_ID);
                 if (dlg && !dlg.open) {
+                    ensureStyles();
                     state.mobileView = state.result.trim() || state.busy ? 'result' : 'setup';
                     renderSubjectAndButtons();
                     dlg.showModal();
@@ -2203,7 +2546,7 @@ function bindAllEvents() {
 
             case 'refresh-worlds':
                 await refreshWorldBooks();
-                if (state.config.worldBook) await loadEntries(state.config.worldBook, { preserveDraft: true });
+                if (state.config.worldBook) await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
                 setStatus('已刷新世界书与角色列表', 'ok');
                 break;
 
@@ -2316,11 +2659,11 @@ function bindAllEvents() {
             }
 
             case 'generate-click':
-                onGenerateButtonClick({ forceAskTendency: false });
+                onGenerateButtonClick({ forceAskTendency: false, isBatch: false });
                 break;
 
             case 'change-tendency-regenerate':
-                onGenerateButtonClick({ forceAskTendency: true });
+                onGenerateButtonClick({ forceAskTendency: true, isBatch: false });
                 break;
 
             case 'stop-stream':
@@ -2390,7 +2733,8 @@ function bindAllEvents() {
             case 'skip-tendency-generate': {
                 const dlg = document.getElementById(TENDENCY_DIALOG_ID);
                 if (dlg?.open) dlg.close();
-                void runGeneration();
+                if (state.batchModePending) void runBatchGeneration();
+                else void runGeneration();
                 break;
             }
 
@@ -2407,6 +2751,24 @@ function bindAllEvents() {
         root.addEventListener('toggle', () => scheduleFadeRefresh(), true);
     }
 
+    // 手机本地字体文件导入
+    document.getElementById(CUSTOM_FONT_INPUT_ID)?.addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const fontName = await importCustomFontFile(file);
+            applyFontPreset('custom');
+            await persistConfig();
+            setStatus(`已成功加载并缓存手机字体「${fontName}」`, 'ok');
+            toast('success', `字体「${fontName}」已生效`);
+        } catch (err) {
+            setStatus(`导入字体文件失败：${err.message}`, 'error');
+            toast('error', `导入字体失败：${err.message}`);
+        } finally {
+            e.target.value = '';
+        }
+    });
+
     window.addEventListener('resize', () => scheduleFadeRefresh(), { passive: true });
 
     document.getElementById('nsfw_tendency_form')?.addEventListener('submit', e => {
@@ -2418,7 +2780,8 @@ function bindAllEvents() {
         void persistConfig();
         const dlg = document.getElementById(TENDENCY_DIALOG_ID);
         if (dlg?.open) dlg.close();
-        void runGeneration();
+        if (state.batchModePending) void runBatchGeneration();
+        else void runGeneration();
     });
 
     for (const id of [STUDIO_ID, TENDENCY_DIALOG_ID]) {

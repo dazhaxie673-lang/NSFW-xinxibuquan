@@ -54,31 +54,36 @@
     color-scheme: light;
 }
 
-/* ── 5 套精选中文美学字体变量 ─────────────────── */
+/* ── 6 套抗系统劫持中文美学字体变量（私有族名优先，彻底绕开手机系统 local() 替换） ── */
 .nsfw-root,
 .nsfw-root[data-nsfw-font="wenkai"] {
-    --nsfw-font-ui: "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif SC", "Noto Serif CJK SC", serif;
-    --nsfw-font-title: "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
+    --nsfw-font-ui: "__NSFW_WenKai__", "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "DFKai-SB", "KaiTi", "Noto Serif SC", "Noto Serif CJK SC", serif;
+    --nsfw-font-title: "__NSFW_WenKai__", "LXGW WenKai Screen", "LXGW WenKai", "LXGW WenKai TC", "Kaiti SC", "STKaiti", "KaiTi", serif;
 }
 
 .nsfw-root[data-nsfw-font="notoserif"] {
-    --nsfw-font-ui: "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
-    --nsfw-font-title: "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
+    --nsfw-font-ui: "__NSFW_NotoSerif__", "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+    --nsfw-font-title: "__NSFW_NotoSerif__", "Noto Serif SC", "Source Han Serif SC", "Noto Serif CJK SC", "Songti SC", "STSong", serif;
 }
 
 .nsfw-root[data-nsfw-font="xiaowei"] {
-    --nsfw-font-ui: "Noto Serif SC", "Noto Serif CJK SC", "LXGW WenKai Screen", "Songti SC", serif;
-    --nsfw-font-title: "ZCOOL XiaoWei", "LXGW WenKai Screen", "Noto Serif SC", "Noto Serif CJK SC", serif;
+    --nsfw-font-ui: "__NSFW_NotoSerif__", "__NSFW_WenKai__", "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", serif;
+    --nsfw-font-title: "__NSFW_XiaoWei__", "ZCOOL XiaoWei", "__NSFW_WenKai__", "Noto Serif SC", "Noto Serif CJK SC", serif;
 }
 
 .nsfw-root[data-nsfw-font="mincho"] {
-    --nsfw-font-ui: "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif SC", "Noto Serif CJK SC", serif;
-    --nsfw-font-title: "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Noto Serif SC", serif;
+    --nsfw-font-ui: "__NSFW_Mincho__", "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", "__NSFW_NotoSerif__", "Noto Serif SC", serif;
+    --nsfw-font-title: "__NSFW_Mincho__", "Shippori Mincho", "Noto Serif CJK JP", "Hiragino Mincho ProN", "__NSFW_NotoSerif__", serif;
 }
 
 .nsfw-root[data-nsfw-font="yuanrun"] {
-    --nsfw-font-ui: "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
-    --nsfw-font-title: "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", sans-serif;
+    --nsfw-font-ui: "__NSFW_Rounded__", "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+    --nsfw-font-title: "__NSFW_Rounded__", "M PLUS Rounded 1c", "YouYuan", "HarmonyOS Sans SC", "MiSans", "PingFang SC", sans-serif;
+}
+
+.nsfw-root[data-nsfw-font="custom"] {
+    --nsfw-font-ui: "__NSFW_Custom__", "__NSFW_WenKai__", "LXGW WenKai Screen", "Noto Serif SC", serif;
+    --nsfw-font-title: "__NSFW_Custom__", "__NSFW_WenKai__", "LXGW WenKai Screen", "Noto Serif SC", serif;
 }
 
 .nsfw-root,
@@ -96,12 +101,25 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     overflow: hidden;
 }
 
-.nsfw-root,
-.nsfw-root button,
-.nsfw-root input,
-.nsfw-root select,
-.nsfw-root textarea {
+/* 强穿透高优先级规则：压过酒馆全局主题与手机浏览器默认字体覆盖，同时保护 FontAwesome 图标 */
+html body #nsfw_gen_panel,
+html body #nsfw_gen_panel *:not(.fa):not(.fa-solid):not([class*="fa-"]),
+html body #nsfw_gen_studio_dialog,
+html body #nsfw_gen_studio_dialog *:not(.fa):not(.fa-solid):not([class*="fa-"]),
+html body #nsfw_tendency_dialog,
+html body #nsfw_tendency_dialog *:not(.fa):not(.fa-solid):not([class*="fa-"]) {
     font-family: var(--nsfw-font-ui) !important;
+}
+
+html body #nsfw_gen_panel .oui-hero-name,
+html body #nsfw_gen_panel .oui-card-title,
+html body #nsfw_gen_panel .nsfw-step-title,
+html body #nsfw_gen_studio_dialog .oui-hero-name,
+html body #nsfw_gen_studio_dialog .oui-card-title,
+html body #nsfw_gen_studio_dialog .nsfw-step-title,
+html body #nsfw_gen_studio_dialog .nsfw-studio-brand,
+html body #nsfw_tendency_dialog .nsfw-sheet-title {
+    font-family: var(--nsfw-font-title) !important;
 }
 
 .nsfw-root {
@@ -158,6 +176,13 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     flex-shrink: 0;
 }
 
+.nsfw-font-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
 .nsfw-font-select {
     background: var(--nsfw-surface);
     color: var(--nsfw-ink-soft);
@@ -166,17 +191,16 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     padding: 4px 10px;
     min-height: 32px;
     font-size: 12.5px;
-    max-width: 158px;
+    max-width: 162px;
     min-width: 0;
     cursor: pointer;
     text-overflow: ellipsis;
 }
 
-/* ── 滚动容器与底部渐隐下拉引导 (Scrollability Affordance Fade) ── */
+/* ── 主滚动区与纯净底部淡出效果（无任何多余文字浮签） ── */
 .nsfw-drawer-scroll-shell,
 .nsfw-sidebar-scroll-shell,
 .nsfw-stage-panels-wrap,
-.oui-prose-wrap,
 .nsfw-original-wrap {
     position: relative;
     min-width: 0;
@@ -200,11 +224,11 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     flex-direction: column;
     gap: 10px;
     padding-right: 2px;
-    padding-bottom: 14px;
+    padding-bottom: 16px;
     overscroll-behavior: contain;
 }
 
-/* 细窄精致滚动条，避免粗重灰条破坏私房手札质感 */
+/* 细窄精致滚动条 */
 .nsfw-root * {
     scrollbar-width: thin;
     scrollbar-color: var(--nsfw-border) transparent;
@@ -224,51 +248,20 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     border-radius: 999px;
 }
 
-/* 当下方还有内容时，对内容底部施加柔和渐隐遮罩 */
+/* 当下方还有未露出的内容时，仅对主滚动区边缘施加柔和淡出效果 */
 .nsfw-fade-scroller.has-more-bottom {
-    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 38px), transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 38px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 42px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 42px), transparent 100%);
 }
 
 .nsfw-fade-scroller.has-more-top.has-more-bottom {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 38px), transparent 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 38px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 42px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 calc(100% - 42px), transparent 100%);
 }
 
 .nsfw-fade-scroller.has-more-top:not(.has-more-bottom) {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 100%);
-}
-
-/* 渐隐边缘极简呼吸下拉微光提示（贴底不挡上方卡片按钮，滚到底自动消隐） */
-.nsfw-fade-cue {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 22px;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.22s ease;
-    z-index: 3;
-}
-
-.nsfw-fade-cue > span {
-    font-size: 10.5px;
-    line-height: 1;
-    letter-spacing: 0.04em;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--nsfw-bg) 86%, transparent);
-    color: var(--nsfw-gold);
-    opacity: 0.88;
-}
-
-.is-scrollable-more > .nsfw-fade-cue {
-    opacity: 1;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 16px, #000 100%);
 }
 
 /* ── 底部常驻动作坞：确保按钮永远在插件框底部可见，绝不被隐藏 ── */
@@ -442,6 +435,154 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     margin: 0;
     border: none;
     font-size: 16px;
+}
+
+/* ── 全书人物 vs 世界观智能分拣与一键批量续写面板 ── */
+.nsfw-scan-box {
+    background: var(--nsfw-bg);
+    border: 1px solid var(--nsfw-border-strong);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.nsfw-scan-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-scan-summary {
+    font-size: 13px;
+    color: var(--nsfw-ink);
+    min-width: 0;
+}
+
+.nsfw-scan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 195px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 2px;
+}
+
+.nsfw-scan-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px 8px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    min-width: 0;
+}
+
+.nsfw-scan-row.is-checked {
+    border-color: var(--nsfw-border-strong);
+    background: var(--nsfw-accent-soft);
+}
+
+.nsfw-scan-row.is-world {
+    opacity: 0.84;
+}
+
+.nsfw-scan-check-wrap,
+.nsfw-scan-row.is-world > .nsfw-scan-name {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1 1 150px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.nsfw-scan-check-wrap input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--nsfw-accent);
+    flex-shrink: 0;
+}
+
+.nsfw-scan-name {
+    flex: 1 1 0%;
+    min-width: 0;
+    color: var(--nsfw-ink);
+    font-size: 13.5px;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.nsfw-scan-name[data-name-tier="mid"] {
+    font-size: 12.6px;
+}
+
+.nsfw-scan-name[data-name-tier="long"],
+.nsfw-scan-name[data-name-tier="xlong"] {
+    font-size: 11.8px;
+}
+
+.nsfw-scan-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.nsfw-scan-tag,
+.nsfw-scan-world-tag,
+.nsfw-scan-prog {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.nsfw-scan-tag {
+    background: var(--nsfw-gold-soft);
+    color: var(--nsfw-gold);
+}
+
+.nsfw-scan-world-tag {
+    background: var(--nsfw-bg-elev);
+    color: var(--nsfw-muted);
+    border: 1px solid var(--nsfw-border);
+}
+
+.nsfw-scan-prog {
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+}
+
+.nsfw-scan-prog[data-prog-state="running"] {
+    background: var(--nsfw-accent);
+    color: var(--nsfw-accent-ink);
+}
+
+.nsfw-scan-prog[data-prog-state="done"] {
+    background: rgba(123, 196, 154, 0.18);
+    color: var(--nsfw-ok);
+}
+
+.nsfw-scan-prog[data-prog-state="error"] {
+    background: rgba(224, 108, 117, 0.18);
+    color: var(--nsfw-danger);
+}
+
+.nsfw-scan-actions {
+    display: flex;
+    gap: 8px;
 }
 
 /* ── 常规表单输入 ───────────────────────────── */
@@ -1402,20 +1543,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
     color: var(--nsfw-gold);
 }
 
-/* 单张卡片正文限高 + 底部淡出渐隐下拉，确保卡片底部的调色按钮永远露在屏内 */
-.oui-prose-wrap:not(.is-expanded) > .oui-prose {
-    max-height: 196px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-right: 4px;
-    padding-bottom: 14px;
-    overscroll-behavior: contain;
-}
-
-.oui-prose-wrap.is-expanded > .nsfw-fade-cue {
-    display: none !important;
-}
-
 .oui-prose {
     font-size: 14.6px;
     line-height: 1.84;
@@ -1839,10 +1966,6 @@ body:has(dialog.nsfw-studio-dialog[open]) {
 
     .oui-card {
         padding: 12px 13px;
-    }
-
-    .oui-prose-wrap:not(.is-expanded) > .oui-prose {
-        max-height: 175px;
     }
 
     .oui-prose {

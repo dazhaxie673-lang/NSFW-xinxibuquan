@@ -90,6 +90,12 @@ export const FONT_PRESETS = [
         tag: '软糯清晰',
         desc: '笔画末端圆润柔和无棱角，在手机小屏上格外清晰软糯。',
     },
+    {
+        id: 'custom',
+        label: '手机本地字体',
+        tag: '导入 .ttf/.woff2',
+        desc: '直接选用你从手机里导入的字体文件，离线也能 100% 强制生效。',
+    },
 ];
 
 export const DEFAULT_INTIMATE_TRIGGER_KEYS = [

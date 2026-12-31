@@ -24,25 +24,24 @@ export const LORE_PROMPT_SPEC = {
         Dossier: {
             name: 'Dossier',
             props: 'name: string, whisper: string, children: Component[]',
-            description: '角色第一人称自述根节点。name 为角色名；whisper 为一句极具活人感与暧昧张力的角色私下独白（15-35字，用角色自己的嘴说，不要鸡汤金句）；children 在全篇复写模式下依次放 2-4 个日常生平 BioSection 与各个所选 BodyPartCard，在续写模式下只放各个所选 BodyPartCard。',
+            description: '角色第一人称私密自述根节点。name 为角色名；whisper 为一句带着角色强烈个人脾气、自评态度与情欲张力的私下真话（15-38字，自卑者带怯意自嘲，保守者带羞恼嘴硬，放浪者带挑衅钩子，绝不要空洞文艺金句）；children 在全篇复写模式下依次放 2-4 个日常生平 BioSection 与各个所选 BodyPartCard，在续写模式下只放各个所选 BodyPartCard。',
         },
         BioSection: {
             name: 'BioSection',
             props: 'sectionId: string, heading: string, prose: string',
-            description: '（仅全篇复写模式输出）角色日常基础设定的第一人称 Markdown 小节，如 heading="我是谁"、"我的模样与平日穿戴"、"我的脾气与过日子的方式"。prose 用生动自然的「我」口吻把原条目里的全部事实、背景、关系揉碎讲出来，零事实遗漏，段落间用 \\n\\n。',
+            description: '（仅全篇复写模式输出）角色日常基础设定的第一人称 Markdown 小节，如 heading="我是谁"、"我眼里的自己与平日穿戴"、"我的脾气与过日子的方式"。prose 必须带着角色自己的主观好恶、偏见与说话腔调把原条目全部事实揉碎讲出来（零事实遗漏，绝不写成冷冰冰的履历表，段落间用 \\n\\n）。',
         },
         BodyPartCard: {
             name: 'BodyPartCard',
             props: 'partId: string, partName: string, tease: string, prose: string',
-            description: '身体部位或情事切面的第一人称私密自述卡片。partId 对应所选部位 ID（如 neck_collar, calves_feet, breasts_nipples，自定义部位用 custom_1 等）；partName 为部位名称（如"脖颈与锁骨"、"小腿与足部"）；tease 为一句点睛的身体小秘密或触碰反应短句（12-26字）；prose 为角色以「我」口吻直白、色气、带活人脾气写出的细腻自述正文（分段用 \\n\\n）。',
+            description: '身体部位或情事切面的第一人称私密自述卡片。partId 对应部位 ID；partName 为部位名称；tease 为一句带角色主观态度（嫌弃/害臊/嘴硬/得意）的私密吐槽或软肋短句（12-28字）；prose 必须同时做到【强烈主观自评特点 + 满格直白色气 + 真人讲话腔调】，严禁写成把“她”换成“我”的客观体检报告（分段用 \\n\\n）。',
         },
     },
     examples: [
-        `root = Dossier("沈青芜", "替人搭了九年脉，偏偏你指尖一碰我脚踝，我自己倒先乱了气息。", [sec_who, sec_look, part_neck_collar, part_calves_feet])
-sec_who = BioSection("who", "我是谁", "我叫沈青芜，今年二十六，在临安城南守着叔父留下的这间济世堂……")
-sec_look = BioSection("look", "我的模样与平日穿戴", "我个子偏瘦高，常年穿半旧的鸦青窄袖布衫，头发就拿一根乌木簪挽紧……")
-part_neck_collar = BodyPartCard("neck_collar", "脖颈与锁骨", "领口常年扣到最顶一颗，后颈偏偏一吹气就软", "我平日坐堂看诊，衣领从来都扣得严严实实，连锁骨窝都不爱露给外人瞧……")
-part_calves_feet = BodyPartCard("calves_feet", "小腿与足部", "白日里裹在素白软袜里端庄得很，足心一挠就蜷趾踢人", "我那双脚常年收在素白棉袜和青布鞋里，见不得光似的，脚背瘦得能看清淡青血管，脚趾头却圆润透着点淡粉……")`,
+        `root = Dossier("洛琪希", "这副不管过多少年都像没长开的矮小身子有什么好看的……你非要掀开斗篷摸，至少先把灯调暗一点。", [sec_who, part_breasts_nipples, part_vulva_scent])
+sec_who = BioSection("who", "我是谁", "我叫洛琪希·米格路迪亚，是个四处漂泊的水圣级魔术师。虽然在同族里我已经算彻底成年、独立在外闯荡好些年头了，可一到人类城镇里，总有人拿打量半大孩子的眼神看我——没办法，谁让我只有一米四五，灰袍子一罩连点大人的威严都撑不起来。")
+part_breasts_nipples = BodyPartCard("breasts_nipples", "胸乳与乳尖", "平平淡淡一小团我自己都懒得多看，偏偏被他揉得发硬发胀", "老实讲，我对自己胸前这两团实在没什么好炫耀的，跟酒馆里那些胸襟鼓鼓囊囊的人类姑娘比起来简直寒酸得可怜，平时裹在灰袍底下连点起伏都瞧不见，我自己洗澡时低头看着都叹气。\\n\\n所以我一直想不通他干嘛总像没摸够似的把手伸进我衣摆里——他手掌那么宽，一把就能把整团软肉连着浅粉乳晕严严实实拢进掌心里揉。每次被他带着薄茧的指腹夹住那颗小小乳尖又捻又扯、甚至低头张嘴重重吸进舌尖顶弄时，那儿就会充血硬得又酸又疼，连带着我小腹底下都跟着一阵阵发紧漏水，臊得我只想拿麻花辫遮住脸，怀疑他是不是故意逗我出丑。")
+part_vulva_scent = BodyPartCard("vulva_scent", "私处形貌与体香", "明明嘴上还端着老师的体面，底下却湿得连亵裤都黏在腿根", "这种羞死人的地方本来打死我都不想细说的……因为个子小，我腿心那处生得也窄小紧贴，毛发细软得只有浅浅一撮，平时赶路出汗我都必用洁净魔术清理得干干净净，半点异味都不许有。\\n\\n最让我抬不起头的是我这具身子在喜欢的人跟前实在太没出息——他才把我抱到腿上亲了亲脖子，我底下两瓣软肉就开始发烫充血，滚烫滑腻的水液止不住地往外冒，把棉布亵裤濡湿成黏糊糊的一片贴在腿根。每次被他当面扯下湿透拉丝的亵裤细看，我都羞得死死闭着眼脚趾蜷紧，恨不得找条地缝钻进去。")`,
     ],
     additionalRules: [
         '字符串内的段落换行一律用转义的 \\n\\n，严禁在双引号字符串内直接按物理回车断行。',
