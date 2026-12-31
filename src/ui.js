@@ -885,7 +885,7 @@ function buildTendencyDialogHtml() {
                 id="nsfw_tendency_modal_ta"
                 class="nsfw-textarea"
                 rows="3"
-                placeholder="例如：对自己身材有点自卑不敢开灯看，嘴上保守害羞总爱找借口，但后颈和足心极其敏感易湿……"
+                placeholder="例如：平时对自己身材有点自卑总爱遮着，嘴上保守害羞，其实夜里做春梦或自己偷偷试探时后颈和足心极其敏感易湿……"
             ></textarea>
             <div class="nsfw-sheet-actions">
                 <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">不设限，按角色原性格写</button>

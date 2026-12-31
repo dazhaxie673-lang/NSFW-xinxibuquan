@@ -6,7 +6,7 @@
     "js": "index.js",
     "css": "a24.css",
     "author": "dazhaxie673-lang",
-    "version": "2.2.0",
-    "description": "自动扫描全书分辨人物与世界观条目并支持一键批量续写；强主观自我评价滤镜与满格直白色气一步到位的第一人称 Markdown 自述；内置抗手机系统字体劫持引擎与本地字体导入。",
+    "version": "2.3.0",
+    "description": "严守角色感情履历边界（未明确写有伴侣前绝不捏造共同性经历，聚焦贴身体感、自我试探与春梦假想）；全书人物智能分拣与一键批量续写；强主观自评滤镜与满格色气第一人称 MD 自述。",
     "homePage": "https://github.com/dazhaxie673-lang/NSFW-xinxibuquan"
 }
