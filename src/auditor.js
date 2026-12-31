@@ -1,5 +1,5 @@
 /**
- * 原文与新稿对比视图（精简纯净版：已彻底移除一切生硬的流派预设标签与冰冷评分表）。
+ * 原文对比视图 & 成稿「去古风串味 / 去AI八股 / 伴侣边界」实时体检雷达 (v2.4)
  */
 
 import { diffLines, diffWordsWithSpace } from './vendor/openui-runtime.js';
@@ -11,10 +11,134 @@ function escapeHtml(text) {
         .replace(/>/g, '&gt;');
 }
 
+const ARCHAIC_EROTIC_TOKENS = [
+    '亵裤', '小衣', '肚兜', '罗裙', '卧榻', '榻上', '铜镜',
+    '男女之事', '未经人事', '云雨', '巫山', '床第',
+    '花唇', '花心', '花径', '花核', '春水', '玉液', '琼浆',
+    '茱萸', '菊穴', '甬道', '物什', '甚是', '偏生', '羞煞', '那厮', '一炷香',
+];
+
+const AI_CLICHE_PATTERNS = [
+    { label: '不是…而是…', re: /不是[^，。；\n]{1,16}而是/ },
+    { label: '与其说…不如说…', re: /与其说[^，。；\n]{1,16}不如说/ },
+    { label: '嘴角勾起', re: /嘴角勾起/ },
+    { label: '眼底闪过一丝', re: /眼底闪过一丝/ },
+    { label: '泛起涟漪', re: /石子投入|泛起(?:层层)?涟漪/ },
+    { label: '空气/时间凝固', re: /(?:空气|时间)仿佛(?:凝固|静止)/ },
+    { label: '身体比大脑先一步', re: /身体比大脑先一步/ },
+    { label: '指节泛白', re: /指节泛白/ },
+    { label: '喉结滚动', re: /喉结(?:微)?滚/ },
+    { label: '眸色暗沉', re: /眸色(?:一沉|暗沉)/ },
+    { label: '几不可察', re: /几不可察/ },
+    { label: '不容置疑', re: /不容置疑/ },
+    { label: '小兽比喻', re: /(?:像|宛如|如同)[^，。；\n]{0,6}小兽/ },
+    { label: '防线崩塌/溃不成军', re: /防线崩塌|溃不成军|理智断了弦/ },
+    { label: '恰到好处/艺术品', re: /恰到好处|宛如艺术品/ },
+    { label: '生硬医学/激素词', re: /阴道分泌物|生殖器官|多巴胺|荷尔蒙|肾上腺素/ },
+];
+
+const PARTNER_LEAK_TOKENS = [
+    '被他', '他的手', '他的舌', '他的指', '他的唇', '他的肉棒', '他的鸡巴', '求他', '和他做', '每次他',
+];
+
 /**
- * 渲染干净直观的原文对比视图：
- * - 续写模式：顶部展示保留不动的原条目上文，下方高亮本次新增或修改的部位小节；
- * - 全篇复写模式：对比原第三人称/旧格式条目与新第一人称 Markdown 自述。
+ * 毫秒级本地扫描成稿中是否混入了时代错位的古风艳词、AI 八股陈词或越界捏造的「他」
+ */
+export function auditProseHygiene(text = '', {
+    allowArchaic = false,
+    hasExplicitPartner = false,
+    entryBaseText = '',
+} = {}) {
+    const sample = String(text ?? '').trim();
+    if (!sample) {
+        return { clean: true, totalHits: 0, archaicHits: [], clicheHits: [], partnerHits: [], allHits: [], summaryForPrompt: '' };
+    }
+
+    const sourceCanon = String(entryBaseText ?? '');
+    const archaicHits = [];
+    if (!allowArchaic) {
+        for (const token of ARCHAIC_EROTIC_TOKENS) {
+            if (sample.includes(token) && !sourceCanon.includes(token)) {
+                archaicHits.push(token);
+            }
+        }
+    }
+
+    const clicheHits = [];
+    for (const item of AI_CLICHE_PATTERNS) {
+        if (item.re.test(sample)) {
+            clicheHits.push(item.label);
+        }
+    }
+
+    const partnerHits = [];
+    if (!hasExplicitPartner) {
+        for (const token of PARTNER_LEAK_TOKENS) {
+            if (sample.includes(token)) {
+                partnerHits.push(token);
+            }
+        }
+    }
+
+    const allHits = [...archaicHits, ...clicheHits, ...partnerHits];
+    const summaryLines = [];
+    if (archaicHits.length > 0) {
+        summaryLines.push(`- 混入了时代错位的古风/旧话本词：${archaicHits.join('、')}`);
+    }
+    if (clicheHits.length > 0) {
+        summaryLines.push(`- 混入了 AI 网文八股或医学套词：${clicheHits.join('、')}`);
+    }
+    if (partnerHits.length > 0) {
+        summaryLines.push(`- 原设未写明伴侣却出现了疑似既定伴侣字眼：${partnerHits.join('、')}`);
+    }
+
+    return {
+        clean: allHits.length === 0,
+        totalHits: allHits.length,
+        archaicHits,
+        clicheHits,
+        partnerHits,
+        allHits,
+        summaryForPrompt: summaryLines.join('\n'),
+    };
+}
+
+/**
+ * 渲染成稿顶部的轻量文风体检与一键改风/洗稿操作条
+ */
+export function renderHygieneStripHtml(audit, { interactive = true } = {}) {
+    if (!audit) return '';
+
+    if (audit.clean) {
+        return `
+        <div class="oui-hygiene-bar is-clean">
+            <span class="oui-hygiene-status">✓ 时代用词干净 · 零八股零串味</span>
+            ${interactive ? `
+            <div class="oui-hygiene-actions">
+                <button type="button" class="oui-hygiene-btn" data-action="restyle-current-draft" title="保留全部部位与事实，按当前选定的文风重新润色整篇语感">按当前文风改写</button>
+            </div>` : ''}
+        </div>`;
+    }
+
+    const previewChips = audit.allHits.slice(0, 5).map(w => `<span class="oui-hit-tag">${escapeHtml(w)}</span>`).join('');
+    const more = audit.allHits.length > 5 ? `<span class="oui-hit-more">+${audit.allHits.length - 5}</span>` : '';
+
+    return `
+    <div class="oui-hygiene-bar is-warn">
+        <div class="oui-hygiene-findings">
+            <span class="oui-hygiene-warn-label">检出 ${audit.totalHits} 处串味/八股：</span>
+            ${previewChips}${more}
+        </div>
+        ${interactive ? `
+        <div class="oui-hygiene-actions">
+            <button type="button" class="oui-hygiene-btn is-fix" data-action="polish-hygiene-now">一键洗去古风/AI味</button>
+            <button type="button" class="oui-hygiene-btn" data-action="restyle-current-draft">按当前文风改写</button>
+        </div>` : ''}
+    </div>`;
+}
+
+/**
+ * 渲染干净直观的原文对比视图
  */
 export function renderDiffViewHtml({
     baseText = '',

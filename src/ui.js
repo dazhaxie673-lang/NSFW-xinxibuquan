@@ -45,8 +45,10 @@ import {
     buildComposedPrompt,
     buildDirectorRefineMessages,
     buildFinalMessages,
+    buildHygienePolishMessages,
     buildModulePatchMessages,
     buildSandboxSimMessages,
+    buildStyleRestyleMessages,
     buildWholeBookScanMessages,
     parseCustomPartNames,
     parseEntryOutput,
@@ -54,7 +56,21 @@ import {
     resolveTargetSubject,
     snapshotCharacter,
 } from './prompt.js';
-import { renderDiffViewHtml } from './auditor.js';
+import {
+    BUILTIN_PROSE_STYLES,
+    BUILTIN_PROSE_STYLE_INDEX,
+    PROSE_STYLE_GROUPS,
+    PROSE_STYLE_MODES,
+    SENSORY_FOCUS_TAGS,
+    SENSORY_TAG_INDEX,
+    extractStylesFromAirpPresetJson,
+    resolveActiveProseStyle,
+} from './prose-styles.js';
+import {
+    auditProseHygiene,
+    renderDiffViewHtml,
+    renderHygieneStripHtml,
+} from './auditor.js';
 import {
     buildStandaloneCharacterWorldBookData,
     getWorldBook,
@@ -83,6 +99,7 @@ const STYLE_ID = 'nsfw-gen-inline-style';
 const STUDIO_ID = 'nsfw_gen_studio_dialog';
 const TENDENCY_DIALOG_ID = 'nsfw_tendency_dialog';
 const CUSTOM_FONT_INPUT_ID = 'nsfw_custom_font_file_input';
+const AIRP_PRESET_INPUT_ID = 'nsfw_airp_preset_file_input';
 
 const SIM_ACTIONS = [
     '从背后贴近，温热鼻息拂过她的后颈与耳廓，手指轻轻拢住手腕',
@@ -189,6 +206,22 @@ function sanitizeLoadedConfig(raw) {
     if (!REWRITE_MODES.some(m => m.id === cfg.rewriteMode)) {
         cfg.rewriteMode = 'auto';
     }
+    if (!PROSE_STYLE_MODES.some(m => m.id === cfg.proseStyleMode)) {
+        cfg.proseStyleMode = 'universal';
+    }
+    cfg.importedStyles = Array.isArray(cfg.importedStyles)
+        ? cfg.importedStyles.filter(s => s && typeof s.id === 'string' && typeof s.label === 'string' && typeof s.prompt === 'string').slice(0, 120)
+        : [];
+    const hasStyleId = BUILTIN_PROSE_STYLE_INDEX.has(cfg.proseStyleId)
+        || cfg.importedStyles.some(s => s.id === cfg.proseStyleId);
+    if (!hasStyleId) {
+        cfg.proseStyleId = 'modern_daily';
+    }
+    cfg.customProseStyle = String(cfg.customProseStyle ?? '');
+    cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
+        ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
+        : [];
+
     if (!WRITE_MODES.some(m => m.id === cfg.writeMode)) {
         cfg.writeMode = 'smart_entry';
     }
@@ -242,6 +275,24 @@ function currentSubject() {
         activeCard: snapshotCharacter(),
         linkActiveCard: Boolean(state.config.linkActiveCard),
         rewriteMode: state.config.rewriteMode || 'auto',
+    });
+}
+
+function currentStyleConfig() {
+    return {
+        proseStyleMode: state.config.proseStyleMode || 'universal',
+        proseStyleId: state.config.proseStyleId || 'modern_daily',
+        customProseStyle: state.config.customProseStyle || '',
+        importedStyles: state.config.importedStyles || [],
+    };
+}
+
+function currentResolvedStyle(subject = null) {
+    const sub = subject ?? currentSubject();
+    return resolveActiveProseStyle({
+        ...currentStyleConfig(),
+        entryText: sub.combinedCanon || state.entryBaseText || state.entryContent || '',
+        entryLabel: sub.entryLabel || sub.name || '',
     });
 }
 
@@ -475,6 +526,99 @@ function renderBookScanPanel() {
     scheduleFadeRefresh();
 }
 
+function buildProseStyleSelectOptionsHtml() {
+    const imported = Array.isArray(state.config.importedStyles) ? state.config.importedStyles : [];
+    const allStyles = [...BUILTIN_PROSE_STYLES, ...imported];
+
+    return PROSE_STYLE_GROUPS.map(grp => {
+        const items = allStyles.filter(s => s.group === grp.id);
+        if (items.length === 0) return '';
+        const opts = items.map(s => {
+            const tagTail = s.tag ? ` · ${s.tag}` : '';
+            return `<option value="${escapeAttr(s.id)}">${escapeHtml(s.label)}${escapeHtml(tagTail)}</option>`;
+        }).join('');
+        return `<optgroup label="${escapeAttr(grp.label)}">${opts}</optgroup>`;
+    }).filter(Boolean).join('');
+}
+
+function buildProseStyleCardHtml() {
+    const modeButtons = PROSE_STYLE_MODES.map(m => `
+        <button
+            type="button"
+            role="radio"
+            class="nsfw-style-mode-btn"
+            data-style-mode="${m.id}"
+            aria-checked="${m.id === 'universal'}"
+        >${escapeHtml(m.label)}</button>
+    `).join('');
+
+    return `
+    <!-- 第二步：整体写作文风（默认通用现代白话 / 让模型自选 / 选择其他含专属古风区与 AIRP 预设导入） -->
+    <section class="nsfw-step-card">
+        <div class="nsfw-step-head">
+            <span class="nsfw-step-num">2</span>
+            <span class="nsfw-step-title">整体写作文风</span>
+            <div class="nsfw-head-actions">
+                <button type="button" class="nsfw-text-btn" data-action="restyle-current-draft" data-role="quick-restyle-btn" title="保留已有部位与事实，直接按当前文风改写整篇" hidden>按此文风改写当前稿</button>
+            </div>
+        </div>
+
+        <div class="nsfw-style-mode-bar" role="radiogroup" aria-label="文风选择模式">
+            ${modeButtons}
+        </div>
+
+        <div class="nsfw-help-note nsfw-style-mode-desc" data-role="style-mode-desc">
+            现代自然白话 · 自动校准时代用词，100% 杜绝无脑古风串味
+        </div>
+
+        <div class="nsfw-style-picker-box" data-role="style-picker-box" hidden>
+            <div class="nsfw-field-row">
+                <span class="nsfw-field-label">选文风</span>
+                <div class="nsfw-adaptive-select-wrap">
+                    <div class="nsfw-adaptive-select-display">
+                        <span class="nsfw-adaptive-select-text" data-role="style-display-text" data-name-tier="short">现代都市生活流</span>
+                        <span class="nsfw-select-caret" aria-hidden="true">▾</span>
+                    </div>
+                    <select class="nsfw-native-select-overlay" data-bind="proseStyleId" aria-label="选择具体文风">
+                        ${buildProseStyleSelectOptionsHtml()}
+                    </select>
+                </div>
+            </div>
+
+            <div class="nsfw-style-preset-bar">
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="import-airp-preset" title="选择任意酒馆 OpenAI 预设 .json（如 TRANS-AM / 双人成行 / 咩咩等），自动提取里面的文风条目">
+                    导入酒馆预设文风 (.json)
+                </button>
+                <button type="button" class="nsfw-text-btn" data-action="clear-imported-styles" data-role="clear-imported-styles-btn" hidden>
+                    清空已导入
+                </button>
+            </div>
+
+            <div class="nsfw-custom-style-wrap" data-role="custom-style-wrap" hidden>
+                <textarea
+                    class="nsfw-textarea"
+                    rows="3"
+                    data-bind="customProseStyle"
+                    placeholder="手写你想要的作家/文风要求，或直接粘贴任意酒馆 AIRP 预设里的文风段落…"
+                ></textarea>
+            </div>
+        </div>
+    </section>`;
+}
+
+function buildSensoryTagsHtml() {
+    const chips = SENSORY_FOCUS_TAGS.map(t => `
+        <button type="button" class="nsfw-sensory-pill" data-sensory-toggle="${t.id}" aria-pressed="false">
+            ${escapeHtml(t.label)}
+        </button>
+    `).join('');
+    return `
+    <div class="nsfw-sensory-block">
+        <span class="nsfw-sensory-label">AIRP 细节加料（可多选）：</span>
+        <div class="nsfw-sensory-wrap">${chips}</div>
+    </div>`;
+}
+
 function buildSetupStepsHtml(scope) {
     const rewriteOpts = REWRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
     const writeOpts = WRITE_MODES.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
@@ -540,10 +684,12 @@ function buildSetupStepsHtml(scope) {
         </div>
     </section>
 
-    <!-- 第二步：本次倾向 -->
+    ${buildProseStyleCardHtml()}
+
+    <!-- 第三步：本次倾向与感官特写 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
-            <span class="nsfw-step-num">2</span>
+            <span class="nsfw-step-num">3</span>
             <span class="nsfw-step-title">本次倾向</span>
             <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
         </div>
@@ -551,14 +697,15 @@ function buildSetupStepsHtml(scope) {
             class="nsfw-textarea nsfw-tendency-ta"
             data-bind="tendency"
             rows="2"
-            placeholder="写下这次想看的个人特点、反差或性癖（例如：对自己身材有点自卑总爱遮着，嘴上保守害羞，其实底下特别敏感易湿……）"
+            placeholder="写下这次想看的个人特点、反差或性癖（例如：平时对自己身材有点自卑总爱遮着，嘴上保守害羞，其实底下特别敏感易湿……）"
         ></textarea>
+        ${buildSensoryTagsHtml()}
     </section>
 
-    <!-- 第三步：细腻身体部位 -->
+    <!-- 第四步：细腻身体部位 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
-            <span class="nsfw-step-num">3</span>
+            <span class="nsfw-step-num">4</span>
             <span class="nsfw-step-title">要写的身体部位</span>
             <div class="nsfw-head-actions">
                 <span class="nsfw-count-tag" data-role="part-count">已选 5 处</span>
@@ -576,7 +723,7 @@ function buildSetupStepsHtml(scope) {
                 type="text"
                 class="nsfw-input"
                 data-bind="customParts"
-                placeholder="+ 补充其他具体部位（如：足弓、腰窝旧疤、狐尾… 顿号分隔）"
+                placeholder="+ 补充其他具体部位（如：足弓、丝袜勒痕、腰窝… 顿号分隔）"
                 aria-label="自由补充其他身体部位"
             />
         </div>
@@ -623,7 +770,7 @@ function buildSetupStepsHtml(scope) {
 
                 <label class="nsfw-stack-field">
                     <span class="nsfw-field-label">接口地址 (Base URL)</span>
-                    <input type="url" class="nsfw-input" data-bind="baseURL" placeholder="https://api.openai.com/v1" />
+                    <input type="url" class="nsfw-input" data-bind="baseURL" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="https://api.openai.com/v1" />
                 </label>
 
                 <label class="nsfw-stack-field">
@@ -634,7 +781,7 @@ function buildSetupStepsHtml(scope) {
                 <div class="nsfw-stack-field">
                     <span class="nsfw-field-label">模型名称</span>
                     <div class="nsfw-inline-row">
-                        <input type="text" class="nsfw-input" data-bind="model" list="nsfw_model_datalist" placeholder="填写或拉取模型 ID" />
+                        <input type="text" class="nsfw-input" data-bind="model" list="nsfw_model_datalist" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="填写或拉取模型 ID" />
                         <button type="button" class="nsfw-chip-btn" data-action="fetch-models">拉取</button>
                         <button type="button" class="nsfw-chip-btn" data-action="ping-api">测速</button>
                     </div>
@@ -674,10 +821,10 @@ function buildSetupStepsHtml(scope) {
                 <summary>底层文风与主观活人感系统提示词</summary>
                 <div class="nsfw-sub-body">
                     <div class="nsfw-between-row">
-                        <span class="nsfw-help-note">控制主观自评特点、活人说话腔与满格色气规范（留空即用内置规范）</span>
+                        <span class="nsfw-help-note">控制主观自评特点、去古风校准与满格色气规范（留空即用内置 AIRP 规范）</span>
                         <button type="button" class="nsfw-text-btn" data-action="fill-default-sys">填入默认模板</button>
                     </div>
-                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置主观自评滤镜 + 去人机味 + 满格色气规范"></textarea>
+                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置 AIRP 时代用词校准 + 主观自评滤镜 + 满格色气规范"></textarea>
                 </div>
             </details>
         </div>
@@ -690,6 +837,7 @@ function buildMoreMenuHtml() {
         <summary class="nsfw-btn nsfw-btn-ghost nsfw-more-trigger" aria-label="更多操作">更多</summary>
         <div class="nsfw-more-popover">
             <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制 Markdown 全文</button>
+            <button type="button" class="nsfw-menu-item" data-action="restyle-current-draft">按当前所选文风改写整篇</button>
             <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
             <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
             <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
@@ -777,6 +925,7 @@ function buildInlinePanelHtml() {
     <div id="nsfw_gen_panel" class="inline-drawer nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai">
         <datalist id="nsfw_model_datalist"></datalist>
         <input type="file" id="${CUSTOM_FONT_INPUT_ID}" accept=".ttf,.otf,.woff,.woff2,.ttc" hidden />
+        <input type="file" id="${AIRP_PRESET_INPUT_ID}" accept=".json,application/json" hidden />
         <div class="inline-drawer-toggle inline-drawer-header nsfw-drawer-header">
             <b>私密自述补全</b>
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
@@ -911,6 +1060,80 @@ function syncAdaptiveSelectDisplays() {
         el.textContent = entryText;
         el.dataset.nameTier = entryTier;
     }
+
+    const styleSelect = $('[data-bind="proseStyleId"]');
+    const styleText = styleSelect?.selectedOptions?.[0]?.textContent?.trim() || '现代都市生活流';
+    const styleTier = getBoxTextTier(styleText);
+    for (const el of $$('[data-role="style-display-text"]')) {
+        el.textContent = styleText;
+        el.dataset.nameTier = styleTier;
+    }
+}
+
+function refreshProseStyleSelectOptions() {
+    const html = buildProseStyleSelectOptionsHtml();
+    const val = state.config.proseStyleId || 'modern_daily';
+    for (const sel of $$('[data-bind="proseStyleId"]')) {
+        sel.innerHTML = html;
+        sel.value = val;
+    }
+}
+
+function renderProseStyleControls() {
+    const cfg = state.config;
+    const mode = cfg.proseStyleMode || 'universal';
+    const styleInfo = currentResolvedStyle();
+    const importedCount = Array.isArray(cfg.importedStyles) ? cfg.importedStyles.length : 0;
+
+    for (const btn of $$('[data-style-mode]')) {
+        const active = btn.dataset.styleMode === mode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-checked', String(active));
+    }
+
+    for (const box of $$('[data-role="style-picker-box"]')) {
+        box.hidden = mode !== 'pick';
+    }
+
+    for (const wrap of $$('[data-role="custom-style-wrap"]')) {
+        wrap.hidden = mode !== 'pick' || cfg.proseStyleId !== 'custom';
+    }
+
+    for (const clrBtn of $$('[data-role="clear-imported-styles-btn"]')) {
+        clrBtn.hidden = importedCount === 0;
+        if (importedCount > 0) {
+            clrBtn.textContent = `清空已导入 (${importedCount})`;
+        }
+    }
+
+    let descText = '';
+    if (mode === 'universal') {
+        descText = '默认最通用现代自然白话 · 自动校准时代器物用词，100% 杜绝无脑古风串味（古风角色可切到「选择其他 → 中式古风」或「让模型自选」）';
+    } else if (mode === 'auto') {
+        descText = `当前条目识别背景：「${styleInfo.era.label}」→ 模型将自动择优匹配（推荐方向：${styleInfo.era.recommendedStyle}）`;
+    } else {
+        const allStyles = [...BUILTIN_PROSE_STYLES, ...(cfg.importedStyles || [])];
+        const hit = allStyles.find(s => s.id === cfg.proseStyleId) || BUILTIN_PROSE_STYLES[0];
+        descText = hit.desc || '按所选专属文风控制整体句式、节奏与感官侧重';
+    }
+
+    for (const descEl of $$('[data-role="style-mode-desc"]')) {
+        descEl.textContent = descText;
+    }
+
+    const hasResult = state.result.trim() !== '';
+    for (const restyleBtn of $$('[data-role="quick-restyle-btn"]')) {
+        restyleBtn.hidden = !hasResult || state.busy;
+    }
+}
+
+function renderSensoryTagPills() {
+    const picked = new Set(state.config.sensoryTags || []);
+    for (const pill of $$('[data-sensory-toggle]')) {
+        const on = picked.has(pill.dataset.sensoryToggle);
+        pill.classList.toggle('is-selected', on);
+        pill.setAttribute('aria-pressed', String(on));
+    }
 }
 
 function syncFormControls() {
@@ -923,8 +1146,12 @@ function syncFormControls() {
         if (el.value !== val) el.value = val;
     }
     refreshFontSelectOptions();
+    refreshProseStyleSelectOptions();
     for (const el of $$('[data-bind="rewriteMode"]')) {
         el.value = cfg.rewriteMode || 'auto';
+    }
+    for (const el of $$('[data-bind="customProseStyle"]')) {
+        if (document.activeElement !== el) el.value = cfg.customProseStyle ?? '';
     }
     for (const el of $$('[data-bind="tendency"]')) {
         if (document.activeElement !== el) el.value = cfg.tendency ?? '';
@@ -985,6 +1212,8 @@ function syncFormControls() {
     }
 
     syncAdaptiveSelectDisplays();
+    renderProseStyleControls();
+    renderSensoryTagPills();
     renderProfilesSelect();
     renderBodyPartPills();
     renderBookScanPanel();
@@ -1114,6 +1343,7 @@ function renderSubjectAndButtons() {
         rBtn.hidden = state.backups.length === 0;
     }
 
+    renderProseStyleControls();
     syncAdaptiveSelectDisplays();
     scheduleFadeRefresh();
 }
@@ -1129,6 +1359,8 @@ function refreshComposedPrompt({ force = false } = {}) {
         customParts,
         tendency: state.config.tendency || '',
         pinnedIds: state.config.pinnedModules || [],
+        styleConfig: currentStyleConfig(),
+        sensoryTags: state.config.sensoryTags || [],
     });
     if (force) state.promptDirty = false;
     for (const ta of $$('[data-bind="composedPrompt"]')) {
@@ -1207,6 +1439,15 @@ function renderVersionSelect() {
 function renderAllViews() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
+    const styleInfo = currentResolvedStyle(subject);
+    const hygieneAudit = state.result.trim() && !state.busy
+        ? auditProseHygiene(state.result, {
+            allowArchaic: styleInfo.allowArchaic,
+            hasExplicitPartner: subject.hasExplicitPartner,
+            entryBaseText: state.entryBaseText,
+        })
+        : null;
+    const hygieneHtml = hygieneAudit ? renderHygieneStripHtml(hygieneAudit, { interactive: !state.busy }) : '';
 
     const astToRender = state.ast ?? (state.result.trim() ? synthesizeAstFromMarkdown(state.result, { name: subject.name }) : null);
     const cardsHtml = renderOpenUiDossierHtml(astToRender, {
@@ -1214,6 +1455,8 @@ function renderAllViews() {
         isStreaming: state.busy,
         interactive: !state.busy,
         effectiveAction: subject.effectiveAction,
+        styleBadge: styleInfo.badgeLabel,
+        hygieneHtml,
     });
     for (const box of $$('[data-role="cards-canvas"]')) {
         box.innerHTML = cardsHtml;
@@ -1247,6 +1490,7 @@ function renderAllViews() {
     }
 
     renderVersionSelect();
+    renderProseStyleControls();
     renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
@@ -1542,6 +1786,7 @@ function openTendencyModal({ isBatch = false } = {}) {
 async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {}) {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
+    const styleInfo = currentResolvedStyle(subject);
     const pinnedStatements = extractPinnedModuleStatements(state.ast, state.config.pinnedModules || []);
 
     refreshComposedPrompt({ force: true });
@@ -1554,13 +1799,14 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         systemPrompt: state.config.systemPrompt,
         protocol: state.config.protocol || 'openui',
         pinnedStatements,
+        styleInfo,
     });
 
     state.result = '';
     state.openuiCode = '';
     state.ast = null;
 
-    const actionWord = `${stepPrefix}${isRewrite ? `正在复写「${subject.name}」的自述` : `正在续写「${subject.name}」的部位`}`;
+    const actionWord = `${stepPrefix}${isRewrite ? `正在以「${styleInfo.badgeLabel}」复写「${subject.name}」` : `正在以「${styleInfo.badgeLabel}」续写「${subject.name}」`}`;
     setStatus(`${actionWord}…`, 'busy');
     startElapsedTicker(actionWord);
 
@@ -1589,7 +1835,7 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         onStatus: msg => setStatus(`${stepPrefix}${msg}`, 'warn'),
         onChunk: ({ text, isThinking }) => {
             if (isThinking && !text.trim()) {
-                setStatus(`${stepPrefix}正在揣摩「${subject.name}」的自我评价与说话脾气…`, 'busy');
+                setStatus(`${stepPrefix}正在揣摩「${subject.name}」的自我评价与文风语感…`, 'busy');
                 return;
             }
             if (looksLikeOpenUiLang(text)) {
@@ -1633,7 +1879,7 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
             world: state.config.worldBook,
             uid: state.entryUid,
             version: {
-                note: isRewrite ? '全篇自述复写' : '身体部位续写',
+                note: `${isRewrite ? '全篇复写' : '部位续写'}（${styleInfo.badgeLabel}）`,
                 markdown: state.result,
                 openuiCode: state.openuiCode,
                 modules: state.config.modules,
@@ -1794,6 +2040,8 @@ async function onRerollSinglePart({ partId, partName }) {
         tendency: state.config.tendency,
         protocol: useOpenUi ? 'openui' : 'markdown',
         systemPrompt: state.config.systemPrompt,
+        styleConfig: currentStyleConfig(),
+        sensoryTags: state.config.sensoryTags || [],
     });
 
     state.busy = true;
@@ -1863,14 +2111,16 @@ async function onRerollSinglePart({ partId, partName }) {
     }
 }
 
-async function onDirectorRefine(instructionRaw) {
-    const instruction = String(instructionRaw ?? '').trim();
-    if (!instruction) {
-        toast('info', '请先输入一句修改意见');
-        return;
-    }
+async function runFullDraftTransform({
+    buildMessagesFn,
+    statusBusyText,
+    tickerPrefix,
+    versionNote,
+    statusDoneText,
+    clearDirectorInput = false,
+}) {
     if (!state.result.trim()) {
-        toast('warning', '请先生成初稿再微调');
+        toast('warning', '请先生成初稿');
         return;
     }
     if (state.busy) return;
@@ -1879,6 +2129,7 @@ async function onDirectorRefine(instructionRaw) {
         validateApiReady();
     } catch (error) {
         setStatus(error.message, 'error');
+        toast('error', error.message);
         return;
     }
 
@@ -1887,23 +2138,18 @@ async function onDirectorRefine(instructionRaw) {
     const useOpenUi = Boolean(state.openuiCode && looksLikeOpenUiLang(state.openuiCode));
     const pinnedStatements = extractPinnedModuleStatements(state.ast, state.config.pinnedModules || []);
 
-    const messages = buildDirectorRefineMessages({
+    const messages = buildMessagesFn({
         subject,
-        instruction,
-        tendency: state.config.tendency,
-        currentMarkdown: state.result,
-        currentOpenUiCode: state.openuiCode,
-        entryBaseText: state.entryBaseText,
-        protocol: useOpenUi ? 'openui' : 'markdown',
+        useOpenUi,
         pinnedStatements,
-        systemPrompt: state.config.systemPrompt,
     });
 
     state.busy = true;
     state.controller = new AbortController();
+    setMobileView('result');
     renderSubjectAndButtons();
-    setStatus(`正在按「${instruction.slice(0, 24)}」微调文稿…`, 'busy');
-    startElapsedTicker('正在微调文稿');
+    setStatus(statusBusyText, 'busy');
+    startElapsedTicker(tickerPrefix);
     await acquireWakeLock();
 
     const streamSession = createOpenUiStreamSession();
@@ -1947,14 +2193,16 @@ async function onDirectorRefine(instructionRaw) {
             state.ast = synthesizeAstFromMarkdown(state.result, { name: subject.name });
         }
 
-        for (const inp of $$('[data-role="director-input"]')) inp.value = '';
+        if (clearDirectorInput) {
+            for (const inp of $$('[data-role="director-input"]')) inp.value = '';
+        }
 
         if (state.config.worldBook && state.entryUid !== null) {
             state.versions = await pushEntryVersion({
                 world: state.config.worldBook,
                 uid: state.entryUid,
                 version: {
-                    note: `微调：${instruction.slice(0, 14)}`,
+                    note: versionNote,
                     markdown: state.result,
                     openuiCode: state.openuiCode,
                     modules: state.config.modules,
@@ -1963,10 +2211,10 @@ async function onDirectorRefine(instructionRaw) {
             state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
         }
 
-        setStatus('已按你的意见微调完成', 'ok');
+        setStatus(statusDoneText, 'ok');
     } catch (error) {
         if (error?.name !== 'AbortError') {
-            setStatus(`微调失败：${error.message}`, 'error');
+            setStatus(`处理失败：${error.message}`, 'error');
             toast('error', error.message);
         }
     } finally {
@@ -1976,6 +2224,88 @@ async function onDirectorRefine(instructionRaw) {
         await releaseWakeLock();
         renderAllViews();
     }
+}
+
+async function onDirectorRefine(instructionRaw) {
+    const instruction = String(instructionRaw ?? '').trim();
+    if (!instruction) {
+        toast('info', '请先输入一句修改意见');
+        return;
+    }
+    await runFullDraftTransform({
+        buildMessagesFn: ({ subject, useOpenUi, pinnedStatements }) => buildDirectorRefineMessages({
+            subject,
+            instruction,
+            tendency: state.config.tendency,
+            currentMarkdown: state.result,
+            currentOpenUiCode: state.openuiCode,
+            entryBaseText: state.entryBaseText,
+            protocol: useOpenUi ? 'openui' : 'markdown',
+            pinnedStatements,
+            systemPrompt: state.config.systemPrompt,
+            styleConfig: currentStyleConfig(),
+        }),
+        statusBusyText: `正在按「${instruction.slice(0, 24)}」微调文稿…`,
+        tickerPrefix: '正在微调文稿',
+        versionNote: `微调：${instruction.slice(0, 14)}`,
+        statusDoneText: '已按你的意见微调完成',
+        clearDirectorInput: true,
+    });
+}
+
+/** 一键按当前所选文风改写整篇自述 */
+async function onRestyleCurrentDraft() {
+    const styleInfo = currentResolvedStyle();
+    await runFullDraftTransform({
+        buildMessagesFn: ({ subject, useOpenUi, pinnedStatements }) => buildStyleRestyleMessages({
+            subject,
+            styleConfig: currentStyleConfig(),
+            tendency: state.config.tendency,
+            currentMarkdown: state.result,
+            currentOpenUiCode: state.openuiCode,
+            entryBaseText: state.entryBaseText,
+            protocol: useOpenUi ? 'openui' : 'markdown',
+            pinnedStatements,
+            systemPrompt: state.config.systemPrompt,
+        }),
+        statusBusyText: `正在将整篇自述改写为「${styleInfo.badgeLabel}」…`,
+        tickerPrefix: `正在改写为${styleInfo.badgeLabel}`,
+        versionNote: `换文风：${styleInfo.badgeLabel}`,
+        statusDoneText: `已按「${styleInfo.badgeLabel}」改写完成`,
+    });
+}
+
+/** 一键清洗体检雷达抓出的古风串味词 / AI网文八股词 / 越界伴侣词 */
+async function onPolishHygieneNow() {
+    const subject = currentSubject();
+    const styleInfo = currentResolvedStyle(subject);
+    const audit = auditProseHygiene(state.result, {
+        allowArchaic: styleInfo.allowArchaic,
+        hasExplicitPartner: subject.hasExplicitPartner,
+        entryBaseText: state.entryBaseText,
+    });
+    if (audit.clean) {
+        toast('info', '当前文稿用词很干净，无需清洗');
+        return;
+    }
+    await runFullDraftTransform({
+        buildMessagesFn: ({ useOpenUi, pinnedStatements }) => buildHygienePolishMessages({
+            subject,
+            issuesSummary: audit.summaryForPrompt,
+            styleConfig: currentStyleConfig(),
+            tendency: state.config.tendency,
+            currentMarkdown: state.result,
+            currentOpenUiCode: state.openuiCode,
+            entryBaseText: state.entryBaseText,
+            protocol: useOpenUi ? 'openui' : 'markdown',
+            pinnedStatements,
+            systemPrompt: state.config.systemPrompt,
+        }),
+        statusBusyText: `正在清洗 ${audit.totalHits} 处古风串味与 AI 八股套话…`,
+        tickerPrefix: '正在精准洗稿去八股',
+        versionNote: '一键洗稿去古风/AI味',
+        statusDoneText: '已完成洗稿净化，时代用词与活人感已校准',
+    });
 }
 
 async function onRunSandboxSim(actionText) {
@@ -2004,6 +2334,7 @@ async function onRunSandboxSim(actionText) {
         resultMarkdown: state.result,
         effectiveAction: subject.effectiveAction,
         userAction,
+        styleConfig: currentStyleConfig(),
     });
 
     state.simBusy = true;
@@ -2289,6 +2620,28 @@ function bindAllEvents() {
             return;
         }
 
+        if (bind === 'proseStyleId' && event.type === 'change') {
+            state.config.proseStyleId = el.value;
+            for (const peer of $$('[data-bind="proseStyleId"]')) {
+                if (peer !== el) peer.value = el.value;
+            }
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            syncFormControls();
+            renderAllViews();
+            return;
+        }
+
+        if (bind === 'customProseStyle') {
+            state.config.customProseStyle = el.value;
+            for (const peer of $$('[data-bind="customProseStyle"]')) {
+                if (peer !== el) peer.value = el.value;
+            }
+            refreshComposedPrompt({ force: false });
+            void persistConfig();
+            return;
+        }
+
         if (bind === 'tendency') {
             state.config.tendency = el.value;
             for (const peer of $$('[data-bind="tendency"]')) {
@@ -2423,6 +2776,31 @@ function bindAllEvents() {
             return;
         }
 
+        // 文风三选一顶层模式切换（默认通用 / 让模型自选 / 选择其他）
+        const styleModeBtn = event.target.closest('[data-style-mode]');
+        if (styleModeBtn) {
+            state.config.proseStyleMode = styleModeBtn.dataset.styleMode;
+            void persistConfig();
+            refreshComposedPrompt({ force: false });
+            syncFormControls();
+            renderAllViews();
+            return;
+        }
+
+        // AIRP 感官细节加料标签多选切换
+        const sensoryBtn = event.target.closest('[data-sensory-toggle]');
+        if (sensoryBtn) {
+            const sid = sensoryBtn.dataset.sensoryToggle;
+            const set = new Set(state.config.sensoryTags || []);
+            if (set.has(sid)) set.delete(sid);
+            else set.add(sid);
+            state.config.sensoryTags = SENSORY_FOCUS_TAGS.filter(t => set.has(t.id)).map(t => t.id);
+            renderSensoryTagPills();
+            refreshComposedPrompt({ force: false });
+            void persistConfig();
+            return;
+        }
+
         // 全书扫描手动把某条在「人物」与「世界观」之间移转
         const flipBtn = event.target.closest('[data-scan-flip]');
         if (flipBtn) {
@@ -2487,6 +2865,32 @@ function bindAllEvents() {
 
             case 'pick-local-font':
                 document.getElementById(CUSTOM_FONT_INPUT_ID)?.click();
+                break;
+
+            case 'import-airp-preset':
+                document.getElementById(AIRP_PRESET_INPUT_ID)?.click();
+                break;
+
+            case 'clear-imported-styles': {
+                const importedIds = new Set((state.config.importedStyles || []).map(s => s.id));
+                state.config.importedStyles = [];
+                if (importedIds.has(state.config.proseStyleId)) {
+                    state.config.proseStyleId = 'modern_daily';
+                }
+                await persistConfig();
+                refreshComposedPrompt({ force: false });
+                syncFormControls();
+                renderAllViews();
+                setStatus('已清空导入的预设文风', 'ok');
+                break;
+            }
+
+            case 'restyle-current-draft':
+                await onRestyleCurrentDraft();
+                break;
+
+            case 'polish-hygiene-now':
+                await onPolishHygieneNow();
                 break;
 
             case 'scan-whole-book':
@@ -2769,6 +3173,44 @@ function bindAllEvents() {
         }
     });
 
+    // 酒馆 AIRP OpenAI 预设 (.json) 文风提取导入
+    document.getElementById(AIRP_PRESET_INPUT_ID)?.addEventListener('change', async e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const rawText = await file.text();
+            const extracted = extractStylesFromAirpPresetJson(rawText, file.name);
+            if (!extracted.length) {
+                setStatus(`未在《${file.name}》中检出文风条目（可直接在「自定义/粘贴文风」中手贴）`, 'error');
+                toast('warning', '该预设 JSON 中未找到明显的文风条目');
+                return;
+            }
+            const existing = Array.isArray(state.config.importedStyles) ? [...state.config.importedStyles] : [];
+            const seenLabels = new Set(existing.map(s => s.label));
+            const merged = [...existing];
+            for (const item of extracted) {
+                if (!seenLabels.has(item.label)) {
+                    seenLabels.add(item.label);
+                    merged.push(item);
+                }
+            }
+            state.config.importedStyles = merged;
+            state.config.proseStyleMode = 'pick';
+            state.config.proseStyleId = extracted[0].id;
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            syncFormControls();
+            renderAllViews();
+            setStatus(`已从《${file.name}》提取导入 ${extracted.length} 款预设文风！`, 'ok');
+            toast('success', `已导入 ${extracted.length} 款预设文风`);
+        } catch (err) {
+            setStatus(`解析预设 JSON 失败：${err.message}`, 'error');
+            toast('error', `导入预设失败：${err.message}`);
+        } finally {
+            e.target.value = '';
+        }
+    });
+
     window.addEventListener('resize', () => scheduleFadeRefresh(), { passive: true });
 
     document.getElementById('nsfw_tendency_form')?.addEventListener('submit', e => {
@@ -2796,13 +3238,7 @@ function bindAllEvents() {
             state.result = mdTa.value;
             state.openuiCode = '';
             state.ast = synthesizeAstFromMarkdown(state.result, { name: currentSubject().name });
-            for (const peer of $$('[data-role="markdown-editor"]')) {
-                if (peer !== mdTa) peer.value = state.result;
-            }
-            for (const cnt of $$('[data-role="md-char-count"]')) {
-                cnt.textContent = `${state.result.length} 字`;
-            }
-            renderSubjectAndButtons();
+            renderAllViews();
         });
     }
 
@@ -2823,7 +3259,7 @@ function bindAllEvents() {
 
     for (const inp of $$('[data-role="director-input"]')) {
         inp.addEventListener('keydown', e => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 void onDirectorRefine(inp.value);
             }
@@ -2831,10 +3267,29 @@ function bindAllEvents() {
     }
     for (const inp of $$('[data-role="sim-input"]')) {
         inp.addEventListener('keydown', e => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault();
                 void onRunSandboxSim(inp.value);
             }
+        });
+    }
+
+    for (const grp of $$('.nsfw-style-mode-bar')) {
+        grp.addEventListener('keydown', e => {
+            if (!['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+            const radios = Array.from(grp.querySelectorAll('[role="radio"]'));
+            const idx = radios.indexOf(document.activeElement);
+            if (idx === -1) return;
+            e.preventDefault();
+            const next = e.key === 'ArrowRight'
+                ? (idx + 1) % radios.length
+                : (idx - 1 + radios.length) % radios.length;
+            radios[next].focus();
+            state.config.proseStyleMode = radios[next].dataset.styleMode;
+            void persistConfig();
+            refreshComposedPrompt({ force: false });
+            syncFormControls();
+            renderAllViews();
         });
     }
 

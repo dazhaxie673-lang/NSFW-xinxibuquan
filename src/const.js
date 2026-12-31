@@ -1,7 +1,7 @@
 /** 扩展常量与默认配置。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '2.0.0';
+export const EXT_VERSION = '2.4.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -52,10 +52,10 @@ export const WRITE_MODES = [
 /** 各部位分组在「单独角色世界书」中挂载的情境触发词 */
 export const GROUP_TRIGGER_KEYWORDS = {
     upper: ['眼神', '对视', '脸红', '嘴唇', '亲吻', '接吻', '吻', '舌', '耳', '呼吸', '脖颈', '后颈', '锁骨', '肩', '背', '吻痕'],
-    torso: ['手腕', '手指', '十指', '牵手', '胸', '乳', '衣襟', '解开', '脱', '腰', '小腹', '肚', '抱紧'],
-    lower: ['臀', '屁股', '大腿', '膝', '腿根', '小腿', '脚踝', '足', '脚趾', '鞋', '袜', '赤足'],
-    secret: ['私处', '腿心', '内裤', '亵裤', '湿', '烫', '蹭', '抚摸', '探入', '深处', '紧', '后庭'],
-    vibe: ['喘', '哼', '哭腔', '求', '床', '抱上', '姿势', '高潮', '颤抖', '事后', '清理', '穿衣'],
+    torso: ['手腕', '手指', '十指', '牵手', '胸', '乳', '内衣', '解开', '脱', '腰', '小腹', '肚', '抱紧'],
+    lower: ['臀', '屁股', '大腿', '膝', '腿根', '小腿', '脚踝', '足', '脚趾', '鞋', '袜', '丝袜', '赤足'],
+    secret: ['私处', '腿间', '内裤', '底裤', '阴蒂', '小穴', '湿', '烫', '蹭', '抚摸', '探入', '深处', '紧'],
+    vibe: ['喘', '哼', '呜咽', '求', '床', '被窝', '姿势', '高潮', '颤抖', '事后', '清理', '穿衣'],
 };
 
 /** 5 款精选中文排版字体方案（跨 Android / iOS / PC 自动加载 WebFont 并带本地优雅回退） */
@@ -100,7 +100,7 @@ export const FONT_PRESETS = [
 
 export const DEFAULT_INTIMATE_TRIGGER_KEYS = [
     '亲吻', '接吻', '吻', '拥抱', '抱紧', '喘息', '耳根', '脖颈', '锁骨',
-    '衣领', '脱', '床', '贴近', '体温', '胸', '腰', '腿', '足', '脚', '抚摸', '指尖', '滚烫', '潮红',
+    '衣领', '内衣', '脱', '床', '贴近', '体温', '胸', '腰', '腿', '足', '脚', '抚摸', '指尖', '滚烫', '潮红',
 ];
 
 export const DEFAULT_CONFIG = {
@@ -116,6 +116,16 @@ export const DEFAULT_CONFIG = {
     protocol: 'openui',
     /** 'auto' | 'rewrite' | 'continue' */
     rewriteMode: 'auto',
+    /** 整体文风模式：'universal' (默认通用现代白话) | 'auto' (让模型自选) | 'pick' (选择其他文风) */
+    proseStyleMode: 'universal',
+    /** 当 proseStyleMode === 'pick' 时选中的文风 ID */
+    proseStyleId: 'modern_daily',
+    /** 当 proseStyleId === 'custom' 时手写或粘贴的自定义文风 */
+    customProseStyle: '',
+    /** 从酒馆 AIRP 预设 .json 提取保存的文风列表 */
+    importedStyles: [],
+    /** 勾选的 AIRP 感官特写开关 ID 列表 */
+    sensoryTags: [],
     useHostApi: false,
     linkActiveCard: true,
     /** 'smart_entry' | 'standalone_book' | 'companion' */
@@ -123,7 +133,7 @@ export const DEFAULT_CONFIG = {
     companionKeys: DEFAULT_INTIMATE_TRIGGER_KEYS.join(', '),
     /** 'darkroom' (绯夜暗香) | 'manuscript' (暖玉信笺) */
     theme: 'darkroom',
-    /** 字体预设：'wenkai' | 'notoserif' | 'xiaowei' | 'mincho' | 'yuanrun' */
+    /** 字体预设：'wenkai' | 'notoserif' | 'xiaowei' | 'mincho' | 'yuanrun' | 'custom' */
     fontPreset: 'wenkai',
     /** 用户上次填写的本次倾向与自定义额外部位 */
     tendency: '',

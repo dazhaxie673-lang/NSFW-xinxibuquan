@@ -117,12 +117,14 @@ export function renderOpenUiDossierHtml(rootNode, {
     isStreaming = false,
     interactive = true,
     effectiveAction = 'rewrite',
+    styleBadge = '',
+    hygieneHtml = '',
 } = {}) {
     if (!rootNode || !isElementNode(rootNode)) {
         return `
         <div class="oui-empty">
-            <p class="oui-empty-title">挑好角色与想写的部位，或扫描全书一键续写</p>
-            <p class="oui-empty-desc">非第一人称 MD 原文会吸收全部设定复写为带角色鲜明主观脾气的「我」自述；已是第一人称 MD 则顺着原口气无缝续写所选部位。</p>
+            <p class="oui-empty-title">挑好角色、文风与部位，或扫描全书一键续写</p>
+            <p class="oui-empty-desc">默认采用现代自然白话（零古风串味），也可让 AI 按世界观自选或切换 14+ 款精选 AIRP 文风。</p>
         </div>`;
     }
 
@@ -144,16 +146,20 @@ export function renderOpenUiDossierHtml(rootNode, {
         }
     }
 
-    const modeBadge = effectiveAction === 'rewrite' ? '全篇第一人称自述复写' : '顺着原文无缝续写';
+    const modeBadge = effectiveAction === 'rewrite' ? '全篇自述复写' : '顺着原文续写';
 
     return `
     <div class="oui-dossier ${isStreaming ? 'is-streaming' : ''}">
         <header class="oui-dossier-hero">
             <div class="oui-hero-row">
                 <h2 class="oui-hero-name" data-name-tier="${nameTier}">${name}</h2>
-                <span class="oui-mode-pill">${isStreaming ? '正在落笔…' : modeBadge}</span>
+                <div class="oui-hero-badges">
+                    ${styleBadge ? `<span class="oui-style-pill">${escapeHtml(styleBadge)}</span>` : ''}
+                    <span class="oui-mode-pill">${isStreaming ? '正在落笔…' : modeBadge}</span>
+                </div>
             </div>
             ${whisper ? `<blockquote class="oui-hero-whisper">「${whisper.replace(/^[「“"]|[」”"]$/g, '')}」</blockquote>` : ''}
+            ${!isStreaming && hygieneHtml ? hygieneHtml : ''}
         </header>
 
         ${bioCards.length > 0 ? `
@@ -164,7 +170,7 @@ export function renderOpenUiDossierHtml(rootNode, {
 
         ${partCards.length > 0 ? `
         <section class="oui-section-group">
-            <div class="oui-group-divider"><span>关起门后的身体与情事</span></div>
+            <div class="oui-group-divider"><span>关起门后的身体与私密</span></div>
             <div class="oui-card-stack">${partCards.join('')}</div>
         </section>` : ''}
 

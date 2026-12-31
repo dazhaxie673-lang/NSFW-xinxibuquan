@@ -1886,6 +1886,250 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     flex-wrap: wrap;
 }
 
+/* ── v2.4 整体写作文风引擎 · 感官加料 · 成稿体检雷达 ── */
+.nsfw-style-mode-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    padding: 4px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.nsfw-style-mode-btn {
+    appearance: none;
+    min-height: 36px;
+    padding: 6px 5px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--nsfw-muted);
+    font-size: 12.6px;
+    line-height: 1.25;
+    font-weight: 500;
+    text-align: center;
+    cursor: pointer;
+    word-break: break-word;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nsfw-style-mode-btn:hover {
+    color: var(--nsfw-ink);
+    background: var(--nsfw-surface-hover);
+}
+
+.nsfw-style-mode-btn.is-active {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 700;
+    box-shadow: 0 2px 10px var(--nsfw-accent-glow);
+}
+
+.nsfw-style-mode-btn:focus-visible,
+.nsfw-sensory-pill:focus-visible,
+.oui-hygiene-btn:focus-visible {
+    outline: 2px solid var(--nsfw-accent);
+    outline-offset: 1px;
+}
+
+.nsfw-style-mode-desc {
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--nsfw-surface);
+    border: 1px dashed var(--nsfw-border);
+    font-size: 12.2px;
+    line-height: 1.56;
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+}
+
+.nsfw-style-picker-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 2px;
+    min-width: 0;
+}
+
+.nsfw-style-preset-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.nsfw-custom-style-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.nsfw-sensory-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 4px;
+}
+
+.nsfw-sensory-label {
+    font-size: 11.8px;
+    color: var(--nsfw-muted);
+}
+
+.nsfw-sensory-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.nsfw-sensory-pill {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 999px;
+    padding: 5px 11px;
+    min-height: 32px;
+    font-size: 12.2px;
+    line-height: 1.3;
+    cursor: pointer;
+    word-break: break-word;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nsfw-sensory-pill:hover {
+    background: var(--nsfw-surface-hover);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-sensory-pill.is-selected {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 600;
+}
+
+.nsfw-sensory-pill.is-selected::before {
+    content: "✓ ";
+    color: var(--nsfw-accent);
+    font-weight: 700;
+}
+
+.oui-hero-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    max-width: 100%;
+}
+
+.oui-style-pill {
+    font-size: 11.4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--nsfw-accent-soft);
+    border: 1px solid var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 500;
+    max-width: 100%;
+    white-space: normal;
+    word-break: break-word;
+}
+
+.oui-hygiene-bar {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.oui-hygiene-bar.is-clean {
+    border-color: rgba(123, 196, 154, 0.36);
+}
+
+.oui-hygiene-bar.is-warn {
+    border-color: var(--nsfw-border-strong);
+    background: linear-gradient(90deg, var(--nsfw-accent-soft), var(--nsfw-surface));
+}
+
+.oui-hygiene-status {
+    font-size: 12px;
+    color: var(--nsfw-ok);
+    font-weight: 600;
+}
+
+.oui-hygiene-findings {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1 1 180px;
+}
+
+.oui-hygiene-warn-label {
+    font-size: 12px;
+    color: var(--nsfw-gold);
+    font-weight: 600;
+}
+
+.oui-hit-tag {
+    font-size: 11.2px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--nsfw-bg-elev);
+    border: 1px solid var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+}
+
+.oui-hit-more {
+    font-size: 11.2px;
+    color: var(--nsfw-muted);
+}
+
+.oui-hygiene-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.oui-hygiene-btn {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    color: var(--nsfw-ink-soft);
+    border-radius: 8px;
+    padding: 4px 9px;
+    min-height: 29px;
+    font-size: 11.8px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.oui-hygiene-btn:hover {
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+}
+
+.oui-hygiene-btn.is-fix {
+    background: var(--nsfw-accent);
+    border-color: var(--nsfw-accent);
+    color: var(--nsfw-accent-ink);
+    font-weight: 600;
+}
+
 /* ── 手机端深度适配 (<= 860px) ──────────────── */
 @media (max-width: 860px) {
     /* 手机抽屉内整个插件高度严格控制在 72dvh 以内，按钮常驻在底框内 */
@@ -1911,6 +2155,18 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
         max-width: 134px;
         font-size: 12px;
         padding: 4px 8px;
+    }
+
+    .nsfw-style-mode-btn {
+        min-height: 38px;
+        font-size: 12.4px;
+        padding: 6px 4px;
+    }
+
+    .nsfw-sensory-pill {
+        min-height: 34px;
+        padding: 6px 11px;
+        font-size: 12.4px;
     }
 
     .nsfw-part-pill {

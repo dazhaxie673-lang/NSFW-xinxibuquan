@@ -11,7 +11,7 @@ import { GROUPS, INTIMATE_SECTION_HEADING, MODULE_INDEX, MODULES } from './modul
 import { classifyWorldBookEntry, detectFirstPersonMarkdown } from './prompt.js';
 
 const LEGACY_ANCHOR = '[私密与情事表现（仅在亲密接触或情欲场景下激活）]';
-const INTIMATE_HEADING_RE = /(?:^|\n)(##\s*(?:关起门后的身体与情事|关起门后|我在亲密时|身体与情事|私密与情事)[^\n]*)/;
+const INTIMATE_HEADING_RE = /(?:^|\n)(##\s*(?:关起门后的身体与私密|关起门后的身体与情事|关起门后|我在亲密时|身体与私密|身体与情事|私密与情事)[^\n]*)/;
 
 function headers() {
     const ctx = globalThis.SillyTavern?.getContext?.();
