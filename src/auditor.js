@@ -46,6 +46,7 @@ const PARTNER_LEAK_TOKENS = [
  */
 export function auditProseHygiene(text = '', {
     allowArchaic = false,
+    allowClinical = false,
     hasExplicitPartner = false,
     entryBaseText = '',
 } = {}) {
@@ -66,6 +67,7 @@ export function auditProseHygiene(text = '', {
 
     const clicheHits = [];
     for (const item of AI_CLICHE_PATTERNS) {
+        if (allowClinical && item.label === '生硬医学/激素词') continue;
         if (item.re.test(sample)) {
             clicheHits.push(item.label);
         }

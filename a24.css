@@ -2255,3 +2255,849 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ── v3.0 反套路自白透镜 · 双面人体热区图 · 四阶破防因果链 · 灵魂X光 · 破防追击沙盒 ── */
+.nsfw-more-popover {
+    max-height: min(62dvh, 390px);
+    overflow-y: auto;
+}
+
+.nsfw-lens-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--nsfw-border);
+    min-width: 0;
+}
+
+.nsfw-lens-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.nsfw-lens-pill {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 10px;
+    padding: 6px 6px;
+    min-height: 34px;
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    word-break: break-word;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.nsfw-lens-pill:hover {
+    background: var(--nsfw-surface-hover);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-lens-pill.is-selected {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 700;
+    box-shadow: 0 2px 8px var(--nsfw-accent-glow);
+}
+
+.nsfw-compact-select {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.nsfw-context-link-box > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.nsfw-chat-digest-preview {
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: var(--nsfw-bg);
+    border: 1px solid var(--nsfw-border);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 112px;
+    overflow-y: auto;
+    line-height: 1.52;
+}
+
+/* 世界书机械隐患体检卡片 */
+.nsfw-mech-card {
+    padding: 9px 11px;
+    border-radius: 11px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 12.2px;
+}
+
+.nsfw-mech-card.is-ok,
+.nsfw-mech-card.is-healthy {
+    border-color: rgba(123, 196, 154, 0.36);
+    color: var(--nsfw-ok);
+}
+
+.nsfw-mech-card.is-warn {
+    border-color: var(--nsfw-border-strong);
+    background: linear-gradient(145deg, var(--nsfw-accent-soft), var(--nsfw-bg));
+}
+
+.nsfw-mech-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.nsfw-mech-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nsfw-mech-item {
+    font-size: 11.8px;
+    line-height: 1.48;
+    color: var(--nsfw-ink-soft);
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: var(--nsfw-surface);
+    word-break: break-word;
+}
+
+.nsfw-mech-item.is-error {
+    border-left: 3px solid var(--nsfw-danger);
+}
+
+.nsfw-mech-item.is-warn {
+    border-left: 3px solid var(--nsfw-gold);
+}
+
+.nsfw-mech-item.is-info {
+    border-left: 3px solid var(--nsfw-muted);
+}
+
+/* ⚡ AI 灵魂X光暗癖推演卡片栈 */
+.nsfw-xray-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 290px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.nsfw-xray-loading {
+    padding: 12px;
+    border-radius: 11px;
+    border: 1px dashed var(--nsfw-border-strong);
+    background: var(--nsfw-accent-soft);
+    font-size: 12.6px;
+    color: var(--nsfw-ink);
+    line-height: 1.55;
+}
+
+.nsfw-xray-card {
+    padding: 10px 11px;
+    border-radius: 12px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.nsfw-xray-card.is-applied {
+    border-color: var(--nsfw-gold);
+    box-shadow: 0 0 0 1px var(--nsfw-gold-soft);
+}
+
+.nsfw-xray-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.nsfw-xray-angle {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--nsfw-accent-soft);
+    color: var(--nsfw-accent);
+    flex-shrink: 0;
+}
+
+.nsfw-xray-title {
+    font-size: 13.2px;
+    color: var(--nsfw-ink);
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.nsfw-xray-desc {
+    margin: 0;
+    font-size: 12.4px;
+    line-height: 1.58;
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+}
+
+.nsfw-xray-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+}
+
+.nsfw-xray-lens {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--nsfw-surface);
+    color: var(--nsfw-muted);
+}
+
+.nsfw-xray-apply-btn {
+    width: 100%;
+    font-size: 12.4px !important;
+    min-height: 34px !important;
+}
+
+/* 部位标签 / 正反双面人体图迷你切换器 */
+.nsfw-view-mini-switch {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    gap: 2px;
+}
+
+.nsfw-mini-view-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--nsfw-muted);
+    font-size: 11.4px;
+    padding: 3px 9px;
+    min-height: 25px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.nsfw-mini-view-btn.is-active {
+    background: var(--nsfw-accent);
+    color: var(--nsfw-accent-ink);
+    font-weight: 600;
+}
+
+/* 正反双面交互式 SVG 人体敏感热区图 */
+.nsfw-bmap-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.nsfw-bmap-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--nsfw-muted);
+}
+
+.nsfw-bmap-key {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+
+.nsfw-bmap-key.is-fatal {
+    background: rgba(255, 88, 114, 0.16);
+    border-color: rgba(255, 88, 114, 0.45);
+    color: #ff7e93;
+}
+
+.nsfw-bmap-key.is-denial {
+    background: rgba(223, 184, 146, 0.16);
+    border-color: rgba(223, 184, 146, 0.45);
+    color: var(--nsfw-gold);
+}
+
+.nsfw-bmap-key.is-taboo {
+    background: rgba(182, 128, 224, 0.16);
+    border-color: rgba(182, 128, 224, 0.45);
+    color: #c89ef0;
+}
+
+.nsfw-root[data-nsfw-theme="manuscript"] .nsfw-bmap-key.is-fatal {
+    color: #b82e43;
+}
+
+.nsfw-root[data-nsfw-theme="manuscript"] .nsfw-bmap-key.is-taboo {
+    color: #6f3aa6;
+}
+
+.nsfw-bmap-canvas-wrap {
+    border-radius: 13px;
+    border: 1px solid var(--nsfw-border);
+    background: radial-gradient(circle at 50% 42%, var(--nsfw-accent-soft), transparent 72%), var(--nsfw-bg);
+    padding: 6px 4px;
+    overflow: hidden;
+}
+
+.nsfw-bmap-svg {
+    display: block;
+    width: 100%;
+    max-width: 380px;
+    height: auto;
+    margin: 0 auto;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.nsfw-bmap-caption {
+    font-size: 9.5px;
+    fill: var(--nsfw-muted);
+    letter-spacing: 0.06em;
+}
+
+.nsfw-bmap-divider {
+    stroke: var(--nsfw-border);
+    stroke-width: 1;
+}
+
+.nsfw-bmap-silhouette ellipse,
+.nsfw-bmap-silhouette path {
+    fill: rgba(212, 102, 111, 0.06);
+    stroke: var(--nsfw-border-strong);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+}
+
+.nsfw-bmap-silhouette .nsfw-bmap-contour {
+    fill: none;
+    stroke: var(--nsfw-border);
+    stroke-width: 0.9;
+}
+
+.nsfw-bmap-spot {
+    cursor: pointer;
+    outline: none;
+}
+
+.nsfw-bmap-leader {
+    stroke: var(--nsfw-border);
+    stroke-width: 0.75;
+    opacity: 0.55;
+}
+
+.nsfw-bmap-halo {
+    fill: transparent;
+    transition: fill 0.18s ease, r 0.18s ease;
+}
+
+.nsfw-bmap-core {
+    fill: var(--nsfw-bg-elev);
+    stroke: var(--nsfw-muted);
+    stroke-width: 1.3;
+    transition: fill 0.16s ease, stroke 0.16s ease;
+}
+
+.nsfw-bmap-label {
+    font-size: 8.6px;
+    fill: var(--nsfw-muted);
+    transition: fill 0.16s ease, font-weight 0.16s ease;
+}
+
+.nsfw-bmap-spot:hover .nsfw-bmap-label,
+.nsfw-bmap-spot:focus-visible .nsfw-bmap-label {
+    fill: var(--nsfw-ink);
+}
+
+.nsfw-bmap-spot.is-on .nsfw-bmap-halo {
+    fill: url(#nsfwSpotGlowOn);
+}
+
+.nsfw-bmap-spot.is-on .nsfw-bmap-core {
+    fill: var(--nsfw-accent);
+    stroke: #fff3f4;
+}
+
+.nsfw-bmap-spot.is-on .nsfw-bmap-leader {
+    stroke: var(--nsfw-accent);
+    opacity: 0.85;
+}
+
+.nsfw-bmap-spot.is-on .nsfw-bmap-label {
+    fill: var(--nsfw-ink);
+    font-weight: 700;
+}
+
+.nsfw-bmap-spot.is-on.tier-fatal .nsfw-bmap-halo {
+    fill: url(#nsfwSpotGlowFatal);
+}
+
+.nsfw-bmap-spot.is-on.tier-fatal .nsfw-bmap-core {
+    fill: #ff4d6a;
+    stroke: #ffe3e8;
+}
+
+.nsfw-bmap-spot.is-on.tier-denial .nsfw-bmap-core {
+    fill: var(--nsfw-gold);
+}
+
+.nsfw-bmap-spot.is-on.tier-taboo .nsfw-bmap-core {
+    fill: #b47ae8;
+}
+
+/* 敏感度梯度（死穴/嘴硬/禁区）快切胶囊条 */
+.nsfw-tier-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--nsfw-border);
+}
+
+.nsfw-tier-strip-lead {
+    font-size: 11.4px;
+    color: var(--nsfw-muted);
+    margin-right: 2px;
+}
+
+.nsfw-tier-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    overflow: hidden;
+}
+
+.nsfw-tier-chip.tier-fatal {
+    border-color: rgba(255, 88, 114, 0.55);
+    background: rgba(255, 88, 114, 0.13);
+}
+
+.nsfw-tier-chip.tier-denial {
+    border-color: rgba(223, 184, 146, 0.55);
+    background: rgba(223, 184, 146, 0.14);
+}
+
+.nsfw-tier-chip.tier-taboo {
+    border-color: rgba(182, 128, 224, 0.55);
+    background: rgba(182, 128, 224, 0.14);
+}
+
+.nsfw-tier-cycle-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--nsfw-ink);
+    padding: 4px 9px;
+    min-height: 28px;
+    font-size: 11.6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.nsfw-tier-part {
+    font-weight: 600;
+}
+
+.nsfw-tier-badge {
+    font-size: 10.8px;
+    opacity: 0.92;
+}
+
+.nsfw-tier-remove {
+    appearance: none;
+    border: none;
+    border-left: 1px solid var(--nsfw-border);
+    background: transparent;
+    color: var(--nsfw-muted);
+    padding: 4px 7px;
+    min-height: 28px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.nsfw-part-pill.is-selected.tier-fatal {
+    border-color: rgba(255, 88, 114, 0.72);
+    box-shadow: 0 0 0 1px rgba(255, 88, 114, 0.28);
+}
+
+.nsfw-part-pill.is-selected.tier-denial {
+    border-color: var(--nsfw-gold);
+}
+
+.nsfw-part-pill.is-selected.tier-taboo {
+    border-color: rgba(182, 128, 224, 0.72);
+}
+
+.nsfw-collapse-toggle-line {
+    padding-top: 6px;
+    border-top: 1px dashed var(--nsfw-border);
+}
+
+/* ── v3.0 成稿卡片：嘴硬划掉真话 · 四阶破防时间轴 · 死穴徽章 ── */
+.oui-lens-pill {
+    font-size: 11.4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(182, 128, 224, 0.16);
+    border: 1px solid rgba(182, 128, 224, 0.42);
+    color: var(--nsfw-ink);
+    font-weight: 500;
+}
+
+.oui-crossed-truth {
+    text-decoration: line-through;
+    text-decoration-color: var(--nsfw-accent);
+    text-decoration-thickness: 1.5px;
+    background: var(--nsfw-accent-soft);
+    color: var(--nsfw-ink);
+    opacity: 0.86;
+    padding: 1px 6px;
+    margin: 0 2px;
+    border-radius: 5px;
+    border-bottom: 1px dashed var(--nsfw-border-strong);
+    transition: opacity 0.16s ease, text-decoration-color 0.16s ease, background 0.16s ease;
+    cursor: help;
+}
+
+.oui-crossed-truth:hover,
+.oui-crossed-truth:active {
+    opacity: 1;
+    text-decoration-color: transparent;
+    background: rgba(212, 102, 111, 0.24);
+}
+
+.oui-collapse-timeline {
+    background: var(--nsfw-bg-elev);
+    border: 1px solid var(--nsfw-border);
+    border-radius: 14px;
+    padding: 12px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.oui-collapse-step {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+}
+
+.oui-step-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+    width: 22px;
+}
+
+.oui-step-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--nsfw-accent-soft);
+    border: 1px solid var(--nsfw-border-strong);
+    color: var(--nsfw-accent);
+    font-size: 11.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.oui-step-line {
+    flex: 1 1 auto;
+    width: 1.5px;
+    background: linear-gradient(180deg, var(--nsfw-border-strong), transparent);
+    margin-top: 4px;
+}
+
+.oui-collapse-step:last-child .oui-step-line {
+    display: none;
+}
+
+.oui-step-body {
+    flex: 1 1 0%;
+    min-width: 0;
+    padding-bottom: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.oui-step-top,
+.oui-step-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.oui-step-meta,
+.oui-step-titles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.oui-step-phase {
+    font-family: var(--nsfw-font-title) !important;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--nsfw-ink);
+}
+
+.oui-step-trigger {
+    font-size: 11.4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    color: var(--nsfw-gold);
+    word-break: break-word;
+}
+
+.oui-card-title-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.oui-tier-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+}
+
+.oui-tier-badge.tier-fatal {
+    background: rgba(255, 88, 114, 0.16);
+    border: 1px solid rgba(255, 88, 114, 0.45);
+    color: #ff7e93;
+}
+
+.oui-tier-badge.tier-denial {
+    background: rgba(223, 184, 146, 0.16);
+    border: 1px solid rgba(223, 184, 146, 0.45);
+    color: var(--nsfw-gold);
+}
+
+.oui-tier-badge.tier-taboo {
+    background: rgba(182, 128, 224, 0.16);
+    border: 1px solid rgba(182, 128, 224, 0.45);
+    color: #c89ef0;
+}
+
+.oui-part-card.tier-fatal {
+    border-color: rgba(255, 88, 114, 0.48);
+}
+
+/* ── v3.0 多轮递进式「破防追击」对手戏沙盒双仪表盘 ── */
+.nsfw-sim-meters {
+    background: var(--nsfw-bg-elev);
+    border: 1px solid var(--nsfw-border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.nsfw-sim-meter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.nsfw-sim-stage-tag {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--nsfw-accent-soft);
+    border: 1px solid var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-sim-bars {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.nsfw-sim-bar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11.8px;
+    color: var(--nsfw-muted);
+    min-width: 0;
+}
+
+.nsfw-sim-bar-item strong {
+    color: var(--nsfw-ink);
+    font-size: 12.2px;
+}
+
+.nsfw-meter-track {
+    height: 7px;
+    border-radius: 999px;
+    background: var(--nsfw-surface);
+    overflow: hidden;
+    border: 1px solid var(--nsfw-border);
+}
+
+.nsfw-meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.28s ease;
+}
+
+.nsfw-meter-fill.is-defense {
+    background: linear-gradient(90deg, #6da8e8, #7bc49a);
+}
+
+.nsfw-meter-fill.is-betrayal {
+    background: linear-gradient(90deg, var(--nsfw-gold), #ff5270);
+}
+
+.nsfw-sim-thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 290px;
+}
+
+.nsfw-sim-turn {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.nsfw-sim-user-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12.2px;
+}
+
+.nsfw-sim-round {
+    font-size: 10.8px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--nsfw-gold-soft);
+    color: var(--nsfw-gold);
+    font-weight: 600;
+}
+
+.nsfw-sim-user-act {
+    color: var(--nsfw-ink);
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.nsfw-sim-char-reply {
+    font-size: 14.2px;
+    line-height: 1.78;
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+}
+
+.nsfw-sim-char-reply p {
+    margin: 0 0 8px;
+}
+
+.nsfw-sim-char-reply p:last-child {
+    margin-bottom: 0;
+}
+
+.nsfw-sim-turn-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.2px;
+    color: var(--nsfw-muted);
+    padding-top: 4px;
+    border-top: 1px dashed var(--nsfw-border);
+}
+
+.nsfw-sim-echo {
+    color: var(--nsfw-accent);
+}
+
+.nsfw-sim-chip.is-pursuit {
+    border-color: var(--nsfw-border-strong);
+    background: var(--nsfw-accent-soft);
+    color: var(--nsfw-ink);
+}
+
+@media (max-width: 420px) {
+    .nsfw-studio-header .nsfw-font-select {
+        max-width: 96px;
+        padding: 4px 6px;
+        font-size: 11.5px;
+    }
+    .nsfw-studio-header .nsfw-nav-back {
+        padding: 4px 8px;
+        font-size: 11.8px;
+    }
+    .nsfw-lens-wrap {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .nsfw-sim-bars {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 7px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nsfw-root *,
+    .nsfw-root *::before,
+    .nsfw-root *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
+

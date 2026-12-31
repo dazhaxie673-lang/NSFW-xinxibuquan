@@ -1,130 +1,188 @@
 /**
- * 角色第一人称私密自述分卡渲染器 (v2.2)：
- * - 去掉小条目的「向下拉继续看」标签与嵌套滚动条，阅读一气呵成；
- * - 去掉多余的「更色一点 / 更有活人味」可选按钮（默认第一遍生成就必须满格色气 + 满格活人感 + 鲜明个人自评特点），只保留精简的「重写 / 改字 / 锁定」。
+ * 角色第一人称私密自述 · 信笺/暗房分卡阅读渲染器 (v3.0)：
+ * - 支持 `~~嘴硬划掉的漏嘴真心话~~` 微光显影样式 (.oui-crossed-truth)；
+ * - 支持四阶「防线失守与破防因果链」(`CollapseStep`) 时间轴卡片渲染与内联手改；
+ * - 支持 `BodyPartCard` 顶部的「🔥致命死穴 / ⚡嘴硬破绽 / 🔒羞耻禁区」敏感梯度徽章与自白透镜标识。
  */
 
-import { isElementNode, marked } from './vendor/openui-runtime.js';
-
-marked.setOptions({
-    breaks: true,
-    gfm: true,
-});
+import { isElementNode } from './vendor/openui-runtime.js';
+import { SENSITIVITY_TIER_INDEX } from './narrative-lenses.js';
 
 function escapeHtml(text) {
     return String(text ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
-function escapeAttr(text) {
-    return escapeHtml(text).replace(/"/g, '&quot;');
-}
-
-/** 根据标题/名字长度返回自适应字号档位，确保长名字自动缩小字号并换行收在框内 */
 export function getNameLengthTier(text) {
     const len = Array.from(String(text ?? '').trim()).length;
-    if (len <= 6) return 'short';
-    if (len <= 12) return 'mid';
-    if (len <= 20) return 'long';
-    return 'xlong';
+    if (len > 30) return 'xlong';
+    if (len > 18) return 'long';
+    if (len > 11) return 'mid';
+    return 'short';
 }
 
-/** 安全渲染 Markdown 正文 */
-export function renderSafeMarkdown(mdText) {
-    const normalized = String(mdText ?? '')
-        .replace(/\\n/g, '\n')
-        .trim();
-    if (!normalized) return '<p class="oui-muted">正在落笔……</p>';
-    return marked.parse(escapeHtml(normalized));
+function formatInlineRich(escapedText) {
+    return escapedText
+        .replace(/~~([^~\n]{1,180})~~/g, '<del class="oui-crossed-truth" title="嘴硬划掉的漏嘴真心话">$1</del>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>');
 }
 
-function renderBioSection(node, { interactive = true } = {}) {
-    const compId = escapeAttr(node.componentId || '');
-    const rawHeading = String(node.props?.heading ?? '我的自述');
+export function renderSafeMarkdown(raw) {
+    const text = String(raw ?? '').replace(/\\n/g, '\n').trim();
+    if (!text) return '';
+
+    const paragraphs = text.split(/\n{2,}/);
+    return paragraphs.map(block => {
+        const escaped = escapeHtml(block.trim());
+        const formatted = formatInlineRich(escaped).replace(/\n/g, '<br>');
+        return `<p>${formatted}</p>`;
+    }).join('');
+}
+
+function renderBioSection(node, { interactive }) {
+    const props = node.props ?? {};
+    const compId = escapeHtml(node.componentId || 'sec');
+    const rawHeading = String(props.heading ?? '我的自述');
     const heading = escapeHtml(rawHeading);
-    const tier = getNameLengthTier(rawHeading);
-    const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
-    const streaming = Boolean(node.partial);
+    const titleTier = getNameLengthTier(rawHeading);
+    const rawProse = String(props.prose ?? '').replace(/\\n/g, '\n');
 
     return `
-    <article class="oui-card oui-bio-card ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}">
+    <article class="oui-card oui-bio-card ${node.partial ? 'is-streaming' : ''}" data-comp-id="${compId}">
         <header class="oui-card-head">
             <div class="oui-card-titles">
                 <span class="oui-card-kicker">日常自述</span>
-                <h3 class="oui-card-title" data-name-tier="${tier}">${heading}</h3>
+                <h4 class="oui-card-title" data-name-tier="${titleTier}">${heading}</h4>
             </div>
             ${interactive ? `
             <div class="oui-head-btns">
                 <button type="button" class="oui-pin-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>
             </div>` : ''}
         </header>
-        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+        <div class="oui-prose" data-prose-view="${compId}">
+            ${renderSafeMarkdown(rawProse) || '<span class="oui-muted">正在动笔……</span>'}
+        </div>
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
-            <textarea class="nsfw-textarea oui-edit-ta" rows="5">${escapeHtml(rawProse)}</textarea>
+            <textarea class="nsfw-textarea" rows="5">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
-                <button type="button" class="oui-chip-btn is-primary" data-oui-action="save-inline" data-comp-id="${compId}">保存</button>
-                <button type="button" class="oui-chip-btn" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-oui-action="save-inline" data-comp-id="${compId}">保存这段</button>
+                <button type="button" class="nsfw-btn nsfw-btn-ghost nsfw-btn-compact" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
             </div>
         </div>
     </article>`;
 }
 
-function renderBodyPartCard(node, { pinnedSet = new Set(), interactive = true } = {}) {
-    const compId = escapeAttr(node.componentId || '');
-    const partId = String(node.props?.partId ?? '').trim();
-    const rawPartName = String(node.props?.partName ?? '身体部位');
-    const partName = escapeHtml(rawPartName);
-    const tier = getNameLengthTier(rawPartName);
-    const tease = escapeHtml(String(node.props?.tease ?? '').replace(/\\n/g, ' ').trim());
-    const rawProse = String(node.props?.prose ?? '').replace(/\\n/g, '\n');
-    const pinned = pinnedSet.has(partId);
-    const streaming = Boolean(node.partial);
+function renderCollapseStep(node, idx, { interactive }) {
+    const props = node.props ?? {};
+    const compId = escapeHtml(node.componentId || `step_${idx}`);
+    const phase = escapeHtml(String(props.phase ?? `第 ${idx + 1} 阶`));
+    const trigger = escapeHtml(String(props.trigger ?? '').replace(/\\n/g, ' ').trim());
+    const rawReaction = String(props.reaction ?? '').replace(/\\n/g, '\n');
 
     return `
-    <article class="oui-card oui-part-card ${pinned ? 'is-pinned' : ''} ${streaming ? 'is-streaming' : ''}" data-comp-id="${compId}" data-part-id="${escapeAttr(partId)}">
+    <article class="oui-collapse-step ${node.partial ? 'is-streaming' : ''}" data-comp-id="${compId}">
+        <div class="oui-step-rail" aria-hidden="true">
+            <span class="oui-step-dot">${idx + 1}</span>
+            <span class="oui-step-line"></span>
+        </div>
+        <div class="oui-step-body">
+            <header class="oui-step-head">
+                <div class="oui-step-titles">
+                    <span class="oui-step-phase">${phase}</span>
+                    ${trigger ? `<span class="oui-step-trigger">扳机：${trigger}</span>` : ''}
+                </div>
+                ${interactive ? `
+                <button type="button" class="oui-pin-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>` : ''}
+            </header>
+            <div class="oui-prose oui-step-prose" data-prose-view="${compId}">
+                ${renderSafeMarkdown(rawReaction) || '<span class="oui-muted">正在推演防线溃口……</span>'}
+            </div>
+            <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
+                <textarea class="nsfw-textarea" rows="3">${escapeHtml(rawReaction)}</textarea>
+                <div class="oui-editor-bar">
+                    <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-oui-action="save-inline" data-comp-id="${compId}">保存</button>
+                    <button type="button" class="nsfw-btn nsfw-btn-ghost nsfw-btn-compact" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
+                </div>
+            </div>
+        </div>
+    </article>`;
+}
+
+function renderBodyPartCard(node, { pinnedSet, zoneRatings = {}, interactive }) {
+    const props = node.props ?? {};
+    const partId = String(props.partId ?? '');
+    const compId = escapeHtml(node.componentId || `part_${partId}`);
+    const rawPartName = String(props.partName ?? '身体部位');
+    const partName = escapeHtml(rawPartName);
+    const titleTier = getNameLengthTier(rawPartName);
+    const tease = formatInlineRich(escapeHtml(String(props.tease ?? '').replace(/\\n/g, ' ').trim()));
+    const rawProse = String(props.prose ?? '').replace(/\\n/g, '\n');
+    const isPinned = pinnedSet.has(partId);
+    const tier = zoneRatings?.[partId] || 'normal';
+    const tierMeta = tier !== 'normal' ? SENSITIVITY_TIER_INDEX.get(tier) : null;
+
+    return `
+    <article class="oui-card oui-part-card ${isPinned ? 'is-pinned' : ''} tier-${escapeHtml(tier)} ${node.partial ? 'is-streaming' : ''}" data-part-id="${escapeHtml(partId)}" data-comp-id="${compId}">
         <header class="oui-card-head">
             <div class="oui-card-titles">
-                <h3 class="oui-card-title" data-name-tier="${tier}">${partName}</h3>
+                <div class="oui-card-title-line">
+                    <h4 class="oui-card-title" data-name-tier="${titleTier}">${partName}</h4>
+                    ${tierMeta ? `<span class="oui-tier-badge tier-${escapeHtml(tier)}">${escapeHtml(tierMeta.label)}</span>` : ''}
+                </div>
                 ${tease ? `<p class="oui-card-tease">${tease}</p>` : ''}
             </div>
             ${interactive ? `
             <div class="oui-head-btns">
-                <button type="button" class="oui-pin-btn" data-oui-action="reroll-part" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="换个切入点重新写这一处">重写</button>
-                <button type="button" class="oui-pin-btn" data-oui-action="edit-inline" data-comp-id="${compId}">改字</button>
-                <button type="button" class="oui-pin-btn ${pinned ? 'is-active' : ''}" data-oui-action="toggle-pin" data-part-id="${escapeAttr(partId)}" data-part-name="${partName}" title="锁定后整篇重写时会保留这一段">
-                    ${pinned ? '已锁' : '锁定'}
-                </button>
+                <button
+                    type="button"
+                    class="oui-pin-btn ${isPinned ? 'is-active' : ''}"
+                    data-oui-action="toggle-pin"
+                    data-part-id="${escapeHtml(partId)}"
+                    title="${isPinned ? '已锁定：整篇重生成时保留这段' : '锁定这段，重生成时不被覆盖'}"
+                >${isPinned ? '已锁' : '锁定'}</button>
             </div>` : ''}
         </header>
-        <div class="oui-prose" data-prose-view="${compId}">${renderSafeMarkdown(rawProse)}</div>
+
+        <div class="oui-prose" data-prose-view="${compId}">
+            ${renderSafeMarkdown(rawProse) || '<span class="oui-muted">正在倾诉这一处……</span>'}
+        </div>
+
         <div class="oui-inline-editor" data-prose-editor="${compId}" hidden>
-            <textarea class="nsfw-textarea oui-edit-ta" rows="6">${escapeHtml(rawProse)}</textarea>
+            <textarea class="nsfw-textarea" rows="6">${escapeHtml(rawProse)}</textarea>
             <div class="oui-editor-bar">
-                <button type="button" class="oui-chip-btn is-primary" data-oui-action="save-inline" data-comp-id="${compId}">保存这段</button>
-                <button type="button" class="oui-chip-btn" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-oui-action="save-inline" data-comp-id="${compId}">保存修改</button>
+                <button type="button" class="nsfw-btn nsfw-btn-ghost nsfw-btn-compact" data-oui-action="cancel-inline" data-comp-id="${compId}">取消</button>
             </div>
         </div>
+
+        ${interactive ? `
+        <footer class="oui-card-actions">
+            <button type="button" class="nsfw-chip-btn" data-oui-action="reroll-part" data-part-id="${escapeHtml(partId)}" data-part-name="${partName}">重写这段</button>
+            <button type="button" class="nsfw-chip-btn" data-oui-action="edit-inline" data-comp-id="${compId}">手改字句</button>
+        </footer>` : ''}
     </article>`;
 }
 
-/**
- * 渲染完整角色第一人称自述画卷
- */
 export function renderOpenUiDossierHtml(rootNode, {
     pinnedModules = [],
+    zoneRatings = {},
     isStreaming = false,
     interactive = true,
     effectiveAction = 'rewrite',
     styleBadge = '',
+    lensBadge = '',
     hygieneHtml = '',
 } = {}) {
     if (!rootNode || !isElementNode(rootNode)) {
         return `
         <div class="oui-empty">
-            <p class="oui-empty-title">挑好角色、文风与部位，或扫描全书一键续写</p>
-            <p class="oui-empty-desc">默认采用现代自然白话（零古风串味），也可让 AI 按世界观自选或切换 14+ 款精选 AIRP 文风。</p>
+            <p class="oui-empty-title">还没有生成角色自述</p>
+            <p class="oui-empty-desc">选好角色、文风透镜与身体部位后（也可点「⚡灵魂X光」一键推演反直觉暗癖），点底部按钮即可流式生成第一人称 Markdown 自述。</p>
         </div>`;
     }
 
@@ -132,17 +190,21 @@ export function renderOpenUiDossierHtml(rootNode, {
     const rawName = String(props.name ?? '我');
     const name = escapeHtml(rawName);
     const nameTier = getNameLengthTier(rawName);
-    const whisper = escapeHtml(String(props.whisper ?? '').replace(/\\n/g, ' ').trim());
+    const cleanWhisperRaw = String(props.whisper ?? '').replace(/\\n/g, ' ').trim().replace(/^[「“"]|[」”"]$/g, '');
+    const whisperHtml = cleanWhisperRaw ? formatInlineRich(escapeHtml(cleanWhisperRaw)) : '';
     const children = Array.isArray(props.children) ? props.children.filter(isElementNode) : [];
     const pinnedSet = new Set(pinnedModules);
 
     const bioCards = [];
+    const collapseCards = [];
     const partCards = [];
     for (const child of children) {
         if (child.typeName === 'BioSection') {
             bioCards.push(renderBioSection(child, { interactive }));
+        } else if (child.typeName === 'CollapseStep') {
+            collapseCards.push(renderCollapseStep(child, collapseCards.length, { interactive }));
         } else if (child.typeName === 'BodyPartCard') {
-            partCards.push(renderBodyPartCard(child, { pinnedSet, interactive }));
+            partCards.push(renderBodyPartCard(child, { pinnedSet, zoneRatings, interactive }));
         }
     }
 
@@ -155,10 +217,11 @@ export function renderOpenUiDossierHtml(rootNode, {
                 <h2 class="oui-hero-name" data-name-tier="${nameTier}">${name}</h2>
                 <div class="oui-hero-badges">
                     ${styleBadge ? `<span class="oui-style-pill">${escapeHtml(styleBadge)}</span>` : ''}
+                    ${lensBadge && lensBadge !== '私下独白' ? `<span class="oui-lens-pill">${escapeHtml(lensBadge)}</span>` : ''}
                     <span class="oui-mode-pill">${isStreaming ? '正在落笔…' : modeBadge}</span>
                 </div>
             </div>
-            ${whisper ? `<blockquote class="oui-hero-whisper">「${whisper.replace(/^[「“"]|[」”"]$/g, '')}」</blockquote>` : ''}
+            ${whisperHtml ? `<blockquote class="oui-hero-whisper">「${whisperHtml}」</blockquote>` : ''}
             ${!isStreaming && hygieneHtml ? hygieneHtml : ''}
         </header>
 
@@ -168,13 +231,19 @@ export function renderOpenUiDossierHtml(rootNode, {
             <div class="oui-card-stack">${bioCards.join('')}</div>
         </section>` : ''}
 
+        ${collapseCards.length > 0 ? `
+        <section class="oui-section-group">
+            <div class="oui-group-divider"><span>防线失守与破防因果链（四阶防速通）</span></div>
+            <div class="oui-collapse-timeline">${collapseCards.join('')}</div>
+        </section>` : ''}
+
         ${partCards.length > 0 ? `
         <section class="oui-section-group">
             <div class="oui-group-divider"><span>关起门后的身体与私密</span></div>
             <div class="oui-card-stack">${partCards.join('')}</div>
         </section>` : ''}
 
-        ${bioCards.length === 0 && partCards.length === 0 ? `
+        ${bioCards.length === 0 && collapseCards.length === 0 && partCards.length === 0 ? `
         <div class="oui-muted" style="padding:18px 4px">正在倾听她的声音……</div>` : ''}
     </div>`;
 }

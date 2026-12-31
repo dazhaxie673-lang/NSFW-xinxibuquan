@@ -1,8 +1,9 @@
 /**
- * 私密自述补全 · 移动端优先温润交互界面 (v2.2)
- * - 新增「扫描全书自动分拣人物 vs 世界观其他事物」+「一键批量续写所选人物」；
- * - 去掉小条目的「向下拉继续看」浮签与卡片内多余的「更色一点/更有活人味」按钮，插件整体保持限高底部淡出 + 底部动作按钮永久固定不隐藏；
- * - 接入 src/fonts.js 防系统默认字体劫持引擎（剥离 local() + 私有族名 + 国内高速镜像竞速 + 支持直接导入手机本地 .ttf/.woff2 字体文件）。
+ * 私密自述补全 · 移动端优先反套路工作台 (v3.0.0)
+ * - 六大不可靠自白叙事透镜（含 ~~嘴硬划掉真话~~）+ 四套直白器官语域锁 + 17 款精选文风（含专属古风区与 AIRP 预设导入）；
+ * - 正反双面交互式 SVG 人体敏感热区图 + 「🔥致命死穴 / ⚡嘴硬破绽 / 🔒羞耻禁区」敏感度梯度；
+ * - 四阶「防线失守与破防因果链」+「分层破防递进绿灯组 (stage_gated)」+ `@D0` 防速通现实感限制器；
+ * - AI 灵魂X光暗癖推演器 + 实况聊天记忆萃取 + 同书角色暗中对比 + 全书触发隐患体检一键修复 + 多轮破防追击沙盒与破绽反哺。
  */
 
 import {
@@ -38,20 +39,23 @@ import {
     patchOpenUiProgram,
     synthesizeAstFromMarkdown,
     updateNodeProseInAst,
+    upsertCardIntoAst,
 } from './openui-lore.js';
 import { getNameLengthTier, renderOpenUiDossierHtml, renderSafeMarkdown } from './openui-renderer.js';
 import {
     DEFAULT_SYSTEM_PROMPT,
     buildComposedPrompt,
     buildDirectorRefineMessages,
+    buildExtractSimTellMessages,
     buildFinalMessages,
     buildHygienePolishMessages,
     buildModulePatchMessages,
-    buildSandboxSimMessages,
+    buildMultiTurnSimMessages,
     buildStyleRestyleMessages,
     buildWholeBookScanMessages,
     parseCustomPartNames,
     parseEntryOutput,
+    parseSimTurnOutput,
     parseWholeBookScanOutput,
     resolveTargetSubject,
     snapshotCharacter,
@@ -67,6 +71,25 @@ import {
     resolveActiveProseStyle,
 } from './prose-styles.js';
 import {
+    NARRATIVE_LENSES,
+    NARRATIVE_LENS_INDEX,
+    ORGAN_REGISTERS,
+    ORGAN_REGISTER_INDEX,
+    SENSITIVITY_TIER_INDEX,
+    buildSoulXrayMessages,
+    extractRecentChatContext,
+    nextSensitivityTier,
+    parseSoulXrayOutput,
+} from './narrative-lenses.js';
+import { renderSensualBodyMapHtml } from './body-map.js';
+import {
+    auditWorldBookMechanics,
+    autoFixWorldBookMechanics,
+    buildCharacterBookV2Export,
+    buildMvuEjsDynamicWorldBookData,
+    buildStRegexScriptsJson,
+} from './st-ecosystem.js';
+import {
     auditProseHygiene,
     renderDiffViewHtml,
     renderHygieneStripHtml,
@@ -78,8 +101,10 @@ import {
     listWorldBooks,
     replaceEntryContent,
     saveStandaloneCharacterWorldBook,
+    saveWorldBook,
     smartWriteEntry,
     upsertCompanionIntimateEntry,
+    upsertStageGatedEntries,
 } from './worldbook.js';
 import {
     loadApiKey,
@@ -103,8 +128,8 @@ const AIRP_PRESET_INPUT_ID = 'nsfw_airp_preset_file_input';
 
 const SIM_ACTIONS = [
     '从背后贴近，温热鼻息拂过她的后颈与耳廓，手指轻轻拢住手腕',
-    '握住她的脚踝放到膝上，指腹顺着足弓与脚趾慢慢摩挲试探',
-    '在亲密半途故意停下动作盯着她的眼睛，逼她自己开口说想要',
+    '握住她的脚踝放到膝上，指腹顺着袜口勒痕与足弓慢慢摩挲试探',
+    '在亲密半途故意停下动作盯着她的眼睛，拆穿她刚才嘴硬找的借口',
     '事后替她拢好凌乱衣领，指尖故意碰了碰锁骨上刚留下的红痕',
 ];
 
@@ -113,6 +138,7 @@ const state = {
     apiKey: '',
     profileSecrets: {},
     worldBooks: [],
+    rawWorldBookData: null,
     entries: [],
     /** 全书扫描面板开关与覆盖状态 */
     scanOpen: false,
@@ -121,7 +147,11 @@ const state = {
     manualCharOverrides: new Map(), // uid -> boolean (true=人物, false=世界观)
     batchSelectedUids: new Set(),
     batchProgress: new Map(), // uid -> { state: 'pending'|'running'|'done'|'error', text: string }
-    batchModePending: false, // 倾向弹窗确认后是走单人还是批量
+    batchModePending: false,
+    /** v3.0 灵魂X光推演状态 */
+    xrayBusy: false,
+    xrayHypotheses: [],
+    xrayAppliedIdx: -1,
     entryUid: null,
     entryContent: '',
     entryBaseText: '',
@@ -139,9 +169,16 @@ const state = {
     backups: [],
     activeTab: 'cards',
     mobileView: 'setup',
+    /** v3.0 多轮递进破防试戏沙盒状态 */
     simInput: SIM_ACTIONS[0],
     simOutput: '',
+    simHistory: [],
+    simDefense: 100,
+    simBetrayal: 0,
+    simStage: '第一阶 · 人前伪装壳',
+    simNextMoves: [],
     simBusy: false,
+    simExtractBusy: false,
     busy: false,
     statusText: '',
     statusTone: '',
@@ -218,9 +255,32 @@ function sanitizeLoadedConfig(raw) {
         cfg.proseStyleId = 'modern_daily';
     }
     cfg.customProseStyle = String(cfg.customProseStyle ?? '');
+    if (!NARRATIVE_LENS_INDEX.has(cfg.narrativeLens)) {
+        cfg.narrativeLens = 'candid_monologue';
+    }
+    if (!ORGAN_REGISTER_INDEX.has(cfg.organRegister)) {
+        cfg.organRegister = 'natural_colloquial';
+    }
     cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
         ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
         : [];
+    cfg.partViewMode = cfg.partViewMode === 'bodymap' ? 'bodymap' : 'pills';
+
+    const cleanRatings = {};
+    if (cfg.zoneRatings && typeof cfg.zoneRatings === 'object') {
+        for (const [k, v] of Object.entries(cfg.zoneRatings)) {
+            if (MODULE_INDEX.has(k) && SENSITIVITY_TIER_INDEX.has(v) && v !== 'normal') {
+                cleanRatings[k] = v;
+            }
+        }
+    }
+    cfg.zoneRatings = cleanRatings;
+    cfg.includeCollapseChain = cfg.includeCollapseChain !== undefined ? Boolean(cfg.includeCollapseChain) : true;
+    cfg.injectPacingDirector = cfg.injectPacingDirector !== undefined ? Boolean(cfg.injectPacingDirector) : true;
+    cfg.useChatMemory = Boolean(cfg.useChatMemory);
+    cfg.contrastUid = cfg.contrastUid !== null && cfg.contrastUid !== undefined && cfg.contrastUid !== ''
+        ? Number(cfg.contrastUid)
+        : null;
 
     if (!WRITE_MODES.some(m => m.id === cfg.writeMode)) {
         cfg.writeMode = 'smart_entry';
@@ -423,7 +483,7 @@ function getEffectiveClassifiedEntries() {
     });
 }
 
-/** 渲染全书扫描分拣面板（自动区分人物 vs 世界观其他事物 + 一键批量续写） */
+/** 渲染全书扫描分拣面板（自动区分人物 vs 世界观其他事物 + 一键批量续写 + 🩺 世界书机械隐患体检修复） */
 function renderBookScanPanel() {
     const panels = $$('[data-role="book-scan-panel"]');
     if (panels.length === 0) return;
@@ -479,6 +539,38 @@ function renderBookScanPanel() {
         </div>`;
     }).join('');
 
+    // 🩺 全书机械触发与防爆体检仪
+    const mechAudit = state.rawWorldBookData ? auditWorldBookMechanics(state.rawWorldBookData) : null;
+    let mechHtml = '';
+    if (mechAudit && mechAudit.totalEntries > 0) {
+        if (mechAudit.issues.length === 0) {
+            mechHtml = `
+            <div class="nsfw-mech-card is-healthy">
+                <span>🩺 触发体检正常：全书 ${mechAudit.totalEntries} 条（常驻占比 ${mechAudit.constantRatio}%），零死词零递归风险</span>
+            </div>`;
+        } else {
+            const issueRows = mechAudit.issues.slice(0, 5).map(it => `
+                <div class="nsfw-mech-item is-${escapeAttr(it.severity)}">
+                    <strong>[${it.severity === 'error' ? '硬伤' : it.severity === 'warn' ? '隐患' : '提示'}] ${escapeHtml(it.title)}</strong>：${escapeHtml(it.detail)}
+                </div>
+            `).join('');
+            mechHtml = `
+            <details class="nsfw-sub-details nsfw-mech-card is-warn" ${mechAudit.fixableCount > 0 ? 'open' : ''}>
+                <summary>
+                    <span>🩺 检出 ${mechAudit.issues.length} 项酒馆世界书机械触发隐患（常驻占比 ${mechAudit.constantRatio}%）</span>
+                </summary>
+                <div class="nsfw-sub-body">
+                    ${issueRows}
+                    ${mechAudit.issues.length > 5 ? `<div class="nsfw-help-note">…其余 ${mechAudit.issues.length - 5} 项同类隐患一并处理</div>` : ''}
+                    ${mechAudit.fixableCount > 0 ? `
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="autofix-wb-mechanics" ${state.busy ? 'disabled' : ''}>
+                        一键无损修复 ${mechAudit.fixableCount} 处触发/递归隐患
+                    </button>` : ''}
+                </div>
+            </details>`;
+        }
+    }
+
     const batchBtnLabel = state.busy
         ? '正在批量续写人物…'
         : pickedCount > 0
@@ -509,6 +601,8 @@ function renderBookScanPanel() {
             ${worldRows}
         </div>
     </details>` : ''}
+
+    ${mechHtml}
 
     <div class="nsfw-scan-actions">
         <button
@@ -552,12 +646,26 @@ function buildProseStyleCardHtml() {
         >${escapeHtml(m.label)}</button>
     `).join('');
 
+    const lensPills = NARRATIVE_LENSES.map(l => `
+        <button
+            type="button"
+            class="nsfw-lens-pill"
+            data-lens-select="${escapeAttr(l.id)}"
+            aria-pressed="${l.id === 'candid_monologue'}"
+            title="${escapeAttr(l.desc)}"
+        >${escapeHtml(l.short)}</button>
+    `).join('');
+
+    const registerOpts = ORGAN_REGISTERS.map(r => `
+        <option value="${escapeAttr(r.id)}">${escapeHtml(r.label)}</option>
+    `).join('');
+
     return `
-    <!-- 第二步：整体写作文风（默认通用现代白话 / 让模型自选 / 选择其他含专属古风区与 AIRP 预设导入） -->
+    <!-- 第二步：整体写作文风 · 自白叙事透镜 · 直白器官语域 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">2</span>
-            <span class="nsfw-step-title">整体写作文风</span>
+            <span class="nsfw-step-title">文风与自白透镜</span>
             <div class="nsfw-head-actions">
                 <button type="button" class="nsfw-text-btn" data-action="restyle-current-draft" data-role="quick-restyle-btn" title="保留已有部位与事实，直接按当前文风改写整篇" hidden>按此文风改写当前稿</button>
             </div>
@@ -603,6 +711,27 @@ function buildProseStyleCardHtml() {
                 ></textarea>
             </div>
         </div>
+
+        <!-- v3.0 六种反套路不可靠自白叙事透镜 -->
+        <div class="nsfw-lens-block">
+            <div class="nsfw-between-row">
+                <span class="nsfw-sensory-label">自白叙事切口（拒绝老实报账）：</span>
+            </div>
+            <div class="nsfw-lens-wrap" role="group" aria-label="自白叙事透镜">
+                ${lensPills}
+            </div>
+            <div class="nsfw-help-note" data-role="lens-desc">
+                关起门卸下人前包袱后的真实内心剖白，带强烈主观好恶与性格滤镜。
+            </div>
+        </div>
+
+        <!-- v3.0 直白器官与动作语域锁 -->
+        <div class="nsfw-field-row">
+            <span class="nsfw-field-label">语域锁</span>
+            <select class="nsfw-select nsfw-compact-select" data-bind="organRegister" aria-label="直白器官与情色语域锁">
+                ${registerOpts}
+            </select>
+        </div>
     </section>`;
 }
 
@@ -630,7 +759,7 @@ function buildSetupStepsHtml(scope) {
             <span class="nsfw-step-num">1</span>
             <span class="nsfw-step-title">选择世界书角色</span>
             <div class="nsfw-head-actions">
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="scan-whole-book" title="自动分辨全书里哪些是人物、哪些是世界观设定，并支持一键批量续写">扫描全书人物</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="scan-whole-book" title="自动分辨全书人物 vs 世界观设定、体检世界书触发隐患并支持一键批量续写">扫描/体检全书</button>
                 <button type="button" class="nsfw-text-btn" data-action="refresh-worlds" title="重新读取世界书列表">刷新</button>
             </div>
         </div>
@@ -663,7 +792,7 @@ function buildSetupStepsHtml(scope) {
             </div>
         </div>
 
-        <!-- 全书人物 vs 世界观智能分拣与一键续写面板 -->
+        <!-- 全书人物 vs 世界观智能分拣 + 机械隐患体检面板 -->
         <div class="nsfw-scan-box" data-role="book-scan-panel" hidden></div>
 
         <div class="nsfw-format-box" data-role="format-hint-box">
@@ -682,41 +811,76 @@ function buildSetupStepsHtml(scope) {
                 <pre class="nsfw-original-pre" data-role="original-text">（尚未选择条目）</pre>
             </div>
         </div>
+
+        <!-- v3.0 实况聊天记忆萃取 & 同书双角色暗涌对比 -->
+        <details class="nsfw-sub-details nsfw-context-link-box">
+            <summary>
+                <span>实况聊天记忆萃取 & 同书他人对比视角</span>
+                <span class="nsfw-count-tag" data-role="context-link-badge" hidden>已启用</span>
+            </summary>
+            <div class="nsfw-sub-body">
+                <label class="nsfw-check-line">
+                    <input type="checkbox" data-bind="useChatMemory" />
+                    <span>💬 萃取当前聊天最近暧昧实况（把刚发生的擦边接触与嘴硬反应化进她的身体记忆）</span>
+                </label>
+                <div class="nsfw-help-note nsfw-chat-digest-preview" data-role="chat-memory-preview" hidden></div>
+
+                <label class="nsfw-stack-field">
+                    <span class="nsfw-field-label">👀 同书暗中参照对比角色（写出羡慕/自卑身材对比或怕隔墙被听见的心虚）</span>
+                    <select class="nsfw-select" data-bind="contrastUid" aria-label="选择同书对比角色">
+                        <option value="">不关联其他角色（仅专注本人）</option>
+                    </select>
+                </label>
+            </div>
+        </details>
     </section>
 
     ${buildProseStyleCardHtml()}
 
-    <!-- 第三步：本次倾向与感官特写 -->
+    <!-- 第三步：本次倾向与 ⚡ AI 灵魂X光暗癖推演 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">3</span>
             <span class="nsfw-step-title">本次倾向</span>
-            <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
+            <div class="nsfw-head-actions">
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="穿透角色日常职业惯性、自卑伤口与失控悖论，一键推演 3 组反套路暗癖方案并自动标定致命死穴">⚡ 灵魂X光推演</button>
+                <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
+            </div>
         </div>
         <textarea
             class="nsfw-textarea nsfw-tendency-ta"
             data-bind="tendency"
             rows="2"
-            placeholder="写下这次想看的个人特点、反差或性癖（例如：平时对自己身材有点自卑总爱遮着，嘴上保守害羞，其实底下特别敏感易湿……）"
+            placeholder="写下这次想看的个人特点、反差或性癖（也可点右上角「⚡ 灵魂X光推演」一键生成 3 组反直觉暗癖方案）"
         ></textarea>
+        <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
         ${buildSensoryTagsHtml()}
     </section>
 
-    <!-- 第四步：细腻身体部位 -->
+    <!-- 第四步：细腻身体部位 · 正反双面交互式人体热区图 · 死穴梯度 · 四阶破防因果链 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">4</span>
-            <span class="nsfw-step-title">要写的身体部位</span>
+            <span class="nsfw-step-title">身体部位与死穴</span>
             <div class="nsfw-head-actions">
+                <div class="nsfw-view-mini-switch" role="group" aria-label="部位点选视图切换">
+                    <button type="button" class="nsfw-mini-view-btn is-active" data-part-view="pills">标签</button>
+                    <button type="button" class="nsfw-mini-view-btn" data-part-view="bodymap">人体图</button>
+                </div>
                 <span class="nsfw-count-tag" data-role="part-count">已选 5 处</span>
                 <button type="button" class="nsfw-text-btn" data-action="parts-all">全选</button>
                 <button type="button" class="nsfw-text-btn" data-action="parts-clear">清空</button>
             </div>
         </div>
 
-        <div class="nsfw-parts-container">
-            ${buildBodyPartsPickerHtml()}
+        <div class="nsfw-parts-pills-view" data-role="parts-pills-view">
+            <div class="nsfw-parts-container">
+                ${buildBodyPartsPickerHtml()}
+            </div>
+            <div class="nsfw-tier-strip" data-role="pills-tier-strip"></div>
         </div>
+
+        <div class="nsfw-parts-map-view" data-role="parts-map-view" hidden></div>
 
         <div class="nsfw-custom-part-row">
             <input
@@ -727,6 +891,11 @@ function buildSetupStepsHtml(scope) {
                 aria-label="自由补充其他身体部位"
             />
         </div>
+
+        <label class="nsfw-check-line nsfw-collapse-toggle-line">
+            <input type="checkbox" data-bind="includeCollapseChain" checked />
+            <span>⛓️ 同时生成「四阶防线失守与破防因果链」（教 AI 循序渐进破防，严禁第一回合秒发情）</span>
+        </label>
     </section>
 
     <!-- 折叠高级项：落盘目标、接口配置与提示词微调 -->
@@ -745,6 +914,11 @@ function buildSetupStepsHtml(scope) {
             <label class="nsfw-stack-field" data-role="companion-keys-wrap" hidden>
                 <span class="nsfw-field-label">绿灯子条目触发词（逗号分隔）</span>
                 <input type="text" class="nsfw-input" data-bind="companionKeys" placeholder="亲吻, 喘息, 脖颈, 锁骨, 足…" />
+            </label>
+
+            <label class="nsfw-check-line" data-role="pacing-director-wrap">
+                <input type="checkbox" data-bind="injectPacingDirector" checked />
+                <span>分条落盘时自动附挂 @D0「现实感限制器与防速通导演术」（强力遏制 AI 一楼快进整场戏）</span>
             </label>
 
             <label class="nsfw-check-line">
@@ -839,8 +1013,12 @@ function buildMoreMenuHtml() {
             <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制 Markdown 全文</button>
             <button type="button" class="nsfw-menu-item" data-action="restyle-current-draft">按当前所选文风改写整篇</button>
             <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
+            <button type="button" class="nsfw-menu-item" data-action="save-stage-gated-now">存为分层破防递进绿灯组（防秒发情）</button>
             <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
             <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-mvu-ejs-json">导出 MVU+EJS 动态破防世界书 (.json)</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色卡内嵌书+正则包 (.json)</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-st-regex-json">导出酒馆「嘴硬划掉真话」美化正则 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复写入前原文备份</button>
             <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空当前草稿</button>
         </div>
@@ -860,7 +1038,7 @@ function buildResultStageHtml(scope) {
                 <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">分卡阅读</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">MD 全文</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diff" aria-selected="false">原文对比</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">试戏</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">破防试戏</button>
             </div>
             <select class="nsfw-mini-select" data-role="version-select" aria-label="历史版本切换" hidden></select>
         </div>
@@ -887,13 +1065,43 @@ function buildResultStageHtml(scope) {
 
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="sim" hidden>
                     <div class="nsfw-sim-box">
-                        <p class="nsfw-help-note">输入一句挑逗或触碰动作，测试这段第一人称自述在实战对手戏里够不够有性格、够不够色：</p>
-                        <div class="nsfw-sim-presets">${simChips}</div>
-                        <div class="nsfw-inline-row">
-                            <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你对她的动作或话语…" />
-                            <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim">试演一段</button>
+                        <!-- v3.0 破防追击实时双仪表盘 -->
+                        <div class="nsfw-sim-meters" data-role="sim-meters">
+                            <div class="nsfw-sim-meter-head">
+                                <span class="nsfw-sim-stage-tag" data-role="sim-stage-tag">第一阶 · 人前伪装壳</span>
+                                <div class="nsfw-head-actions">
+                                    <button type="button" class="nsfw-chip-btn is-blush" data-action="extract-sim-tell" data-role="extract-sim-btn" title="把刚才多轮追击中撞出的鲜活新破绽淬炼成一张第一人称卡片补回她的自述" hidden>✨ 淬炼新破绽入稿</button>
+                                    <button type="button" class="nsfw-text-btn" data-action="reset-sim" data-role="reset-sim-btn" hidden>重置回合</button>
+                                </div>
+                            </div>
+                            <div class="nsfw-sim-bars">
+                                <div class="nsfw-sim-bar-item">
+                                    <div class="nsfw-between-row">
+                                        <span>🛡️ 心理防线余量</span>
+                                        <strong data-role="sim-defense-val">100%</strong>
+                                    </div>
+                                    <div class="nsfw-meter-track"><div class="nsfw-meter-fill is-defense" data-role="sim-defense-bar" style="width:100%"></div></div>
+                                </div>
+                                <div class="nsfw-sim-bar-item">
+                                    <div class="nsfw-between-row">
+                                        <span>🔥 生理失守度</span>
+                                        <strong data-role="sim-betrayal-val">0%</strong>
+                                    </div>
+                                    <div class="nsfw-meter-track"><div class="nsfw-meter-fill is-betrayal" data-role="sim-betrayal-bar" style="width:0%"></div></div>
+                                </div>
+                            </div>
                         </div>
-                        <div class="nsfw-sim-output" data-role="sim-output">点击「试演一段」即可看到角色即时反应。</div>
+
+                        <div class="nsfw-sim-output nsfw-sim-thread" data-role="sim-output">
+                            <span class="oui-muted">选一句下方的试探起手式（或自己输入动作），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>
+                        </div>
+
+                        <div class="nsfw-sim-presets" data-role="sim-pursuit-chips">${simChips}</div>
+
+                        <div class="nsfw-inline-row">
+                            <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你下一步的试探或追击动作…" />
+                            <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim" data-role="run-sim-btn">发起试探</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -905,7 +1113,7 @@ function buildResultStageHtml(scope) {
                 type="text"
                 class="nsfw-input"
                 data-role="director-input"
-                placeholder="哪儿想微调？写一句让它改（如：语气再自卑害羞一点）"
+                placeholder="哪儿想微调？写一句让它改（如：改成嘴硬涂改体、加上脚踝袜口勒痕）"
             />
             <button type="button" class="nsfw-chip-btn is-blush" data-action="director-send">微调</button>
         </div>
@@ -1025,11 +1233,15 @@ function buildTendencyDialogHtml() {
         <form method="dialog" class="nsfw-tendency-sheet" id="nsfw_tendency_form">
             <div class="nsfw-sheet-head">
                 <h3 class="nsfw-sheet-title">先定一下这次的倾向？</h3>
-                <button type="button" class="nsfw-close-btn" data-action="cancel-tendency-modal" aria-label="关闭">✕</button>
+                <div class="nsfw-head-actions">
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray">⚡ 灵魂X光推演</button>
+                    <button type="button" class="nsfw-close-btn" data-action="cancel-tendency-modal" aria-label="关闭">✕</button>
+                </div>
             </div>
             <p class="nsfw-sheet-desc" id="nsfw_tendency_modal_sub">
-                写一两句你这次想看的性格态度、反差或性癖（也可直接跳过，完全顺着角色原本的自卑/保守/放浪脾气发挥）。
+                写一两句你这次想看的性格态度、反差或性癖（也可点「⚡ 灵魂X光推演」一键生成 3 组反套路暗癖，或直接跳过顺着原性格发挥）。
             </p>
+            <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
             <textarea
                 id="nsfw_tendency_modal_ta"
                 class="nsfw-textarea"
@@ -1136,6 +1348,274 @@ function renderSensoryTagPills() {
     }
 }
 
+function renderLensAndRegisterControls() {
+    const cfg = state.config;
+    const curLens = cfg.narrativeLens || 'candid_monologue';
+    const lensMeta = NARRATIVE_LENS_INDEX.get(curLens) || NARRATIVE_LENSES[0];
+
+    for (const pill of $$('[data-lens-select]')) {
+        const active = pill.dataset.lensSelect === curLens;
+        pill.classList.toggle('is-selected', active);
+        pill.setAttribute('aria-pressed', String(active));
+    }
+    for (const desc of $$('[data-role="lens-desc"]')) {
+        desc.textContent = `${lensMeta.badge} · ${lensMeta.desc}`;
+    }
+    for (const sel of $$('[data-bind="organRegister"]')) {
+        sel.value = cfg.organRegister || 'natural_colloquial';
+    }
+}
+
+function renderContextLinkControls() {
+    const cfg = state.config;
+    const chatInfo = extractRecentChatContext(10);
+
+    for (const chk of $$('[data-bind="useChatMemory"]')) {
+        chk.checked = Boolean(cfg.useChatMemory);
+    }
+
+    for (const prev of $$('[data-role="chat-memory-preview"]')) {
+        if (!cfg.useChatMemory) {
+            prev.hidden = true;
+        } else {
+            prev.hidden = false;
+            prev.textContent = chatInfo.available
+                ? `已捕获最近 ${chatInfo.count} 条聊天实况：\n${chatInfo.digest.slice(0, 260)}${chatInfo.digest.length > 260 ? '…' : ''}`
+                : '当前环境暂无可读取的最近聊天消息（在酒馆打开任意对话后即可自动萃取最近 10 轮擦边细节）。';
+        }
+    }
+
+    const peerEntries = getEffectiveClassifiedEntries().filter(
+        e => e.effectiveIsChar && e.uid !== state.entryUid,
+    );
+    const contrastVal = cfg.contrastUid !== null && cfg.contrastUid !== undefined && peerEntries.some(e => e.uid === Number(cfg.contrastUid))
+        ? String(cfg.contrastUid)
+        : '';
+    if (contrastVal === '' && cfg.contrastUid !== null) {
+        cfg.contrastUid = null;
+    }
+
+    const optsHtml = [
+        '<option value="">不关联其他角色（仅专注本人）</option>',
+        ...peerEntries.map(e => `<option value="${e.uid}">对照同书角色：${escapeHtml(e.label)}</option>`),
+    ].join('');
+
+    for (const sel of $$('[data-bind="contrastUid"]')) {
+        sel.innerHTML = optsHtml;
+        sel.value = contrastVal;
+    }
+
+    const active = Boolean(cfg.useChatMemory) || contrastVal !== '';
+    for (const badge of $$('[data-role="context-link-badge"]')) {
+        badge.hidden = !active;
+        if (active) {
+            const parts = [];
+            if (cfg.useChatMemory) parts.push('聊天记忆');
+            if (contrastVal !== '') parts.push('他人对照');
+            badge.textContent = `已启用: ${parts.join('+')}`;
+        }
+    }
+}
+
+function renderXrayTray() {
+    const list = Array.isArray(state.xrayHypotheses) ? state.xrayHypotheses : [];
+    const show = state.xrayBusy || list.length > 0;
+
+    for (const btn of $$('[data-action="run-soul-xray"]')) {
+        btn.disabled = state.xrayBusy || state.busy;
+        btn.textContent = state.xrayBusy ? '⚡ 正在透视灵魂反差…' : '⚡ 灵魂X光推演';
+    }
+
+    for (const tray of $$('[data-role="xray-tray"]')) {
+        tray.hidden = !show;
+        if (!show) {
+            tray.innerHTML = '';
+            continue;
+        }
+        if (state.xrayBusy) {
+            tray.innerHTML = '<div class="nsfw-xray-loading">正在穿透她的日常职业惯性、自卑软肋与禁声悖论，推演 3 组反套路暗癖…</div>';
+            continue;
+        }
+
+        tray.innerHTML = list.map((hyp, idx) => {
+            const applied = state.xrayAppliedIdx === idx;
+            const lensLabel = NARRATIVE_LENS_INDEX.get(hyp.recommendedLens)?.short || '嘴硬涂改体';
+            const fatalName = MODULE_INDEX.get(hyp.fatalPart)?.short || hyp.fatalPart;
+            const denialName = MODULE_INDEX.get(hyp.denialPart)?.short || hyp.denialPart;
+            const tabooName = MODULE_INDEX.get(hyp.tabooPart)?.short || hyp.tabooPart;
+            return `
+            <article class="nsfw-xray-card ${applied ? 'is-applied' : ''}">
+                <div class="nsfw-xray-top">
+                    <span class="nsfw-xray-angle">${escapeHtml(hyp.angle)}</span>
+                    <strong class="nsfw-xray-title">${escapeHtml(hyp.title)}</strong>
+                </div>
+                <p class="nsfw-xray-desc">${escapeHtml(hyp.tendency)}</p>
+                <div class="nsfw-xray-meta">
+                    <span class="nsfw-bmap-key is-fatal">🔥死穴:${escapeHtml(fatalName)}</span>
+                    <span class="nsfw-bmap-key is-denial">⚡嘴硬:${escapeHtml(denialName)}</span>
+                    <span class="nsfw-bmap-key is-taboo">🔒禁区:${escapeHtml(tabooName)}</span>
+                    <span class="nsfw-xray-lens">透镜:${escapeHtml(lensLabel)}</span>
+                </div>
+                <button
+                    type="button"
+                    class="nsfw-btn ${applied ? 'nsfw-btn-ghost' : 'nsfw-btn-primary'} nsfw-btn-compact nsfw-xray-apply-btn"
+                    data-xray-apply="${idx}"
+                >${applied ? '✓ 已套用该暗癖方案（含透镜与死穴）' : '一键套用此方案（自动配好透镜 + 死穴部位）'}</button>
+            </article>`;
+        }).join('');
+    }
+}
+
+function buildSelectedPartsTierChipsHtml() {
+    const pickedSet = new Set(state.config.modules || []);
+    const orderedSelected = MODULES.filter(m => pickedSet.has(m.id));
+    if (orderedSelected.length === 0) {
+        return '<span class="nsfw-help-note">点选上方身体部位后，可在此一键标定「🔥致命死穴 / ⚡嘴硬破绽 / 🔒羞耻禁区」梯度。</span>';
+    }
+    const zoneRatings = state.config.zoneRatings || {};
+    return [
+        '<span class="nsfw-tier-strip-lead">点已选胶囊切换敏感梯度：</span>',
+        ...orderedSelected.map(mod => {
+            const curTier = zoneRatings[mod.id] || 'normal';
+            const tierMeta = SENSITIVITY_TIER_INDEX.get(curTier) || SENSITIVITY_TIER_INDEX.get('normal');
+            return `
+            <div class="nsfw-tier-chip tier-${escapeAttr(curTier)}">
+                <button
+                    type="button"
+                    class="nsfw-tier-cycle-btn"
+                    data-tier-cycle="${escapeAttr(mod.id)}"
+                    title="点击切换该部位敏感梯度：常规敏感 → 🔥致命死穴 → ⚡嘴硬破绽 → 🔒羞耻禁区"
+                >
+                    <span class="nsfw-tier-part">${escapeHtml(mod.short)}</span>
+                    <span class="nsfw-tier-badge">${escapeHtml(tierMeta.short)}</span>
+                </button>
+            </div>`;
+        }),
+    ].join('');
+}
+
+function renderBodyPartPills() {
+    const viewMode = state.config.partViewMode === 'bodymap' ? 'bodymap' : 'pills';
+    const picked = new Set(state.config.modules || []);
+    const zoneRatings = state.config.zoneRatings || {};
+    const customList = parseCustomPartNames(state.config.customParts);
+
+    for (const vBtn of $$('[data-part-view]')) {
+        const active = vBtn.dataset.partView === viewMode;
+        vBtn.classList.toggle('is-active', active);
+        vBtn.setAttribute('aria-pressed', String(active));
+    }
+    for (const pView of $$('[data-role="parts-pills-view"]')) {
+        pView.hidden = viewMode !== 'pills';
+    }
+    for (const mView of $$('[data-role="parts-map-view"]')) {
+        mView.hidden = viewMode !== 'bodymap';
+        if (viewMode === 'bodymap') {
+            mView.innerHTML = renderSensualBodyMapHtml({
+                selectedIds: state.config.modules || [],
+                zoneRatings,
+            });
+        }
+    }
+
+    for (const pill of $$('.nsfw-part-pill[data-part-toggle]')) {
+        const id = pill.dataset.partToggle;
+        const mod = MODULE_INDEX.get(id);
+        const on = picked.has(id);
+        const tier = on ? (zoneRatings[id] || 'normal') : 'normal';
+        pill.classList.toggle('is-selected', on);
+        pill.classList.toggle('tier-fatal', on && tier === 'fatal');
+        pill.classList.toggle('tier-denial', on && tier === 'denial');
+        pill.classList.toggle('tier-taboo', on && tier === 'taboo');
+        pill.setAttribute('aria-pressed', String(on));
+        if (mod) {
+            const icon = !on ? '' : tier === 'fatal' ? '🔥 ' : tier === 'denial' ? '⚡ ' : tier === 'taboo' ? '🔒 ' : '';
+            pill.textContent = `${icon}${mod.short}`;
+        }
+    }
+
+    const pillsTierHtml = buildSelectedPartsTierChipsHtml();
+    for (const strip of $$('[data-role="pills-tier-strip"]')) {
+        strip.innerHTML = pillsTierHtml;
+    }
+
+    const total = picked.size + customList.length;
+    for (const badge of $$('[data-role="part-count"]')) {
+        badge.textContent = total > 0 ? `已选 ${total} 处` : '未选部位';
+    }
+}
+
+function renderSandboxArena() {
+    const hasTurns = state.simHistory.length > 0;
+    const def = Math.max(0, Math.min(100, Number(state.simDefense) || 0));
+    const bet = Math.max(0, Math.min(100, Number(state.simBetrayal) || 0));
+
+    for (const tag of $$('[data-role="sim-stage-tag"]')) {
+        tag.textContent = state.simStage || '第一阶 · 人前伪装壳';
+    }
+    for (const val of $$('[data-role="sim-defense-val"]')) {
+        val.textContent = `${def}%`;
+    }
+    for (const bar of $$('[data-role="sim-defense-bar"]')) {
+        bar.style.width = `${def}%`;
+    }
+    for (const val of $$('[data-role="sim-betrayal-val"]')) {
+        val.textContent = `${bet}%`;
+    }
+    for (const bar of $$('[data-role="sim-betrayal-bar"]')) {
+        bar.style.width = `${bet}%`;
+    }
+
+    for (const exBtn of $$('[data-role="extract-sim-btn"]')) {
+        exBtn.hidden = !hasTurns;
+        exBtn.disabled = state.simBusy || state.simExtractBusy || state.busy;
+        exBtn.textContent = state.simExtractBusy ? '✨ 正在淬炼入稿…' : '✨ 淬炼新破绽入稿';
+    }
+    for (const rstBtn of $$('[data-role="reset-sim-btn"]')) {
+        rstBtn.hidden = !hasTurns || state.simBusy;
+    }
+    for (const runBtn of $$('[data-role="run-sim-btn"]')) {
+        runBtn.disabled = state.simBusy || state.busy;
+        runBtn.textContent = state.simBusy ? '对手戏中…' : (hasTurns ? '继续追击' : '发起试探');
+    }
+
+    const activeChips = state.simNextMoves.length > 0 ? state.simNextMoves : SIM_ACTIONS;
+    const chipsHtml = activeChips.map(act => `
+        <button type="button" class="nsfw-sim-chip ${state.simNextMoves.length > 0 ? 'is-pursuit' : ''}" data-action="pick-sim-preset" data-sim-text="${escapeAttr(act)}">${state.simNextMoves.length > 0 ? '🎯 ' : ''}${escapeHtml(act)}</button>
+    `).join('');
+    for (const box of $$('[data-role="sim-pursuit-chips"]')) {
+        box.innerHTML = chipsHtml;
+    }
+
+    for (const simBox of $$('[data-role="sim-output"]')) {
+        if (!hasTurns && !state.simOutput.trim()) {
+            simBox.innerHTML = '<span class="oui-muted">选一句下方的试探起手式（或自己输入动作），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>';
+            continue;
+        }
+        const turnsHtml = state.simHistory.map((turn, idx) => `
+            <div class="nsfw-sim-turn">
+                <div class="nsfw-sim-user-line">
+                    <span class="nsfw-sim-round">第 ${idx + 1} 轮追击</span>
+                    <span class="nsfw-sim-user-act">${escapeHtml(turn.userAction)}</span>
+                </div>
+                <div class="nsfw-sim-char-reply">${renderSafeMarkdown(turn.prose)}</div>
+                <div class="nsfw-sim-turn-foot">
+                    <span>🛡️ 防线 ${turn.defense}% · 🔥 失守 ${turn.betrayal}%</span>
+                    ${turn.echo ? `<span class="nsfw-sim-echo">呼应：${escapeHtml(turn.echo)}</span>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        const streamingTail = state.simBusy && state.simOutput.trim()
+            ? `<div class="nsfw-sim-turn is-streaming">
+                <div class="nsfw-sim-user-line"><span class="nsfw-sim-round">正在演出…</span></div>
+                <div class="nsfw-sim-char-reply">${renderSafeMarkdown(state.simOutput)}</div>
+               </div>`
+            : '';
+        simBox.innerHTML = `${turnsHtml}${streamingTail}`;
+    }
+}
+
 function syncFormControls() {
     const cfg = state.config;
     for (const el of $$('[data-bind="worldBook"]')) {
@@ -1159,8 +1639,14 @@ function syncFormControls() {
     for (const el of $$('[data-bind="customParts"]')) {
         if (document.activeElement !== el) el.value = cfg.customParts ?? '';
     }
+    for (const el of $$('[data-bind="includeCollapseChain"]')) {
+        el.checked = cfg.includeCollapseChain !== false;
+    }
     for (const el of $$('[data-bind="writeMode"]')) {
         el.value = cfg.writeMode || 'smart_entry';
+    }
+    for (const el of $$('[data-bind="injectPacingDirector"]')) {
+        el.checked = cfg.injectPacingDirector !== false;
     }
     for (const el of $$('[data-bind="companionKeys"]')) {
         if (document.activeElement !== el) el.value = cfg.companionKeys ?? '';
@@ -1203,6 +1689,9 @@ function syncFormControls() {
     for (const wrap of $$('[data-role="companion-keys-wrap"]')) {
         wrap.hidden = cfg.writeMode !== 'companion';
     }
+    for (const pWrap of $$('[data-role="pacing-director-wrap"]')) {
+        pWrap.hidden = !['stage_gated', 'standalone_book'].includes(cfg.writeMode);
+    }
     for (const box of $$('[data-role="custom-api-fields"]')) {
         box.hidden = Boolean(cfg.useHostApi);
     }
@@ -1213,6 +1702,9 @@ function syncFormControls() {
 
     syncAdaptiveSelectDisplays();
     renderProseStyleControls();
+    renderLensAndRegisterControls();
+    renderContextLinkControls();
+    renderXrayTray();
     renderSensoryTagPills();
     renderProfilesSelect();
     renderBodyPartPills();
@@ -1230,20 +1722,6 @@ function renderProfilesSelect() {
     for (const sel of $$('[data-bind="activeProfileId"]')) {
         sel.innerHTML = html;
         sel.value = state.config.activeProfileId || '';
-    }
-}
-
-function renderBodyPartPills() {
-    const picked = new Set(state.config.modules || []);
-    const customList = parseCustomPartNames(state.config.customParts);
-    for (const pill of $$('[data-part-toggle]')) {
-        const on = picked.has(pill.dataset.partToggle);
-        pill.classList.toggle('is-selected', on);
-        pill.setAttribute('aria-pressed', String(on));
-    }
-    const total = picked.size + customList.length;
-    for (const badge of $$('[data-role="part-count"]')) {
-        badge.textContent = total > 0 ? `已选 ${total} 处` : '未选部位';
     }
 }
 
@@ -1305,6 +1783,8 @@ function renderSubjectAndButtons() {
     let writeLabel = '写入当前角色条目';
     if (state.config.writeMode === 'standalone_book') {
         writeLabel = `生成「${subject.name}」单独角色世界书`;
+    } else if (state.config.writeMode === 'stage_gated') {
+        writeLabel = `存入「${subject.name}」分层破防递进绿灯组`;
     } else if (state.config.writeMode === 'companion') {
         writeLabel = `存入「${subject.name} · 私密自述」绿灯条目`;
     } else if (hasEntry) {
@@ -1353,6 +1833,11 @@ function refreshComposedPrompt({ force = false } = {}) {
     const subject = currentSubject();
     const modules = selectedModuleObjects();
     const customParts = parseCustomPartNames(state.config.customParts);
+    const chatInfo = state.config.useChatMemory ? extractRecentChatContext(10) : { digest: '' };
+    const contrastEntry = state.config.contrastUid !== null && state.config.contrastUid !== undefined
+        ? state.entries.find(e => e.uid === Number(state.config.contrastUid) && e.uid !== state.entryUid) || null
+        : null;
+
     state.composedPromptText = buildComposedPrompt({
         subject,
         modules,
@@ -1361,6 +1846,13 @@ function refreshComposedPrompt({ force = false } = {}) {
         pinnedIds: state.config.pinnedModules || [],
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
+        narrativeLens: state.config.narrativeLens || 'candid_monologue',
+        organRegister: state.config.organRegister || 'natural_colloquial',
+        zoneRatings: state.config.zoneRatings || {},
+        includeCollapseChain: state.config.includeCollapseChain !== false,
+        useChatMemory: Boolean(state.config.useChatMemory),
+        chatDigest: chatInfo.digest || '',
+        contrastEntry,
     });
     if (force) state.promptDirty = false;
     for (const ta of $$('[data-bind="composedPrompt"]')) {
@@ -1440,9 +1932,11 @@ function renderAllViews() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
     const styleInfo = currentResolvedStyle(subject);
+    const lensMeta = NARRATIVE_LENS_INDEX.get(state.config.narrativeLens) || NARRATIVE_LENSES[0];
     const hygieneAudit = state.result.trim() && !state.busy
         ? auditProseHygiene(state.result, {
             allowArchaic: styleInfo.allowArchaic,
+            allowClinical: state.config.organRegister === 'clinical_cold',
             hasExplicitPartner: subject.hasExplicitPartner,
             entryBaseText: state.entryBaseText,
         })
@@ -1452,10 +1946,12 @@ function renderAllViews() {
     const astToRender = state.ast ?? (state.result.trim() ? synthesizeAstFromMarkdown(state.result, { name: subject.name }) : null);
     const cardsHtml = renderOpenUiDossierHtml(astToRender, {
         pinnedModules: state.config.pinnedModules || [],
+        zoneRatings: state.config.zoneRatings || {},
         isStreaming: state.busy,
         interactive: !state.busy,
         effectiveAction: subject.effectiveAction,
         styleBadge: styleInfo.badgeLabel,
+        lensBadge: state.config.narrativeLens && state.config.narrativeLens !== 'candid_monologue' ? lensMeta.badge : '',
         hygieneHtml,
     });
     for (const box of $$('[data-role="cards-canvas"]')) {
@@ -1481,16 +1977,11 @@ function renderAllViews() {
         box.innerHTML = diffHtml;
     }
 
-    for (const simBox of $$('[data-role="sim-output"]')) {
-        if (state.simOutput.trim()) {
-            simBox.innerHTML = renderSafeMarkdown(state.simOutput);
-        } else {
-            simBox.innerHTML = '<span class="oui-muted">选一句上方的试探动作或自己写一句，点「试演一段」看看她的反应。</span>';
-        }
-    }
-
+    renderSandboxArena();
     renderVersionSelect();
     renderProseStyleControls();
+    renderLensAndRegisterControls();
+    renderXrayTray();
     renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
@@ -1525,6 +2016,7 @@ async function refreshWorldBooks() {
 
 async function loadEntries(worldBookName, { preserveDraft = false, resetScan = true } = {}) {
     if (!worldBookName) {
+        state.rawWorldBookData = null;
         state.entries = [];
         state.entryUid = null;
         state.entryContent = '';
@@ -1539,6 +2031,7 @@ async function loadEntries(worldBookName, { preserveDraft = false, resetScan = t
 
     try {
         const { data } = await getWorldBook(worldBookName);
+        state.rawWorldBookData = data;
         state.entries = listEntries(data);
         if (resetScan) {
             state.manualCharOverrides.clear();
@@ -1580,6 +2073,11 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
 
         if (isUserSwitch && prevUid !== null && prevUid !== entry.uid) {
             state.config.tendency = '';
+            state.xrayHypotheses = [];
+            state.xrayAppliedIdx = -1;
+            if (state.config.contrastUid === entry.uid) {
+                state.config.contrastUid = null;
+            }
         }
 
         state.backups = await loadEntryBackups({ world: state.config.worldBook, uid: entry.uid });
@@ -1601,6 +2099,11 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
                 state.ast = null;
             }
             state.simOutput = '';
+            state.simHistory = [];
+            state.simDefense = 100;
+            state.simBetrayal = 0;
+            state.simStage = '第一阶 · 人前伪装壳';
+            state.simNextMoves = [];
         }
     } else {
         state.entryContent = '';
@@ -1615,6 +2118,12 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.result = '';
             state.openuiCode = '';
             state.ast = null;
+            state.simOutput = '';
+            state.simHistory = [];
+            state.simDefense = 100;
+            state.simBetrayal = 0;
+            state.simStage = '第一阶 · 人前伪装壳';
+            state.simNextMoves = [];
         }
     }
 
@@ -1800,6 +2309,8 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         protocol: state.config.protocol || 'openui',
         pinnedStatements,
         styleInfo,
+        includeCollapseChain: state.config.includeCollapseChain !== false,
+        narrativeLens: state.config.narrativeLens || 'candid_monologue',
     });
 
     state.result = '';
@@ -1874,12 +2385,16 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         throw new Error('模型返回内容为空，请检查模型或放宽输出上限');
     }
 
+    const lensTag = state.config.narrativeLens && state.config.narrativeLens !== 'candid_monologue'
+        ? ` · ${NARRATIVE_LENS_INDEX.get(state.config.narrativeLens)?.short || ''}`
+        : '';
+
     if (state.config.worldBook && state.entryUid !== null) {
         state.versions = await pushEntryVersion({
             world: state.config.worldBook,
             uid: state.entryUid,
             version: {
-                note: `${isRewrite ? '全篇复写' : '部位续写'}（${styleInfo.badgeLabel}）`,
+                note: `${isRewrite ? '全篇复写' : '部位续写'}（${styleInfo.badgeLabel}${lensTag}）`,
                 markdown: state.result,
                 openuiCode: state.openuiCode,
                 modules: state.config.modules,
@@ -2042,6 +2557,9 @@ async function onRerollSinglePart({ partId, partName }) {
         systemPrompt: state.config.systemPrompt,
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
+        narrativeLens: state.config.narrativeLens || 'candid_monologue',
+        organRegister: state.config.organRegister || 'natural_colloquial',
+        zoneRatings: state.config.zoneRatings || {},
     });
 
     state.busy = true;
@@ -2281,6 +2799,7 @@ async function onPolishHygieneNow() {
     const styleInfo = currentResolvedStyle(subject);
     const audit = auditProseHygiene(state.result, {
         allowArchaic: styleInfo.allowArchaic,
+        allowClinical: state.config.organRegister === 'clinical_cold',
         hasExplicitPartner: subject.hasExplicitPartner,
         entryBaseText: state.entryBaseText,
     });
@@ -2308,17 +2827,126 @@ async function onPolishHygieneNow() {
     });
 }
 
+/** v3.0 一键无损修复当前世界书机械触发缺陷（全角逗号死键、scanDepth、双递归隔离、[initvar]误启用） */
+async function onAutoFixMechanics() {
+    if (!state.config.worldBook || !state.rawWorldBookData) {
+        toast('warning', '请先选择世界书');
+        return;
+    }
+    try {
+        const { data: fixedData, fixedItems } = autoFixWorldBookMechanics(state.rawWorldBookData);
+        if (fixedItems === 0) {
+            toast('info', '当前世界书触发结构健康，无需修复');
+            return;
+        }
+        await saveWorldBook(state.config.worldBook, fixedData);
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+        const msg = `已无损修复 ${fixedItems} 条世界书隐患（全角分隔符/scanDepth/递归防护）`;
+        setStatus(msg, 'ok');
+        toast('success', msg);
+    } catch (error) {
+        setStatus(`修复世界书隐患失败：${error.message}`, 'error');
+        toast('error', error.message);
+    }
+}
+
+/** v3.0 ⚡ AI 灵魂X光暗癖推演器 */
+async function onRunSoulXray() {
+    if (state.xrayBusy || state.busy) return;
+    if (state.entryUid === null || state.entryUid === undefined) {
+        toast('warning', '请先选定一个角色条目');
+        return;
+    }
+
+    const subject = currentSubject();
+    state.xrayBusy = true;
+    state.xrayAppliedIdx = -1;
+    renderXrayTray();
+
+    let apiReady = false;
+    try {
+        validateApiReady();
+        apiReady = true;
+    } catch {
+        apiReady = false;
+    }
+
+    try {
+        if (apiReady) {
+            const messages = buildSoulXrayMessages({
+                subjectName: subject.name,
+                entryBaseText: state.entryBaseText,
+                linkedCardText: subject.linkedCard?.description || '',
+                hasExplicitPartner: subject.hasExplicitPartner,
+            });
+            const raw = await chatStream({
+                baseURL: state.config.baseURL,
+                apiKey: state.apiKey,
+                model: state.config.model,
+                messages,
+                temperature: 0.9,
+                maxTokens: 1500,
+                extraHeaders: parseHeaders(state.config.headers),
+                useHostApi: Boolean(state.config.useHostApi),
+                timeoutMs: getTimeoutMs(),
+            });
+            state.xrayHypotheses = parseSoulXrayOutput(raw, subject.name);
+        } else {
+            state.xrayHypotheses = parseSoulXrayOutput('', subject.name);
+        }
+        setStatus(`已为「${subject.name}」推演出 ${state.xrayHypotheses.length} 组反直觉暗癖方案，点任意卡片即可一键配齐透镜与死穴`, 'ok');
+    } catch (err) {
+        console.warn('[nsfw-lore-gen] 灵魂X光推演回退本地高张力引擎', err);
+        state.xrayHypotheses = parseSoulXrayOutput('', subject.name);
+        setStatus(`已为「${subject.name}」生成 3 组反套路暗癖推演方案`, 'ok');
+    } finally {
+        state.xrayBusy = false;
+        renderXrayTray();
+        scheduleFadeRefresh();
+    }
+}
+
+function applyXrayHypothesis(idx) {
+    const hyp = state.xrayHypotheses?.[idx];
+    if (!hyp) return;
+
+    state.xrayAppliedIdx = idx;
+    state.config.tendency = hyp.tendency;
+    if (hyp.recommendedLens && NARRATIVE_LENS_INDEX.has(hyp.recommendedLens)) {
+        state.config.narrativeLens = hyp.recommendedLens;
+    }
+    if (Array.isArray(hyp.focusParts) && hyp.focusParts.length > 0) {
+        state.config.modules = orderedModules(hyp.focusParts).map(m => m.id);
+    }
+    const nextRatings = {};
+    if (hyp.fatalPart) nextRatings[hyp.fatalPart] = 'fatal';
+    if (hyp.denialPart) nextRatings[hyp.denialPart] = 'denial';
+    if (hyp.tabooPart) nextRatings[hyp.tabooPart] = 'taboo';
+    state.config.zoneRatings = nextRatings;
+
+    const modalTa = document.getElementById('nsfw_tendency_modal_ta');
+    if (modalTa) {
+        modalTa.value = hyp.tendency;
+    }
+
+    void persistConfig();
+    refreshComposedPrompt({ force: true });
+    syncFormControls();
+    toast('success', `已套用「${hyp.angle}」方案（透镜与死穴梯度已同步配齐）`);
+}
+
+/** v3.0 多轮递进式「破防追击」对手戏沙盒 */
 async function onRunSandboxSim(actionText) {
     const userAction = String(actionText ?? '').trim();
     if (!userAction) {
-        toast('info', '请先写一句互动动作或台词');
+        toast('info', '请先写一句试探或追击动作');
         return;
     }
     if (!state.result.trim()) {
         toast('warning', '请先生成角色私密自述，再来试戏');
         return;
     }
-    if (state.busy || state.simBusy) return;
+    if (state.busy || state.simBusy || state.simExtractBusy) return;
 
     try {
         validateApiReady();
@@ -2328,19 +2956,26 @@ async function onRunSandboxSim(actionText) {
     }
 
     const subject = currentSubject();
-    const messages = buildSandboxSimMessages({
+    const prevDef = state.simDefense;
+    const prevBet = state.simBetrayal;
+    const messages = buildMultiTurnSimMessages({
         subjectName: subject.name,
         entryBaseText: state.entryBaseText,
         resultMarkdown: state.result,
         effectiveAction: subject.effectiveAction,
         userAction,
+        history: state.simHistory,
+        currentDefense: prevDef,
+        currentBetrayal: prevBet,
+        zoneRatings: state.config.zoneRatings || {},
         styleConfig: currentStyleConfig(),
     });
 
     state.simBusy = true;
     state.simOutput = '';
     switchTab('sim');
-    setStatus(`正在试演「${subject.name}」的对手戏反应…`, 'busy');
+    renderSandboxArena();
+    setStatus(`正在试演第 ${state.simHistory.length + 1} 轮追击反应（防速通递进中）…`, 'busy');
     await acquireWakeLock();
 
     try {
@@ -2350,19 +2985,38 @@ async function onRunSandboxSim(actionText) {
             model: state.config.model,
             messages,
             temperature: 0.92,
-            maxTokens: 900,
+            maxTokens: 1100,
             extraHeaders: parseHeaders(state.config.headers),
             useHostApi: Boolean(state.config.useHostApi),
             timeoutMs: getTimeoutMs(),
             onChunk: ({ text }) => {
-                state.simOutput = text;
-                for (const simBox of $$('[data-role="sim-output"]')) {
-                    simBox.innerHTML = renderSafeMarkdown(text);
-                }
+                const live = parseSimTurnOutput(text, { prevDefense: prevDef, prevBetrayal: prevBet });
+                state.simOutput = live.prose;
+                renderSandboxArena();
             },
         });
-        state.simOutput = out;
-        setStatus('试演完成', 'ok');
+
+        const parsed = parseSimTurnOutput(out, { prevDefense: prevDef, prevBetrayal: prevBet });
+        state.simDefense = parsed.defense;
+        state.simBetrayal = parsed.betrayal;
+        state.simStage = parsed.stage;
+        if (parsed.nextMoves.length > 0) {
+            state.simNextMoves = parsed.nextMoves;
+            for (const inp of $$('[data-role="sim-input"]')) {
+                inp.value = parsed.nextMoves[0];
+            }
+        }
+        state.simHistory.push({
+            userAction,
+            prose: parsed.prose,
+            rawReply: out,
+            defense: parsed.defense,
+            betrayal: parsed.betrayal,
+            stage: parsed.stage,
+            echo: parsed.echo,
+        });
+        state.simOutput = '';
+        setStatus(`第 ${state.simHistory.length} 轮试戏完成 · 当前防线 ${parsed.defense}% / 生理失守 ${parsed.betrayal}%`, 'ok');
     } catch (error) {
         setStatus(`试演失败：${error.message}`, 'error');
     } finally {
@@ -2372,14 +3026,149 @@ async function onRunSandboxSim(actionText) {
     }
 }
 
-/** 将当前 state.result 按配置落盘写入世界书 */
-async function persistCurrentDraftToWorldBook({ forceStandalone = false, quiet = false } = {}) {
+function onResetSandboxSim() {
+    if (state.simBusy) return;
+    state.simHistory = [];
+    state.simOutput = '';
+    state.simDefense = 100;
+    state.simBetrayal = 0;
+    state.simStage = '第一阶 · 人前伪装壳';
+    state.simNextMoves = [];
+    for (const inp of $$('[data-role="sim-input"]')) {
+        inp.value = SIM_ACTIONS[0];
+    }
+    renderSandboxArena();
+    setStatus('已重置破防试戏回合与防线仪表盘', 'ok');
+}
+
+/** v3.0 ✨ 将多轮试戏中撞出的鲜活新破绽淬炼成第一人称卡片反哺进她的自述文稿 */
+async function onExtractSimTell() {
+    if (state.simHistory.length === 0 || !state.result.trim()) {
+        toast('info', '请先进行至少 1 轮破防试戏');
+        return;
+    }
+    if (state.busy || state.simBusy || state.simExtractBusy) return;
+
+    try {
+        validateApiReady();
+    } catch (error) {
+        setStatus(error.message, 'error');
+        toast('error', error.message);
+        return;
+    }
+
     const subject = currentSubject();
-    const mode = forceStandalone ? 'standalone_book' : (state.config.writeMode || 'smart_entry');
+    const isRewrite = subject.effectiveAction === 'rewrite';
+    const messages = buildExtractSimTellMessages({
+        subject,
+        simHistory: state.simHistory,
+        entryBaseText: state.entryBaseText,
+        currentMarkdown: state.result,
+        styleConfig: currentStyleConfig(),
+        narrativeLens: state.config.narrativeLens || 'candid_monologue',
+    });
+
+    state.simExtractBusy = true;
+    renderSandboxArena();
+    setStatus(`正在将试戏中「${subject.name}」暴露的新破绽淬炼为第一人称自述卡片…`, 'busy');
+    await acquireWakeLock();
+
+    try {
+        const patchOut = (await chatStream({
+            baseURL: state.config.baseURL,
+            apiKey: state.apiKey,
+            model: state.config.model,
+            messages,
+            temperature: 0.9,
+            maxTokens: 1100,
+            extraHeaders: parseHeaders(state.config.headers),
+            useHostApi: Boolean(state.config.useHostApi),
+            timeoutMs: getTimeoutMs(),
+        })).trim();
+
+        let updated = false;
+        if (state.openuiCode && looksLikeOpenUiLang(state.openuiCode) && looksLikeOpenUiLang(patchOut)) {
+            const merged = patchOpenUiProgram(state.openuiCode, patchOut);
+            const parsed = parseOpenUiDossier(merged);
+            if (parsed?.root) {
+                state.openuiCode = merged;
+                state.ast = parsed.root;
+                state.result = compileAstToMarkdown(parsed.root, { forceContinuationOnly: !isRewrite });
+                updated = true;
+            }
+        }
+
+        if (!updated) {
+            const baseAst = state.ast ?? synthesizeAstFromMarkdown(state.result, { name: subject.name });
+            if (looksLikeOpenUiLang(patchOut)) {
+                const miniProg = `${patchOut}\nroot = Dossier("${subject.name}", "", [${patchOut.split('=')[0].trim()}])`;
+                const miniParsed = parseOpenUiDossier(miniProg);
+                const cardNode = miniParsed?.root?.props?.children?.[0];
+                if (baseAst && cardNode?.props) {
+                    upsertCardIntoAst(baseAst, cardNode.props);
+                    state.ast = baseAst;
+                    state.result = compileAstToMarkdown(baseAst, { forceContinuationOnly: !isRewrite });
+                    state.openuiCode = '';
+                    updated = true;
+                }
+            }
+            if (!updated && baseAst) {
+                const cleanProse = parseEntryOutput(patchOut).replace(/^###\s+[^\n]+\n+/, '').trim();
+                upsertCardIntoAst(baseAst, {
+                    partId: 'custom_sim',
+                    partName: '试戏新漏出的软肋破绽',
+                    tease: '刚才被逼急了才发现自己藏不住的反应',
+                    prose: cleanProse,
+                });
+                state.ast = baseAst;
+                state.result = compileAstToMarkdown(baseAst, { forceContinuationOnly: !isRewrite });
+                state.openuiCode = '';
+            }
+        }
+
+        if (state.config.worldBook && state.entryUid !== null) {
+            state.versions = await pushEntryVersion({
+                world: state.config.worldBook,
+                uid: state.entryUid,
+                version: {
+                    note: '试戏破绽淬炼入稿',
+                    markdown: state.result,
+                    openuiCode: state.openuiCode,
+                    modules: state.config.modules,
+                },
+            });
+            state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
+        }
+
+        switchTab('cards');
+        setStatus('已将试戏新破绽淬炼补入自述分卡！', 'ok');
+        toast('success', '已将试戏新破绽补入她的第一人称自述');
+    } catch (error) {
+        setStatus(`淬炼入稿失败：${error.message}`, 'error');
+        toast('error', error.message);
+    } finally {
+        state.simExtractBusy = false;
+        await releaseWakeLock();
+        renderAllViews();
+    }
+}
+
+/** 将当前 state.result 按配置落盘写入世界书 */
+async function persistCurrentDraftToWorldBook({
+    forceStandalone = false,
+    forceStageGated = false,
+    quiet = false,
+} = {}) {
+    const subject = currentSubject();
+    const mode = forceStandalone
+        ? 'standalone_book'
+        : forceStageGated
+            ? 'stage_gated'
+            : (state.config.writeMode || 'smart_entry');
+    const { bioSections, collapseSteps, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
+    const whisper = String(state.ast?.props?.whisper ?? '').trim();
 
     if (mode === 'standalone_book') {
-        const { bioSections, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
-        const whisper = String(state.ast?.props?.whisper ?? '').trim();
         const res = await saveStandaloneCharacterWorldBook({
             bookName: `${subject.name}_私密自述书`,
             characterName: subject.name,
@@ -2387,11 +3176,14 @@ async function persistCurrentDraftToWorldBook({ forceStandalone = false, quiet =
             primaryKeys: state.entryKeys.length > 0 ? state.entryKeys : [subject.name],
             baseBioText: state.entryBaseText,
             bioSections,
+            collapseSteps,
             partBlocks,
+            zoneRatings: state.config.zoneRatings || {},
+            injectPacingDirector: state.config.injectPacingDirector !== false,
         });
         if (!quiet) {
             await refreshWorldBooks();
-            setStatus(`已生成单独角色世界书《${res.bookName}》（共 ${res.entryCount} 条目）`, 'ok');
+            setStatus(`已生成单独角色世界书《${res.bookName}》（共 ${res.entryCount} 条目，含防速通导演术）`, 'ok');
             toast('success', `已生成单独角色世界书《${res.bookName}》`);
         }
         return res;
@@ -2399,6 +3191,34 @@ async function persistCurrentDraftToWorldBook({ forceStandalone = false, quiet =
 
     if (!state.config.worldBook || state.entryUid === null) {
         throw new Error('请先选择世界书与目标角色条目');
+    }
+
+    if (mode === 'stage_gated') {
+        await saveEntryBackup({
+            world: state.config.worldBook,
+            uid: state.entryUid,
+            label: state.entryLabel || subject.name,
+            content: state.entryContent,
+        });
+        const res = await upsertStageGatedEntries({
+            worldBook: state.config.worldBook,
+            sourceUid: state.entryUid,
+            characterName: subject.name,
+            whisper,
+            bioSections,
+            collapseSteps,
+            partBlocks,
+            zoneRatings: state.config.zoneRatings || {},
+            effectiveAction: subject.effectiveAction,
+            injectPacingDirector: state.config.injectPacingDirector !== false,
+        });
+        if (!quiet) {
+            await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+            const tip = `已存入「${res.label}」分层破防递进绿灯组（共 ${res.stageCount} 条子条目，日常零泄底 + 防首回合秒发情）`;
+            setStatus(tip, 'ok');
+            toast('success', tip);
+        }
+        return res;
     }
 
     if (mode === 'companion') {
@@ -2448,14 +3268,24 @@ async function persistCurrentDraftToWorldBook({ forceStandalone = false, quiet =
     return res;
 }
 
-async function onWriteToWorldBook({ forceStandalone = false } = {}) {
+async function onWriteToWorldBook({ forceStandalone = false, forceStageGated = false } = {}) {
     if (state.busy || !state.result.trim()) return;
     try {
-        await persistCurrentDraftToWorldBook({ forceStandalone, quiet: false });
+        await persistCurrentDraftToWorldBook({ forceStandalone, forceStageGated, quiet: false });
     } catch (error) {
         setStatus(`写入失败：${error.message}`, 'error');
         toast('error', error.message);
     }
+}
+
+function downloadJsonBlob(filename, dataObj) {
+    const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 function onExportStandaloneJson() {
@@ -2464,7 +3294,7 @@ function onExportStandaloneJson() {
         return;
     }
     const subject = currentSubject();
-    const { bioSections, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
+    const { bioSections, collapseSteps, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
     const whisper = String(state.ast?.props?.whisper ?? '').trim();
     const data = buildStandaloneCharacterWorldBookData({
         characterName: subject.name,
@@ -2472,16 +3302,77 @@ function onExportStandaloneJson() {
         primaryKeys: state.entryKeys.length > 0 ? state.entryKeys : [subject.name],
         baseBioText: state.entryBaseText,
         bioSections,
+        collapseSteps,
         partBlocks,
+        zoneRatings: state.config.zoneRatings || {},
+        injectPacingDirector: state.config.injectPacingDirector !== false,
     });
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${subject.name}_私密自述世界书.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-    setStatus(`已导出《${subject.name}_私密自述世界书.json》`, 'ok');
+    const fname = `${subject.name}_私密自述世界书.json`;
+    downloadJsonBlob(fname, data);
+    setStatus(`已导出《${fname}》`, 'ok');
+}
+
+function onExportMvuEjsJson() {
+    if (!state.result.trim()) {
+        toast('warning', '请先生成内容后再导出 MVU+EJS 动态破防世界书');
+        return;
+    }
+    const subject = currentSubject();
+    const { bioSections, collapseSteps, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
+    const whisper = String(state.ast?.props?.whisper ?? '').trim();
+    const data = buildMvuEjsDynamicWorldBookData({
+        characterName: subject.name,
+        whisper,
+        baseBioText: state.entryBaseText,
+        bioSections,
+        collapseSteps,
+        partBlocks,
+        zoneRatings: state.config.zoneRatings || {},
+    });
+    const fname = `${subject.name}_MVU_EJS动态破防世界书.json`;
+    downloadJsonBlob(fname, data);
+    setStatus(`已导出《${fname}》（支持 MagVarUpdate + ST-Prompt-Template 四段动态解锁）`, 'ok');
+    toast('success', '已导出 MVU+EJS 动态破防世界书');
+}
+
+function onExportV2BundleJson() {
+    if (!state.result.trim()) {
+        toast('warning', '请先生成内容后再导出 V2 角色卡内嵌书');
+        return;
+    }
+    const subject = currentSubject();
+    const { bioSections, collapseSteps, partBlocks } = extractStructuredBlocksFromAst(state.ast, state.result);
+    const whisper = String(state.ast?.props?.whisper ?? '').trim();
+    const wbData = buildStandaloneCharacterWorldBookData({
+        characterName: subject.name,
+        whisper,
+        primaryKeys: state.entryKeys.length > 0 ? state.entryKeys : [subject.name],
+        baseBioText: state.entryBaseText,
+        bioSections,
+        collapseSteps,
+        partBlocks,
+        zoneRatings: state.config.zoneRatings || {},
+        injectPacingDirector: state.config.injectPacingDirector !== false,
+    });
+    const regexScripts = buildStRegexScriptsJson(subject.name);
+    const bundle = buildCharacterBookV2Export({
+        characterName: subject.name,
+        entriesData: wbData,
+        regexScripts,
+    });
+    const fname = `${subject.name}_V2角色卡内嵌世界书与正则包.json`;
+    downloadJsonBlob(fname, bundle);
+    setStatus(`已导出《${fname}》`, 'ok');
+    toast('success', '已导出 V2 角色卡内嵌书+正则整合包');
+}
+
+function onExportStRegexJson() {
+    const subject = currentSubject();
+    const scripts = buildStRegexScriptsJson(subject.name || '角色');
+    const fname = `${subject.name || '角色'}_酒馆嘴硬划掉真话美化正则.json`;
+    downloadJsonBlob(fname, scripts);
+    setStatus(`已导出《${fname}》，可在酒馆「正则 (Regex) → 导入」直接启用`, 'ok');
+    toast('success', '已导出酒馆「嘴硬划掉真话」美化正则脚本');
 }
 
 async function onRestoreBackup() {
@@ -2642,6 +3533,53 @@ function bindAllEvents() {
             return;
         }
 
+        if (bind === 'organRegister' && event.type === 'change') {
+            state.config.organRegister = el.value;
+            for (const peer of $$('[data-bind="organRegister"]')) {
+                if (peer !== el) peer.value = el.value;
+            }
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            renderAllViews();
+            return;
+        }
+
+        if (bind === 'useChatMemory' && event.type === 'change') {
+            state.config.useChatMemory = el.checked;
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            renderContextLinkControls();
+            scheduleFadeRefresh();
+            return;
+        }
+
+        if (bind === 'contrastUid' && event.type === 'change') {
+            state.config.contrastUid = el.value !== '' ? Number(el.value) : null;
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            renderContextLinkControls();
+            return;
+        }
+
+        if (bind === 'includeCollapseChain' && event.type === 'change') {
+            state.config.includeCollapseChain = el.checked;
+            for (const peer of $$('[data-bind="includeCollapseChain"]')) {
+                if (peer !== el) peer.checked = el.checked;
+            }
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            return;
+        }
+
+        if (bind === 'injectPacingDirector' && event.type === 'change') {
+            state.config.injectPacingDirector = el.checked;
+            for (const peer of $$('[data-bind="injectPacingDirector"]')) {
+                if (peer !== el) peer.checked = el.checked;
+            }
+            await persistConfig();
+            return;
+        }
+
         if (bind === 'tendency') {
             state.config.tendency = el.value;
             for (const peer of $$('[data-bind="tendency"]')) {
@@ -2770,6 +3708,18 @@ function bindAllEvents() {
         }
     };
 
+    const toggleBodyPartById = id => {
+        if (!id) return;
+        const set = new Set(state.config.modules || []);
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        state.config.modules = orderedModules([...set]).map(m => m.id);
+        renderBodyPartPills();
+        refreshComposedPrompt({ force: false });
+        void persistConfig();
+        scheduleFadeRefresh();
+    };
+
     const handleRootClick = async event => {
         if (event.target.closest('[data-oui-action]')) {
             handleCardCanvasClick(event);
@@ -2784,6 +3734,61 @@ function bindAllEvents() {
             refreshComposedPrompt({ force: false });
             syncFormControls();
             renderAllViews();
+            return;
+        }
+
+        // v3.0 六种自白叙事透镜切换
+        const lensBtn = event.target.closest('[data-lens-select]');
+        if (lensBtn) {
+            const lid = lensBtn.dataset.lensSelect;
+            if (NARRATIVE_LENS_INDEX.has(lid)) {
+                state.config.narrativeLens = lid;
+                renderLensAndRegisterControls();
+                refreshComposedPrompt({ force: false });
+                renderAllViews();
+                void persistConfig();
+            }
+            return;
+        }
+
+        // v3.0 灵魂X光暗癖卡片一键套用
+        const xrayBtn = event.target.closest('[data-xray-apply]');
+        if (xrayBtn) {
+            applyXrayHypothesis(Number(xrayBtn.dataset.xrayApply));
+            return;
+        }
+
+        // v3.0 身体部位视图切换（标签 / 正反双面人体图）
+        const partViewBtn = event.target.closest('[data-part-view]');
+        if (partViewBtn) {
+            state.config.partViewMode = partViewBtn.dataset.partView === 'bodymap' ? 'bodymap' : 'pills';
+            renderBodyPartPills();
+            void persistConfig();
+            scheduleFadeRefresh();
+            return;
+        }
+
+        // v3.0 SVG 人体热区锚点点击启闭
+        const bmapSpot = event.target.closest('[data-bmap-spot]');
+        if (bmapSpot) {
+            toggleBodyPartById(bmapSpot.dataset.bmapSpot);
+            return;
+        }
+
+        // v3.0 身体部位敏感度梯度循环切换（常规 -> 🔥死穴 -> ⚡破绽 -> 🔒禁区）
+        const tierCycleBtn = event.target.closest('[data-tier-cycle]');
+        if (tierCycleBtn) {
+            const id = tierCycleBtn.dataset.tierCycle;
+            const cur = state.config.zoneRatings?.[id] || 'normal';
+            const next = nextSensitivityTier(cur);
+            const updatedRatings = { ...(state.config.zoneRatings || {}) };
+            if (next === 'normal') delete updatedRatings[id];
+            else updatedRatings[id] = next;
+            state.config.zoneRatings = updatedRatings;
+            renderBodyPartPills();
+            refreshComposedPrompt({ force: false });
+            renderAllViews();
+            void persistConfig();
             return;
         }
 
@@ -2816,14 +3821,7 @@ function bindAllEvents() {
 
         const partBtn = event.target.closest('[data-part-toggle]');
         if (partBtn) {
-            const id = partBtn.dataset.partToggle;
-            const set = new Set(state.config.modules || []);
-            if (set.has(id)) set.delete(id);
-            else set.add(id);
-            state.config.modules = orderedModules([...set]).map(m => m.id);
-            renderBodyPartPills();
-            refreshComposedPrompt({ force: false });
-            void persistConfig();
+            toggleBodyPartById(partBtn.dataset.partToggle);
             return;
         }
 
@@ -2891,6 +3889,14 @@ function bindAllEvents() {
 
             case 'polish-hygiene-now':
                 await onPolishHygieneNow();
+                break;
+
+            case 'autofix-wb-mechanics':
+                await onAutoFixMechanics();
+                break;
+
+            case 'run-soul-xray':
+                await onRunSoulXray();
                 break;
 
             case 'scan-whole-book':
@@ -2967,6 +3973,7 @@ function bindAllEvents() {
 
             case 'clear-tendency':
                 state.config.tendency = '';
+                state.xrayAppliedIdx = -1;
                 syncFormControls();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();
@@ -3095,16 +4102,40 @@ function bindAllEvents() {
                 break;
             }
 
+            case 'reset-sim':
+                onResetSandboxSim();
+                break;
+
+            case 'extract-sim-tell':
+                await onExtractSimTell();
+                break;
+
             case 'write-worldbook':
-                await onWriteToWorldBook({ forceStandalone: false });
+                await onWriteToWorldBook({ forceStandalone: false, forceStageGated: false });
+                break;
+
+            case 'save-stage-gated-now':
+                await onWriteToWorldBook({ forceStandalone: false, forceStageGated: true });
                 break;
 
             case 'save-standalone-now':
-                await onWriteToWorldBook({ forceStandalone: true });
+                await onWriteToWorldBook({ forceStandalone: true, forceStageGated: false });
                 break;
 
             case 'export-standalone-json':
                 onExportStandaloneJson();
+                break;
+
+            case 'export-mvu-ejs-json':
+                onExportMvuEjsJson();
+                break;
+
+            case 'export-v2-bundle-json':
+                onExportV2BundleJson();
+                break;
+
+            case 'export-st-regex-json':
+                onExportStRegexJson();
                 break;
 
             case 'copy-markdown':
@@ -3147,11 +4178,21 @@ function bindAllEvents() {
         }
     };
 
+    const handleRootKeydown = event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        const bmapSpot = event.target?.closest?.('[data-bmap-spot]');
+        if (bmapSpot) {
+            event.preventDefault();
+            toggleBodyPartById(bmapSpot.dataset.bmapSpot);
+        }
+    };
+
     for (const root of [$('#nsfw_gen_panel'), document.getElementById(STUDIO_ID), document.getElementById(TENDENCY_DIALOG_ID)]) {
         if (!root) continue;
         root.addEventListener('input', handleInputOrChange);
         root.addEventListener('change', handleInputOrChange);
         root.addEventListener('click', handleRootClick);
+        root.addEventListener('keydown', handleRootKeydown);
         root.addEventListener('toggle', () => scheduleFadeRefresh(), true);
     }
 

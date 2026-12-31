@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置。 */
+/** 扩展常量与默认配置 (v3.0.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '2.4.0';
+export const EXT_VERSION = '3.0.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -26,39 +26,44 @@ export const REWRITE_MODES = [
     {
         id: 'continue',
         label: '仅在原文末尾续写',
-        desc: '不动原文已有段落，只将本次所选身体部位以第一人称 Markdown 小节续写到末尾。',
+        desc: '不动原文已有段落，只将本次所选身体部位与破防链以第一人称 Markdown 小节续写到末尾。',
     },
 ];
 
-/** 落盘目标 */
+/** 落盘目标（新增 v3.0「分层破防递进绿灯组」，彻底根治酒馆首回合秒发情与常驻 Token 爆炸） */
 export const WRITE_MODES = [
     {
         id: 'smart_entry',
         label: '写入当前条目',
-        desc: '全篇复写时替换原条目正文（自动永久备份原文）；续写时无缝追加/更新至原条目末尾。',
+        desc: '全篇复写时替换原条目正文（自动永久备份原文）；续写时无缝追加/合并至原条目末尾。',
+    },
+    {
+        id: 'stage_gated',
+        label: '分层破防递进绿灯组（防首回合秒发情 · 强推）',
+        desc: '日常人设保持干净不泄底，自动拆出「浅层擦边破绽 → 褪衣贴肤 → 私密深处与事后反扑」3 级绿灯条目（scanDepth=2 + 双递归隔离）并附挂 @D0 防速通现实感限制器！',
     },
     {
         id: 'standalone_book',
         label: '另存为单独角色世界书',
-        desc: '不动原书，为该角色单独生成一本专属多条目世界书（含基础自述 + 按部位分组的情境触发绿灯条目）。',
+        desc: '不动原书，为该角色单独生成一本专属多条目世界书（含基础自述 + 破防因果链 + 按部位分组绿灯条目 + @D0 防速通限制器）。',
     },
     {
         id: 'companion',
         label: '存为同书独立绿灯子条目',
-        desc: '原条目不动，在同一本世界书内新增/更新「角色名 · 私密自述」绿灯条目（亲密词触发，省常驻 Token）。',
+        desc: '原条目不动，在同一本世界书内新增/更新「角色名 · 私密自述」绿灯条目（亲密词按需触发，省常驻预算）。',
     },
 ];
 
-/** 各部位分组在「单独角色世界书」中挂载的情境触发词 */
+/** 各部位分组在「单独角色世界书 / 分层递进绿灯」中挂载的情境触发词 */
 export const GROUP_TRIGGER_KEYWORDS = {
     upper: ['眼神', '对视', '脸红', '嘴唇', '亲吻', '接吻', '吻', '舌', '耳', '呼吸', '脖颈', '后颈', '锁骨', '肩', '背', '吻痕'],
-    torso: ['手腕', '手指', '十指', '牵手', '胸', '乳', '内衣', '解开', '脱', '腰', '小腹', '肚', '抱紧'],
-    lower: ['臀', '屁股', '大腿', '膝', '腿根', '小腿', '脚踝', '足', '脚趾', '鞋', '袜', '丝袜', '赤足'],
-    secret: ['私处', '腿间', '内裤', '底裤', '阴蒂', '小穴', '湿', '烫', '蹭', '抚摸', '探入', '深处', '紧'],
-    vibe: ['喘', '哼', '呜咽', '求', '床', '被窝', '姿势', '高潮', '颤抖', '事后', '清理', '穿衣'],
+    torso: ['手腕', '手指', '十指', '牵手', '胸', '乳', '内衣', '文胸', '解开', '脱', '腰', '小腹', '肚', '抱紧'],
+    lower: ['臀', '屁股', '大腿', '膝', '腿根', '小腿', '脚踝', '足', '脚趾', '鞋', '袜', '丝袜', '过膝袜', '赤足'],
+    secret: ['私处', '腿间', '内裤', '底裤', '阴蒂', '小穴', '蜜穴', '湿', '烫', '蹭', '抚摸', '探入', '深处', '紧'],
+    vibe: ['喘', '哼', '呜咽', '求', '床', '被窝', '姿势', '高潮', '绝顶', '颤抖', '事后', '清理', '穿衣'],
 };
 
-/** 5 款精选中文排版字体方案（跨 Android / iOS / PC 自动加载 WebFont 并带本地优雅回退） */
+/** 6 款精选中文排版字体方案（跨 Android / iOS / PC 自动加载 WebFont 并带本地优雅回退） */
 export const FONT_PRESETS = [
     {
         id: 'wenkai',
@@ -116,26 +121,41 @@ export const DEFAULT_CONFIG = {
     protocol: 'openui',
     /** 'auto' | 'rewrite' | 'continue' */
     rewriteMode: 'auto',
-    /** 整体文风模式：'universal' (默认通用现代白话) | 'auto' (让模型自选) | 'pick' (选择其他文风) */
+    /** 整体文风模式：'universal' | 'auto' | 'pick' */
     proseStyleMode: 'universal',
-    /** 当 proseStyleMode === 'pick' 时选中的文风 ID */
     proseStyleId: 'modern_daily',
-    /** 当 proseStyleId === 'custom' 时手写或粘贴的自定义文风 */
     customProseStyle: '',
-    /** 从酒馆 AIRP 预设 .json 提取保存的文风列表 */
     importedStyles: [],
+    /** v3.0 自白叙事透镜：'candid_monologue' | 'unreliable_denial' | 'insomnia_memo' | 'cornered_confession' | 'weakness_autopsy' | 'unsent_projection' */
+    narrativeLens: 'candid_monologue',
+    /** v3.0 直白器官语域锁：'natural_colloquial' | 'jp_acg_eroge' | 'raw_vulgar' | 'clinical_cold' */
+    organRegister: 'natural_colloquial',
     /** 勾选的 AIRP 感官特写开关 ID 列表 */
     sensoryTags: [],
+    /** v3.0 身体部位点选视图：'pills' (分组胶囊) | 'bodymap' (正反双面交互式人体热区图) */
+    partViewMode: 'pills',
+    /** v3.0 各部位敏感度梯度字典：{ [moduleId]: 'normal' | 'fatal' | 'denial' | 'taboo' } */
+    zoneRatings: {
+        neck_collar: 'fatal',
+        breasts_nipples: 'denial',
+        calves_feet: 'taboo',
+    },
+    /** v3.0 是否同时生成「四阶防线失守与破防因果链」 */
+    includeCollapseChain: true,
+    /** v3.0 落盘分条世界书时是否自动附挂 @D0 防速通现实感限制器 */
+    injectPacingDirector: true,
+    /** v3.0 是否萃取酒馆当前实况聊天记录中的最新暧昧记忆 */
+    useChatMemory: false,
+    /** v3.0 同书暗中对比参照角色条目 UID（null 表示不启用） */
+    contrastUid: null,
     useHostApi: false,
     linkActiveCard: true,
-    /** 'smart_entry' | 'standalone_book' | 'companion' */
+    /** 'smart_entry' | 'stage_gated' | 'standalone_book' | 'companion' */
     writeMode: 'smart_entry',
     companionKeys: DEFAULT_INTIMATE_TRIGGER_KEYS.join(', '),
-    /** 'darkroom' (绯夜暗香) | 'manuscript' (暖玉信笺) */
+    /** 'darkroom' | 'manuscript' */
     theme: 'darkroom',
-    /** 字体预设：'wenkai' | 'notoserif' | 'xiaowei' | 'mincho' | 'yuanrun' | 'custom' */
     fontPreset: 'wenkai',
-    /** 用户上次填写的本次倾向与自定义额外部位 */
     tendency: '',
     customParts: '',
     profiles: [],
@@ -143,6 +163,5 @@ export const DEFAULT_CONFIG = {
     pinnedModules: [],
     worldBook: '',
     entryUid: null,
-    /** 默认精选几处最直观有张力的部位 */
     modules: ['neck_collar', 'breasts_nipples', 'calves_feet', 'vulva_scent', 'moans_dirtytalk'],
 };
