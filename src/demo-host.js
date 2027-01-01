@@ -453,14 +453,43 @@ function buildMockCollapseSteps(charName, useAncient = false) {
     ];
 }
 
-function injectDenialStrikethrough(prose, idx = 0) {
-    const inserts = [
-        '（其实当时根本没想躲开，~~甚至还偷偷希望那只滚烫的手再往下按重一点~~，只是嘴上打死不能认！）',
-        '（每次洗完澡照镜子我都嫌弃得要命，~~可一闭眼妄想被人握在掌心揉弄就湿得不像话~~，反正这种丢人事绝不会让第二个人知道。）',
-        '（我一直告诉自己只是布料摩擦得不舒服，~~才怪，分明是空虚得连脚趾头都在发抖~~，揉完还得红着脸装无事发生。）',
-    ];
-    const tag = inserts[idx % inserts.length];
-    return `${prose}\\n\\n${tag}`;
+function buildMockPlayfulDiaryText(sysPrompt = '', userPrompt = '') {
+    const useAncient = detectAncientModeFromPrompt(sysPrompt, userPrompt);
+    const cname = userPrompt.match(/角色：([^\n]+)/)?.[1]?.trim() || '林知夏';
+    const wardrobeLine = userPrompt.match(/今日贴身小细节参考：([^\n]+)/)?.[1]?.trim() || '浅杏无钢圈软棉内衣 / 黑色密织过膝棉袜';
+
+    let text = '';
+    if (sysPrompt.includes('凌晨 03:17')) {
+        text = [
+            `### 03:17 · 加密备忘（绝对不许第二个人看见）`,
+            `完了……刚醒过来手心全是汗，呼吸到现在还没平下去。明明十一点半关掉数位屏的时候只是正常躺下睡觉的，怎么又做那种荒唐到没法见人的梦了……`,
+            `梦里被人从背后按在画架边上，温热的气息一直往我耳后和锁骨窝里钻，吓得我想推都使不上劲。刚才惊醒的时候双腿还死死夹着被角，身上这套${wardrobeLine.split('/')[0].trim()}贴在胸口烫得吓人，底下棉质底裤更是湿黏黏地糊了一小片，连大腿根都滑腻发酸。`,
+            `天亮八点半还有助教早课，黑眼圈要是遮不住可怎么跟学生交代啊……先爬起来去浴室偷偷换一条干净的，刚才梦里那种丢死人的画面绝对不准再回想第二遍了！`,
+        ].join('\n\n');
+    } else if (sysPrompt.includes('永远不敢寄出去')) {
+        text = [
+            `### 锁在抽屉最底层的废稿（写完就藏起来）`,
+            `反正这封东西永远不会递到你手上，我也就借着关灯后的胆子写这一回。`,
+            `白天你在旁边看我改画、或者离我不到半步说话的时候，我总是下意识把针织开衫领口往上拽，回话也干巴巴的——其实根本不是嫌你烦。我是怕你再往前靠半寸，就会听见我突然乱掉的心跳，或者看见我耳根红透的蠢样子。`,
+            `今天我甚至偷偷穿了${wardrobeLine}，在穿衣镜前站了半天又心虚得全遮进宽松外衣底下。要是有哪天夜里下了雨、房间里没开大灯，你真敢不听我那些嘴硬借口，伸手按住我发抖的手腕往怀里带……我大概连三秒钟的架子都端不住吧。`,
+        ].join('\n\n');
+    } else if (sysPrompt.includes('个人身体敏感度与失控记录小档案')) {
+        text = [
+            `### ${cname} · 私密身体观察小手卡（严禁外泄）`,
+            `**【近期贴身衣袜勒痕与麻烦部位】**\n最近赶稿总穿${wardrobeLine}。胸口稍微跑快两步就闷胀晃动得厉害，只能靠宽松外衣遮；久坐一下午后过膝袜口在大腿根勒出的那圈浅粉压痕又热又痒，晚上脱袜子时自己指尖擦过都会打颤。`,
+            `**【最扛不住的致命死穴实测】**\n头号软肋还是耳垂后方到锁骨窝那一小片——洗澡时花洒温水冲上去都会呼吸乱拍、膝盖发软；乳尖和腿根内侧更是连细软布料磨久了都会悄悄充血发硬。`,
+            `**【本月独处没忍住的丢人检讨】**\n周三雨夜和今晚一共没忍住两次……明明每次都发誓只是隔着棉布揉一下就睡，结果最后总是咬着袖口憋声把底裤弄得湿透，事后还得做贼一样连夜搓洗干净。下周绝对要克制一点！`,
+        ].join('\n\n');
+    } else {
+        text = [
+            `### 11月14日 · 夜雨 · 带锁日记本`,
+            `今天在画室待到快十点才回来，总觉得空调暖风开得太闷了，害得我穿了一整天的${wardrobeLine}一直贴在皮肤上发潮。对，纯粹就是屋里太闷加上布料不够透气，~~才不是因为傍晚改画时脑子里突然走神乱想被人从背后贴着耳根说话，结果站在讲台边底下就偷偷湿了一小块~~！`,
+            `刚才洗完澡擦身体的时候也是，穿衣镜上全是水雾，我只是顺手检查了一下内衣下围和过膝袜口有没有勒伤皮肤而已。~~其实手指刚碰到锁骨下面和发胀的乳尖，腿根就酸软得差点站不稳，对着雾蒙蒙的镜子夹着腿喘了好半天~~……总之这种换季皮肤敏感很正常，谁都会有的！`,
+            `睡前把刚换下来的底裤顺手洗掉了，绝对只是因为我有睡前洗衣物的卫生好习惯，~~要是留到明天早上看见上面那片黏糊糊的湿痕我肯定会羞死过去~~。好了不写了，锁进抽屉最底下，明天早上必须把开衫扣子系到最上面一颗！`,
+        ].join('\n\n');
+    }
+
+    return useAncient ? tintClassicalStyle(text) : sanitizeModernTerms(text);
 }
 
 function buildMockSoulXrayJson(charName = '林知夏') {
@@ -471,7 +500,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                     angle: '画师视线反噬',
                     title: '白天审视人体速写，夜里对「被当成模特剥开审视」毫无抵抗',
                     tendency: '白天在画室越是一本正经教学生画人体结构，深夜锁门后越害怕又渴望被人按在数位屏微光下、一寸寸掀开宽松针织衫审视她平时拼命遮掩的丰满软乳与袜口勒痕；越被盯着看就越腿软渗水。',
-                    recommendedLens: 'unreliable_denial',
                     fatalPart: 'breasts_nipples',
                     denialPart: 'eyes_gaze',
                     tabooPart: 'vulva_scent',
@@ -481,7 +509,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                     angle: '过膝袜勒痕癖',
                     title: '久坐赶稿留下的温热袜口压痕是她一碰就垮的开关',
                     tendency: '常年穿黑色过膝棉袜遮腿，脱袜到脚踝露出大腿根浅红松紧带勒痕时最羞耻也最敏感；只要在春梦里或近距试探中被温热指腹顺着袜口勒痕往腿根内侧摩挲，呼吸立刻乱得撑不住架子。',
-                    recommendedLens: 'insomnia_memo',
                     fatalPart: 'calves_feet',
                     denialPart: 'thighs_inner',
                     tabooPart: 'clit_switch',
@@ -491,7 +518,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                     angle: '薄墙禁声悖论',
                     title: '青年公寓隔音越差，死咬袖口憋住的闷喘越催情',
                     tendency: '独居公寓隔音极差，越生怕隔壁听见动静、死死咬住针织衫袖口强迫自己不出声，小腹与内壁就越往死里痉挛收紧，耳后稍微吹一口热气就会直接失控湿透棉质底裤。',
-                    recommendedLens: 'weakness_autopsy',
                     fatalPart: 'ears_breath',
                     denialPart: 'wrists_fingers',
                     tabooPart: 'moans_dirtytalk',
@@ -507,7 +533,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                 angle: '严实衣领反噬',
                 title: `${charName}扣到最顶一颗的风纪领口下藏着怕热气的死穴`,
                 tendency: '白天越靠扣紧领口与端庄坐姿维持威严，夜深脱衣看见内衣下围与袜口浅红勒痕就越容易动情；耳后与锁骨窝一沾热气就整条脊梁发酥，嘴上硬撑规矩，底下却悄悄湿透。',
-                recommendedLens: 'unreliable_denial',
                 fatalPart: 'neck_collar',
                 denialPart: 'breasts_nipples',
                 tabooPart: 'calves_feet',
@@ -517,7 +542,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                 angle: '自卑软肋转化',
                 title: '平时最羞于示人的身体软肋恰恰是最致命的催情开关',
                 tendency: '私下对自己某处身形或贴身痕迹格外别扭敏感，总拿衣物严实遮挡；偏偏春梦里越是妄想那处软肋被人耐着性子握在掌心反复亲吻摩挲，羞耻感就越快炸成灭顶快感。',
-                recommendedLens: 'insomnia_memo',
                 fatalPart: 'breasts_nipples',
                 denialPart: 'waist_belly',
                 tabooPart: 'vulva_scent',
@@ -527,7 +551,6 @@ function buildMockSoulXrayJson(charName = '林知夏') {
                 angle: '隔墙禁声失控',
                 title: '越咬唇强忍不肯漏出半点声音，腿心痉挛越剧烈',
                 tendency: '极度看重体面又怕隔墙漏声，独处排解时必熄灯咬住手背死死憋声；可越压抑喉咙里的湿软鼻音，身体深处收缩得越紧，一旦被人贴耳低语看穿破绽就会彻底溃堤。',
-                recommendedLens: 'weakness_autopsy',
                 fatalPart: 'ears_breath',
                 denialPart: 'moans_dirtytalk',
                 tabooPart: 'inner_depth',
@@ -639,24 +662,21 @@ function buildMockMultiTurnSimReply(sysPrompt = '', _userPrompt = '') {
 function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
     const useAncient = detectAncientModeFromPrompt(sysPrompt, userPrompt);
     const combined = `${sysPrompt}\n${userPrompt}`;
-    const isDenialLens = combined.includes('嘴硬涂改体') || combined.includes('被划掉的漏嘴真心话');
     const wantCollapse = combined.includes('防线失守与破防因果链') || combined.includes('CollapseStep');
     const peerMatch = userPrompt.match(/<peer_character name="([^"]+)">/);
     const peerName = peerMatch ? peerMatch[1].trim() : '';
 
-    // 0. 试戏新破绽淬炼补丁模式
+    // 0. 试戏新破绽淬炼补丁模式（常态化世界书准确规律，无删除线、无即时锁死）
     if (userPrompt.includes('<sandbox_transcript>')) {
-        const charName = userPrompt.match(/角色：「([^」]+)」/)?.[1]?.trim() || '林知夏';
-        const line = isDenialLens
-            ? `part_custom_sim = BodyPartCard("custom_sim", "关灯勾袖口与袜痕软肋", "嘴上嫌离得太近，灯一关手指自己就勾住袖口不放", "刚才要是真被逼到墙角我才不得不认账——我最受不了在昏暗微光里先被人碰耳后、再去摩挲过膝袜口那圈浅红压痕。明明嘴里还在嘴硬让人家坐远一点，~~其实灯刚关掉我就恨不得整个人贴上去盼着别停手~~，手指死死勾着衣袖连半点推开的力气都使不出来，${charName}这点体面算是全交代在这儿了。")`
-            : `part_custom_sim = BodyPartCard("custom_sim", "关灯勾袖口与袜痕软肋", "嘴上嫌离得太近，灯一关手指自己就勾住袖口不放", "说到底我自己心里最清楚这道瞒不住的软肋——要是将来房间顶灯一关、温热呼吸先扫过我耳垂再顺着袜口那圈浅红勒痕往下摩挲，我平时端着的冷静架子三秒钟就会塌光。嘴上肯定还在拿怕走廊有人路过当借口，手指却会诚实地死死勾住衣袖不肯松开，连腿心都跟着偷偷发热渗水。")`;
+        const line = `part_custom_sim = BodyPartCard("custom_sim", "关灯勾袖口与袜痕软肋", "嘴上嫌离得太近，灯一关手指自己就勾住袖口不放", "说到底我自己心里最清楚这道瞒不住的常态软肋——但凡房间顶灯关掉、温热呼吸先扫过我耳垂再顺着袜口那圈浅红勒痕往下摩挲，我平时端着的冷静架子很快就会塌光。嘴上总会拿怕走廊有人路过当借口，手指却会诚实地勾住对方衣袖不肯松开，连腿心都跟着悄悄发热渗水。")`;
         return useAncient ? tintClassicalStyle(line) : sanitizeModernTerms(line);
     }
 
-    // A. 一键洗去古风串味/AI八股模式
+    // A. 一键洗去古风串味/AI八股/删除线污染模式
     const existingOpenUi = userPrompt.match(/<current_openui>\n([\s\S]*?)\n<\/current_openui>/);
     if (existingOpenUi && userPrompt.includes('【精准洗稿净化任务】')) {
         return sanitizeModernTerms(existingOpenUi[1])
+            .replace(/~~([^~\n]{1,180})~~/g, '$1')
             .replace(/不是[^，。；"\n]{1,16}而是/g, '偏偏是')
             .replace(/眼底闪过一丝/g, '眼神晃了一下');
     }
@@ -704,10 +724,9 @@ function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
         const [, partTitle, partId] = singleMatch;
         const hit = bank.parts[partId];
         const tease = hit ? hit[0] : `平时遮得严严实实不好意思多提，偏偏夜深独处或做春梦时最不争气`;
-        let baseProse = hit
+        const baseProse = hit
             ? hit[1]
             : `说起我的「${partTitle}」，平时向来遮掩得严严实实不叫旁人多瞧半眼；可每逢夜深锁门洗澡擦身、或是陷在荒唐春梦里妄想将来被喜欢的人温热掌心贴上来细细摩挲亲吻时，这处皮肤底下立刻就烧起一片滚烫战栗，呼吸乱得连自己都觉得羞臊。`;
-        if (isDenialLens) baseProse = injectDenialStrikethrough(baseProse, 0);
         return `part_${partId} = BodyPartCard("${partId}", "${partTitle}", "${tease}", "${baseProse}")`;
     }
 
@@ -745,12 +764,8 @@ function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
     ];
     const allRefs = [...bioRefs, ...stepRefs, ...partRefs].join(', ');
 
-    const whisperText = isDenialLens
-        ? `${bank.whisper} ~~其实要是真有人敢关了灯按住我，我大概三秒都撑不住~~`
-        : bank.whisper;
-
     const lines = [
-        `root = Dossier("${charName}", "${whisperText}", [${allRefs}])`,
+        `root = Dossier("${charName}", "${bank.whisper}", [${allRefs}])`,
     ];
 
     for (const [secId, heading, prose] of bioEntries) {
@@ -761,17 +776,14 @@ function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
         lines.push(`step_${stepId} = CollapseStep("${stepId}", "${phase}", "${trigger}", "${reaction}")`);
     }
 
-    pickedIds.forEach((id, pIdx) => {
+    pickedIds.forEach(id => {
         const meta = MODULE_INDEX.get(id);
         const hit = bank.parts[id];
         const pName = meta?.name || id;
         const tease = hit ? hit[0] : `白天藏得严实，夜深独处或春梦里最先发热失控的一处`;
-        let prose = hit
+        const prose = hit
             ? hit[1]
             : `说起我的${pName}，平时哪怕隔着贴身衣物摩擦重一点我都会不自在；每逢夜深洗澡时自己指尖无意擦过、或是在春梦里妄想将来被喜欢的人贴上来耐心亲吻摩挲时，这具身子就像不听使唤似的发热发软，连呼吸都变得急促湿热。`;
-        if (isDenialLens && pIdx < 3) {
-            prose = injectDenialStrikethrough(prose, pIdx);
-        }
         lines.push(`part_${id} = BodyPartCard("${id}", "${pName}", "${tease}", "${prose}")`);
     });
 
@@ -808,6 +820,8 @@ globalThis.__NSFW_LORE_MOCK_STREAM__ = async ({ messages, signal, onChunk }) => 
             items = [];
         }
         fullText = JSON.stringify({ items });
+    } else if (sys.includes('纯娱乐番外读物')) {
+        fullText = buildMockPlayfulDiaryText(sys, usr);
     } else if (sys.includes('灵魂X光机')) {
         const cMatch = usr.match(/角色名：([^\n]+)/);
         fullText = buildMockSoulXrayJson(cMatch ? cMatch[1].trim() : '林知夏');

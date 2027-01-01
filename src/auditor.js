@@ -41,8 +41,13 @@ const PARTNER_LEAK_TOKENS = [
     '被他', '他的手', '他的舌', '他的指', '他的唇', '他的肉棒', '他的鸡巴', '求他', '和他做', '每次他',
 ];
 
+const WORLDBOOK_POLLUTION_PATTERNS = [
+    { label: '删除线涂改符号(~~)', re: /~~[^~\n]+~~/ },
+    { label: '锁死凌晨即时时间点', re: /凌晨三点|03:\d\d|刚醒过来不到五分钟/ },
+];
+
 /**
- * 毫秒级本地扫描成稿中是否混入了时代错位的古风艳词、AI 八股陈词或越界捏造的「他」
+ * 毫秒级本地扫描世界书成稿中是否混入了时代错位古风词、AI 八股陈词、越界伴侣词或会污染酒馆正文的特殊排版/单时间点外壳
  */
 export function auditProseHygiene(text = '', {
     allowArchaic = false,
@@ -52,7 +57,7 @@ export function auditProseHygiene(text = '', {
 } = {}) {
     const sample = String(text ?? '').trim();
     if (!sample) {
-        return { clean: true, totalHits: 0, archaicHits: [], clicheHits: [], partnerHits: [], allHits: [], summaryForPrompt: '' };
+        return { clean: true, totalHits: 0, archaicHits: [], clicheHits: [], partnerHits: [], pollutionHits: [], allHits: [], summaryForPrompt: '' };
     }
 
     const sourceCanon = String(entryBaseText ?? '');
@@ -82,8 +87,18 @@ export function auditProseHygiene(text = '', {
         }
     }
 
-    const allHits = [...archaicHits, ...clicheHits, ...partnerHits];
+    const pollutionHits = [];
+    for (const item of WORLDBOOK_POLLUTION_PATTERNS) {
+        if (item.re.test(sample)) {
+            pollutionHits.push(item.label);
+        }
+    }
+
+    const allHits = [...pollutionHits, ...archaicHits, ...clicheHits, ...partnerHits];
     const summaryLines = [];
+    if (pollutionHits.length > 0) {
+        summaryLines.push(`- 混入了不适合写进世界书的小剧场符号或锁死时间点：${pollutionHits.join('、')}（必须洗为干净、无删除线、全时间线通用的常态准确自述）`);
+    }
     if (archaicHits.length > 0) {
         summaryLines.push(`- 混入了时代错位的古风/旧话本词：${archaicHits.join('、')}`);
     }
@@ -100,6 +115,7 @@ export function auditProseHygiene(text = '', {
         archaicHits,
         clicheHits,
         partnerHits,
+        pollutionHits,
         allHits,
         summaryForPrompt: summaryLines.join('\n'),
     };

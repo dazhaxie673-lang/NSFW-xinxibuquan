@@ -38,7 +38,18 @@ export function renderSafeMarkdown(raw) {
 
     const paragraphs = text.split(/\n{2,}/);
     return paragraphs.map(block => {
-        const escaped = escapeHtml(block.trim());
+        const trimmed = block.trim();
+        if (/^---+$/.test(trimmed)) {
+            return '<hr class="oui-md-hr">';
+        }
+        const headingMatch = trimmed.match(/^(#{1,4})\s+([^\n]+)(?:\n([\s\S]+))?$/);
+        if (headingMatch) {
+            const titleHtml = formatInlineRich(escapeHtml(headingMatch[2].trim()));
+            const rest = headingMatch[3] ? headingMatch[3].trim() : '';
+            const restHtml = rest ? `<p>${formatInlineRich(escapeHtml(rest)).replace(/\n/g, '<br>')}</p>` : '';
+            return `<h5 class="oui-md-subhead">${titleHtml}</h5>${restHtml}`;
+        }
+        const escaped = escapeHtml(trimmed);
         const formatted = formatInlineRich(escaped).replace(/\n/g, '<br>');
         return `<p>${formatted}</p>`;
     }).join('');
@@ -182,7 +193,7 @@ export function renderOpenUiDossierHtml(rootNode, {
         return `
         <div class="oui-empty">
             <p class="oui-empty-title">还没有生成角色自述</p>
-            <p class="oui-empty-desc">选好角色、文风透镜与身体部位后（也可点「⚡灵魂X光」一键推演反直觉暗癖），点底部按钮即可流式生成第一人称 Markdown 自述。</p>
+            <p class="oui-empty-desc">选好角色、整体文风与身体部位后（也可点「⚡灵魂X光」推演暗癖反差，或切到「私房手账」偷看娱乐日记），点底部按钮即可生成干净准确的第一人称世界书自述。</p>
         </div>`;
     }
 

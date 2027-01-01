@@ -72,15 +72,16 @@ import {
     resolveActiveProseStyle,
 } from './prose-styles.js';
 import {
-    NARRATIVE_LENSES,
-    NARRATIVE_LENS_INDEX,
     ORGAN_REGISTERS,
     ORGAN_REGISTER_INDEX,
+    PLAYFUL_DIARY_INDEX,
     SENSITIVITY_TIER_INDEX,
+    buildPlayfulDiaryMessages,
     buildSoulXrayMessages,
     extractRecentChatContext,
     nextSensitivityTier,
     parseSoulXrayOutput,
+    renderPlayfulDiaryPanelHtml,
 } from './narrative-lenses.js';
 import {
     WILLPOWER_SURFACE_INNER_STATES,
@@ -106,7 +107,6 @@ import {
     autoFixWorldBookMechanics,
     buildCharacterBookV2Export,
     buildMvuEjsDynamicWorldBookData,
-    buildStRegexScriptsJson,
 } from './st-ecosystem.js';
 import {
     auditProseHygiene,
@@ -179,6 +179,9 @@ const state = {
     easterEggs: [],
     eggBusy: false,
     gvuProfile: null,
+    /** v3.2 纯娱乐私房手账（物理隔离，绝不写入世界书） */
+    diaryText: '',
+    diaryBusy: false,
     entryUid: null,
     entryContent: '',
     entryBaseText: '',
@@ -285,8 +288,8 @@ function sanitizeLoadedConfig(raw) {
         cfg.proseStyleId = 'modern_daily';
     }
     cfg.customProseStyle = String(cfg.customProseStyle ?? '');
-    if (!NARRATIVE_LENS_INDEX.has(cfg.narrativeLens)) {
-        cfg.narrativeLens = 'candid_monologue';
+    if (!PLAYFUL_DIARY_INDEX.has(cfg.diaryFormat)) {
+        cfg.diaryFormat = 'denial_diary';
     }
     if (!ORGAN_REGISTER_INDEX.has(cfg.organRegister)) {
         cfg.organRegister = 'natural_colloquial';
@@ -680,26 +683,16 @@ function buildProseStyleCardHtml() {
         >${escapeHtml(m.label)}</button>
     `).join('');
 
-    const lensPills = NARRATIVE_LENSES.map(l => `
-        <button
-            type="button"
-            class="nsfw-lens-pill"
-            data-lens-select="${escapeAttr(l.id)}"
-            aria-pressed="${l.id === 'candid_monologue'}"
-            title="${escapeAttr(l.desc)}"
-        >${escapeHtml(l.short)}</button>
-    `).join('');
-
     const registerOpts = ORGAN_REGISTERS.map(r => `
         <option value="${escapeAttr(r.id)}">${escapeHtml(r.label)}</option>
     `).join('');
 
     return `
-    <!-- 第二步：整体写作文风 · 自白叙事透镜 · 直白器官语域 -->
+    <!-- 第二步：整体写作文风与直白器官语域（严守世界书全场景准确性） -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">2</span>
-            <span class="nsfw-step-title">文风与自白透镜</span>
+            <span class="nsfw-step-title">整体文风与语域</span>
             <div class="nsfw-head-actions">
                 <button type="button" class="nsfw-text-btn" data-action="restyle-current-draft" data-role="quick-restyle-btn" title="保留已有部位与事实，直接按当前文风改写整篇" hidden>按此文风改写当前稿</button>
             </div>
@@ -746,25 +739,17 @@ function buildProseStyleCardHtml() {
             </div>
         </div>
 
-        <!-- v3.0 六种反套路不可靠自白叙事透镜 -->
-        <div class="nsfw-lens-block">
-            <div class="nsfw-between-row">
-                <span class="nsfw-sensory-label">自白叙事切口（拒绝老实报账）：</span>
-            </div>
-            <div class="nsfw-lens-wrap" role="group" aria-label="自白叙事透镜">
-                ${lensPills}
-            </div>
-            <div class="nsfw-help-note" data-role="lens-desc">
-                关起门卸下人前包袱后的真实内心剖白，带强烈主观好恶与性格滤镜。
-            </div>
-        </div>
-
-        <!-- v3.0 直白器官与动作语域锁 -->
+        <!-- 直白器官与动作语域锁 -->
         <div class="nsfw-field-row">
             <span class="nsfw-field-label">语域锁</span>
             <select class="nsfw-select nsfw-compact-select" data-bind="organRegister" aria-label="直白器官与情色语域锁">
                 ${registerOpts}
             </select>
+        </div>
+
+        <div class="nsfw-between-row" style="padding-top:2px">
+            <span class="nsfw-help-note">✓ 世界书正文保持全场景常态准确（无删除线与单时间点污染）</span>
+            <button type="button" class="nsfw-text-btn" data-action="open-diary-tab" title="打开纯娱乐番外『私房手账』偷看她的涂改日记与春梦备忘（不写入世界书）">📖 娱乐私房手账 ›</button>
         </div>
     </section>`;
 }
@@ -1087,8 +1072,7 @@ function buildMoreMenuHtml() {
             <button type="button" class="nsfw-menu-item" data-action="export-gvu-companion-json">导出 GVU+盲盒+彩蛋扩展书 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="export-mvu-ejs-json">导出 MVU+EJS 动态破防世界书 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色卡内嵌书+正则包 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-st-regex-json">导出酒馆「嘴硬划掉真话」美化正则 (.json)</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色卡内嵌世界书包 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复写入前原文备份</button>
             <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空当前草稿</button>
         </div>
@@ -1107,8 +1091,9 @@ function buildResultStageHtml(scope) {
     return `
     <div class="nsfw-result-shell" data-result-scope="${scope}">
         <div class="nsfw-view-bar">
-            <div class="nsfw-seg-tabs" role="tablist" aria-label="文稿与盲盒工坊切换">
+            <div class="nsfw-seg-tabs" role="tablist" aria-label="世界书成稿与娱乐工坊切换">
                 <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">自述分卡</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diary" aria-selected="false">私房手账</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="gacha" aria-selected="false">盲盒体测</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">破防试戏</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">MD 全文</button>
@@ -1123,6 +1108,10 @@ function buildResultStageHtml(scope) {
                     <div class="nsfw-cards-viewport" data-role="cards-canvas"></div>
                 </div>
 
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="diary" hidden>
+                    <div class="nsfw-diary-viewport" data-role="diary-canvas"></div>
+                </div>
+
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="gacha" hidden>
                     <div class="nsfw-gacha-viewport" data-role="gacha-canvas"></div>
                 </div>
@@ -1130,10 +1119,10 @@ function buildResultStageHtml(scope) {
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="markdown" hidden>
                     <div class="nsfw-md-box">
                         <div class="nsfw-between-row">
-                            <span class="nsfw-help-note">可直接手动增删字句，写入世界书时以此处全文为准</span>
+                            <span class="nsfw-help-note">可直接手动增删字句，写入世界书时以此处准确全文为准</span>
                             <span class="nsfw-help-note" data-role="md-char-count">0 字</span>
                         </div>
-                        <textarea class="nsfw-textarea nsfw-md-editor" data-role="markdown-editor" rows="12" placeholder="生成后的第一人称 Markdown 自述会显示在这里…"></textarea>
+                        <textarea class="nsfw-textarea nsfw-md-editor" data-role="markdown-editor" rows="12" placeholder="生成后的准确第一人称 Markdown 自述会显示在这里…"></textarea>
                     </div>
                 </div>
 
@@ -1200,13 +1189,13 @@ function buildResultStageHtml(scope) {
                 type="text"
                 class="nsfw-input"
                 data-role="director-input"
-                placeholder="哪儿想微调？写一句让它改（如：改成嘴硬涂改体、加上脚踝袜口勒痕）"
+                placeholder="哪儿想微调？写一句让它改（如：再多写点自卑遮掩脾气、加上脚踝袜口勒痕）"
             />
             <button type="button" class="nsfw-chip-btn is-blush" data-action="director-send">微调</button>
         </div>
 
         ${isStudio ? `
-        <div class="nsfw-write-bar">
+        <div class="nsfw-write-bar" data-role="studio-write-bar">
             <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-write-main" data-action="write-worldbook" disabled>
                 写入当前角色条目
             </button>
@@ -1437,17 +1426,6 @@ function renderSensoryTagPills() {
 
 function renderLensAndRegisterControls() {
     const cfg = state.config;
-    const curLens = cfg.narrativeLens || 'candid_monologue';
-    const lensMeta = NARRATIVE_LENS_INDEX.get(curLens) || NARRATIVE_LENSES[0];
-
-    for (const pill of $$('[data-lens-select]')) {
-        const active = pill.dataset.lensSelect === curLens;
-        pill.classList.toggle('is-selected', active);
-        pill.setAttribute('aria-pressed', String(active));
-    }
-    for (const desc of $$('[data-role="lens-desc"]')) {
-        desc.textContent = `${lensMeta.badge} · ${lensMeta.desc}`;
-    }
     for (const sel of $$('[data-bind="organRegister"]')) {
         sel.value = cfg.organRegister || 'natural_colloquial';
     }
@@ -1526,7 +1504,6 @@ function renderXrayTray() {
 
         tray.innerHTML = list.map((hyp, idx) => {
             const applied = state.xrayAppliedIdx === idx;
-            const lensLabel = NARRATIVE_LENS_INDEX.get(hyp.recommendedLens)?.short || '嘴硬涂改体';
             const fatalName = MODULE_INDEX.get(hyp.fatalPart)?.short || hyp.fatalPart;
             const denialName = MODULE_INDEX.get(hyp.denialPart)?.short || hyp.denialPart;
             const tabooName = MODULE_INDEX.get(hyp.tabooPart)?.short || hyp.tabooPart;
@@ -1541,13 +1518,12 @@ function renderXrayTray() {
                     <span class="nsfw-bmap-key is-fatal">🔥死穴:${escapeHtml(fatalName)}</span>
                     <span class="nsfw-bmap-key is-denial">⚡嘴硬:${escapeHtml(denialName)}</span>
                     <span class="nsfw-bmap-key is-taboo">🔒禁区:${escapeHtml(tabooName)}</span>
-                    <span class="nsfw-xray-lens">透镜:${escapeHtml(lensLabel)}</span>
                 </div>
                 <button
                     type="button"
                     class="nsfw-btn ${applied ? 'nsfw-btn-ghost' : 'nsfw-btn-primary'} nsfw-btn-compact nsfw-xray-apply-btn"
                     data-xray-apply="${idx}"
-                >${applied ? '✓ 已套用该暗癖方案（含透镜与死穴）' : '一键套用此方案（自动配好透镜 + 死穴部位）'}</button>
+                >${applied ? '✓ 已套用该暗癖方案与死穴分级' : '一键套用此方案（自动配好倾向 + 死穴部位）'}</button>
             </article>`;
         }).join('');
     }
@@ -1695,6 +1671,22 @@ function renderGachaAndGvuTab({ force = false } = {}) {
 
     for (const box of $$('[data-role="gacha-canvas"]')) {
         box.innerHTML = fullHtml;
+    }
+}
+
+function renderPlayfulDiaryTab() {
+    const sub = currentSubject();
+    const subjectName = sub.name || '角色';
+    const bodyHtml = state.diaryText.trim() ? renderSafeMarkdown(state.diaryText) : '';
+    const html = renderPlayfulDiaryPanelHtml({
+        subjectName,
+        diaryFormatId: state.config.diaryFormat || 'denial_diary',
+        diaryText: state.diaryText,
+        diaryBusy: state.diaryBusy,
+        bodyHtml,
+    });
+    for (const box of $$('[data-role="diary-canvas"]')) {
+        box.innerHTML = html;
     }
 }
 
@@ -1900,7 +1892,8 @@ function renderSubjectAndButtons() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
     const hasResult = state.result.trim() !== '';
-    const isPlayfulTabOpen = state.activeTab === 'gacha' || state.activeTab === 'sim';
+    const isDiaryTab = state.activeTab === 'diary';
+    const isPlayfulTabOpen = isDiaryTab || state.activeTab === 'gacha' || state.activeTab === 'sim';
 
     const studioTitle = hasEntry ? `${subject.name} · 私密自述` : '私密自述工作台';
     const titleTier = getNameLengthTier(studioTitle);
@@ -1966,13 +1959,16 @@ function renderSubjectAndButtons() {
     const writeTier = getBoxTextTier(writeLabel);
 
     for (const wBtn of $$('[data-action="write-worldbook"]')) {
-        wBtn.disabled = state.busy || !hasResult || (!hasEntry && state.config.writeMode !== 'standalone_book');
+        wBtn.disabled = state.busy || isDiaryTab || !hasResult || (!hasEntry && state.config.writeMode !== 'standalone_book');
         wBtn.textContent = writeLabel;
         wBtn.dataset.nameTier = writeTier;
     }
 
     for (const dockRow of $$('[data-role="inline-write-dock"]')) {
-        dockRow.hidden = !hasResult;
+        dockRow.hidden = !hasResult || isDiaryTab;
+    }
+    for (const studioWriteBar of $$('[data-role="studio-write-bar"]')) {
+        studioWriteBar.hidden = isDiaryTab;
     }
     for (const refBar of $$('[data-role="refine-bar"]')) {
         refBar.hidden = !hasResult || isPlayfulTabOpen;
@@ -2020,7 +2016,6 @@ function refreshComposedPrompt({ force = false } = {}) {
         pinnedIds: state.config.pinnedModules || [],
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
-        narrativeLens: state.config.narrativeLens || 'candid_monologue',
         organRegister: state.config.organRegister || 'natural_colloquial',
         willpowerState: state.config.willpowerState || 'heart_near_shy',
         useWardrobeGachaInGen: Boolean(state.config.useWardrobeGachaInGen),
@@ -2109,7 +2104,6 @@ function renderAllViews() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
     const styleInfo = currentResolvedStyle(subject);
-    const lensMeta = NARRATIVE_LENS_INDEX.get(state.config.narrativeLens) || NARRATIVE_LENSES[0];
     const hygieneAudit = state.result.trim() && !state.busy
         ? auditProseHygiene(state.result, {
             allowArchaic: styleInfo.allowArchaic,
@@ -2128,7 +2122,6 @@ function renderAllViews() {
         interactive: !state.busy,
         effectiveAction: subject.effectiveAction,
         styleBadge: styleInfo.badgeLabel,
-        lensBadge: state.config.narrativeLens && state.config.narrativeLens !== 'candid_monologue' ? lensMeta.badge : '',
         hygieneHtml,
     });
     for (const box of $$('[data-role="cards-canvas"]')) {
@@ -2154,6 +2147,7 @@ function renderAllViews() {
         box.innerHTML = diffHtml;
     }
 
+    renderPlayfulDiaryTab();
     renderGachaAndGvuTab();
     renderWillpowerAndMiniGacha();
     renderSandboxArena();
@@ -2302,6 +2296,7 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.simGarment = state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
             state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
+            state.diaryText = '';
         }
     } else {
         state.entryContent = '';
@@ -2328,6 +2323,7 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.simGarment = '日常穿戴完整';
             state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
+            state.diaryText = '';
         }
     }
 
@@ -2515,7 +2511,6 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         pinnedStatements,
         styleInfo,
         includeCollapseChain: state.config.includeCollapseChain !== false,
-        narrativeLens: state.config.narrativeLens || 'candid_monologue',
     });
 
     state.result = '';
@@ -2590,16 +2585,12 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         throw new Error('模型返回内容为空，请检查模型或放宽输出上限');
     }
 
-    const lensTag = state.config.narrativeLens && state.config.narrativeLens !== 'candid_monologue'
-        ? ` · ${NARRATIVE_LENS_INDEX.get(state.config.narrativeLens)?.short || ''}`
-        : '';
-
     if (state.config.worldBook && state.entryUid !== null) {
         state.versions = await pushEntryVersion({
             world: state.config.worldBook,
             uid: state.entryUid,
             version: {
-                note: `${isRewrite ? '全篇复写' : '部位续写'}（${styleInfo.badgeLabel}${lensTag}）`,
+                note: `${isRewrite ? '全篇复写' : '部位续写'}（${styleInfo.badgeLabel}）`,
                 markdown: state.result,
                 openuiCode: state.openuiCode,
                 modules: state.config.modules,
@@ -2771,7 +2762,6 @@ async function onRerollSinglePart({ partId, partName }) {
         systemPrompt: state.config.systemPrompt,
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
-        narrativeLens: state.config.narrativeLens || 'candid_monologue',
         organRegister: state.config.organRegister || 'natural_colloquial',
         zoneRatings: state.config.zoneRatings || {},
     });
@@ -3126,9 +3116,6 @@ function applyXrayHypothesis(idx) {
 
     state.xrayAppliedIdx = idx;
     state.config.tendency = hyp.tendency;
-    if (hyp.recommendedLens && NARRATIVE_LENS_INDEX.has(hyp.recommendedLens)) {
-        state.config.narrativeLens = hyp.recommendedLens;
-    }
     if (Array.isArray(hyp.focusParts) && hyp.focusParts.length > 0) {
         state.config.modules = orderedModules(hyp.focusParts).map(m => m.id);
     }
@@ -3146,7 +3133,7 @@ function applyXrayHypothesis(idx) {
     void persistConfig();
     refreshComposedPrompt({ force: true });
     syncFormControls();
-    toast('success', `已套用「${hyp.angle}」方案（透镜与死穴梯度已同步配齐）`);
+    toast('success', `已套用「${hyp.angle}」方案（重点部位与死穴梯度已同步配齐）`);
 }
 
 /** v3.1 多轮递进式「破防追击」对手戏沙盒（含实景物理与衣袜/留痕总账，支持未生成正文前直接带盲盒穿搭试戏） */
@@ -3302,7 +3289,6 @@ async function onExtractSimTell() {
         entryBaseText: state.entryBaseText,
         currentMarkdown: state.result,
         styleConfig: currentStyleConfig(),
-        narrativeLens: state.config.narrativeLens || 'candid_monologue',
     });
 
     state.simExtractBusy = true;
@@ -3591,25 +3577,25 @@ function onExportV2BundleJson() {
         zoneRatings: state.config.zoneRatings || {},
         injectPacingDirector: state.config.injectPacingDirector !== false,
     });
-    const regexScripts = buildStRegexScriptsJson(subject.name);
     const bundle = buildCharacterBookV2Export({
         characterName: subject.name,
         entriesData: wbData,
-        regexScripts,
+        regexScripts: [],
     });
-    const fname = `${subject.name}_V2角色卡内嵌世界书与正则包.json`;
+    const fname = `${subject.name}_V2角色卡内嵌世界书包.json`;
     downloadJsonBlob(fname, bundle);
     setStatus(`已导出《${fname}》`, 'ok');
-    toast('success', '已导出 V2 角色卡内嵌书+正则整合包');
+    toast('success', '已导出干净准确的 V2 角色卡内嵌世界书包');
 }
 
-function onExportStRegexJson() {
-    const subject = currentSubject();
-    const scripts = buildStRegexScriptsJson(subject.name || '角色');
-    const fname = `${subject.name || '角色'}_酒馆嘴硬划掉真话美化正则.json`;
-    downloadJsonBlob(fname, scripts);
-    setStatus(`已导出《${fname}》，可在酒馆「正则 (Regex) → 导入」直接启用`, 'ok');
-    toast('success', '已导出酒馆「嘴硬划掉真话」美化正则脚本');
+function downloadTextBlob(filename, textContent) {
+    const blob = new Blob([String(textContent ?? '')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 async function copyTextSafe(text) {
@@ -3630,6 +3616,97 @@ async function copyTextSafe(text) {
     document.execCommand('copy');
     ta.remove();
     return true;
+}
+
+function onOpenDiaryTab() {
+    renderPlayfulDiaryTab();
+    setMobileView('result');
+    switchTab('diary');
+    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
+    inlineRes?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function onGeneratePlayfulDiary() {
+    if (state.diaryBusy || state.busy) return;
+    if (state.entryUid === null && !state.entryBaseText.trim() && !state.result.trim()) {
+        toast('warning', '请先在第一步选定一个角色条目');
+        setStatus('请先选定一个角色条目再偷看她的私房手账', 'warn');
+        return;
+    }
+
+    try {
+        validateApiReady();
+    } catch (error) {
+        setStatus(error.message, 'error');
+        toast('error', error.message);
+        return;
+    }
+
+    const subject = currentSubject();
+    const styleInfo = currentResolvedStyle(subject);
+    const fmt = PLAYFUL_DIARY_INDEX.get(state.config.diaryFormat) || PLAYFUL_DIARY_INDEX.get('denial_diary');
+    const messages = buildPlayfulDiaryMessages({
+        subjectName: subject.name,
+        entryBaseText: state.entryBaseText || state.entryContent,
+        resultMarkdown: state.result,
+        diaryFormatId: state.config.diaryFormat || 'denial_diary',
+        wardrobeRoll: state.wardrobeRoll,
+        hasExplicitPartner: subject.hasExplicitPartner,
+        stylePromptBlock: styleInfo.promptBlock || '',
+        allowArchaic: Boolean(styleInfo.allowArchaic),
+    });
+
+    state.diaryBusy = true;
+    state.diaryText = '';
+    switchTab('diary');
+    renderPlayfulDiaryTab();
+    setStatus(`正在生成「${subject.name}」的${fmt?.label || '私房手账'}（纯娱乐阅览 · 不进世界书）…`, 'busy');
+    await acquireWakeLock();
+
+    try {
+        const out = await chatStream({
+            baseURL: state.config.baseURL,
+            apiKey: state.apiKey,
+            model: state.config.model,
+            messages,
+            temperature: 0.94,
+            maxTokens: 1400,
+            extraHeaders: parseHeaders(state.config.headers),
+            useHostApi: Boolean(state.config.useHostApi),
+            timeoutMs: getTimeoutMs(),
+            onChunk: ({ text }) => {
+                state.diaryText = String(text ?? '');
+                renderPlayfulDiaryTab();
+            },
+        });
+        state.diaryText = parseEntryOutput(out) || String(out ?? '').trim();
+        setStatus(`已翻开「${subject.name}」的一页私房手账（仅供娱乐阅览，不会写入世界书）`, 'ok');
+    } catch (error) {
+        setStatus(`生成私房手账失败：${error.message}`, 'error');
+        toast('error', error.message);
+    } finally {
+        state.diaryBusy = false;
+        await releaseWakeLock();
+        renderPlayfulDiaryTab();
+        scheduleFadeRefresh();
+    }
+}
+
+async function onCopyPlayfulDiary() {
+    if (!state.diaryText.trim()) return;
+    await copyTextSafe(state.diaryText);
+    setStatus('已复制私房手账内容到剪贴板', 'ok');
+    toast('success', '已复制这页私房手账');
+}
+
+function onDownloadPlayfulDiary() {
+    if (!state.diaryText.trim()) return;
+    const subject = currentSubject();
+    const fmt = PLAYFUL_DIARY_INDEX.get(state.config.diaryFormat);
+    const fname = `${subject.name}_私房娱乐手账_${fmt?.id || 'diary'}.md`;
+    downloadTextBlob(fname, state.diaryText);
+    setStatus(`已存为本地娱乐纪念文件《${fname}》`, 'ok');
+    toast('success', '已保存本地纪念手账 (.md)');
 }
 
 function onOpenGachaTab() {
@@ -4255,15 +4332,13 @@ function bindAllEvents() {
             return;
         }
 
-        // v3.0 六种自白叙事透镜切换
-        const lensBtn = event.target.closest('[data-lens-select]');
-        if (lensBtn) {
-            const lid = lensBtn.dataset.lensSelect;
-            if (NARRATIVE_LENS_INDEX.has(lid)) {
-                state.config.narrativeLens = lid;
-                renderLensAndRegisterControls();
-                refreshComposedPrompt({ force: false });
-                renderAllViews();
+        // v3.2 独立私房手账娱乐体裁切换（物理隔离，绝不影响世界书提示词）
+        const diaryFmtBtn = event.target.closest('[data-diary-format]');
+        if (diaryFmtBtn) {
+            const fid = diaryFmtBtn.dataset.diaryFormat;
+            if (PLAYFUL_DIARY_INDEX.has(fid)) {
+                state.config.diaryFormat = fid;
+                renderPlayfulDiaryTab();
                 void persistConfig();
             }
             return;
@@ -4456,6 +4531,22 @@ function bindAllEvents() {
                 await onRunSoulXray();
                 break;
 
+            case 'open-diary-tab':
+                onOpenDiaryTab();
+                break;
+
+            case 'generate-playful-diary':
+                await onGeneratePlayfulDiary();
+                break;
+
+            case 'copy-playful-diary':
+                await onCopyPlayfulDiary();
+                break;
+
+            case 'download-playful-diary':
+                onDownloadPlayfulDiary();
+                break;
+
             case 'open-gacha-tab':
                 onOpenGachaTab();
                 break;
@@ -4529,7 +4620,7 @@ function bindAllEvents() {
                 const dlg = document.getElementById(STUDIO_ID);
                 if (dlg && !dlg.open) {
                     ensureStyles();
-                    state.mobileView = state.result.trim() || state.busy || state.activeTab === 'gacha' || state.activeTab === 'sim' ? 'result' : 'setup';
+                    state.mobileView = state.result.trim() || state.busy || ['diary', 'gacha', 'sim'].includes(state.activeTab) ? 'result' : 'setup';
                     renderSubjectAndButtons();
                     dlg.showModal();
                     scheduleFadeRefresh();
@@ -4729,10 +4820,6 @@ function bindAllEvents() {
 
             case 'export-v2-bundle-json':
                 onExportV2BundleJson();
-                break;
-
-            case 'export-st-regex-json':
-                onExportStRegexJson();
                 break;
 
             case 'copy-markdown':

@@ -10,10 +10,9 @@ import { buildOpenUiProtocolPrompt } from './openui-lore.js';
 import { SENSORY_TAG_INDEX, resolveActiveProseStyle } from './prose-styles.js';
 import {
     COLLAPSE_CHAIN_HEADING,
-    NARRATIVE_LENS_INDEX,
-    NARRATIVE_LENSES,
     ORGAN_REGISTER_INDEX,
     ORGAN_REGISTERS,
+    WORLDBOOK_ACCURACY_GUARDRAIL,
     buildCollapseChainPromptBlock,
     buildRelationalAndChatContextPrompt,
     buildSensitivityHierarchyPrompt,
@@ -354,7 +353,7 @@ export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为角色本人，亲口写
 10. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、时间仿佛静止、身体比大脑先一步、指节泛白、喉结滚动、眸色暗沉、几不可察、不容置疑、像受惊的小兽、溺水之人抓浮木、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
 
 /**
- * 拼出可编辑的组合提示词（v3.1：集成整体文风、不可靠自白透镜、意愿表里四态、器官语域锁、今日贴身衣袜香氛盲盒、死穴分级、四阶破防因果链、实况聊天记忆与同书对比角色）
+ * 拼出可编辑的组合提示词（v3.2：严格世界书全场景准确性护栏 + 整体文风 + 意愿表里四态 + 器官语域锁 + 死穴分级 + 四阶破防因果链）
  */
 export function buildComposedPrompt({
     subject,
@@ -364,7 +363,6 @@ export function buildComposedPrompt({
     pinnedIds = [],
     styleConfig = {},
     sensoryTags = [],
-    narrativeLens = 'candid_monologue',
     organRegister = 'natural_colloquial',
     willpowerState = 'heart_near_shy',
     useWardrobeGachaInGen = false,
@@ -387,7 +385,6 @@ export function buildComposedPrompt({
         entryLabel: subject.entryLabel || subject.name || '',
     });
 
-    const lensMeta = NARRATIVE_LENS_INDEX.get(narrativeLens) || NARRATIVE_LENSES[0];
     const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
     const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
     // 若显式选了专属中式古风且语域仍停留在默认现代直白，则交给古风文风决定器物与身体用词，避免冲突
@@ -402,11 +399,11 @@ export function buildComposedPrompt({
     const taskDesc = isRewrite
         ? [
             `原条目《${subject.entryLabel}》目前还不是第一人称 Markdown 自述。`,
-            `请吃透并 100% 保留原文里的**全部设定事实**（姓名、年龄、身份、外貌特征、日常穿搭、经历、关系、习惯一个都不许丢！），彻底代入我（「${subject.name}」）自己的性格滤镜与所选文风透镜，**整篇复写为极具活人感的第一人称 Markdown 自述**，并将下方选定的身体部位与私密反应一步到位写进后半篇「${INTIMATE_SECTION_HEADING}」。`,
+            `请吃透并 100% 保留原文里的**全部设定事实**（姓名、年龄、身份、外貌特征、日常穿搭、经历、关系、习惯一个都不许丢！），彻底代入我（「${subject.name}」）自己的性格滤镜与所选文风，**整篇复写为准确、全时间线通用且极具活人感的第一人称 Markdown 自述**，并将下方选定的身体部位与私密反应一步到位写进后半篇「${INTIMATE_SECTION_HEADING}」。`,
         ].join('\n')
         : [
             `原条目《${subject.entryLabel}》已经是第一人称 Markdown 自述。`,
-            `请**保留原文已有日常段落不重复抄写**，顺着原文里我（「${subject.name}」）既有的说话脾气、自我评价口吻与所选文风透镜，在「${INTIMATE_SECTION_HEADING}」下**无缝续写**下面选定的身体部位与私密反应。`,
+            `请**保留原文已有日常段落不重复抄写**，顺着原文里我（「${subject.name}」）既有的说话脾气、自我评价口吻与所选文风，在「${INTIMATE_SECTION_HEADING}」下**无缝续写**下面选定的身体部位与私密反应。`,
         ].join('\n');
 
     const cardLines = subject.linkedCard
@@ -448,10 +445,10 @@ export function buildComposedPrompt({
         `## 写作任务：${isRewrite ? '借鉴原文 · 全篇复写为第一人称 MD 自述' : '顺着原文 · 第一人称 MD 无缝续写'}`,
         taskDesc,
         '',
-        '## 整体写作文风、自白透镜、意愿表里与器官语域（最高表达准则）',
-        styleInfo.promptBlock,
+        '## 世界书准确性、整体文风、意愿表里与器官语域（最高表达准则）',
+        WORLDBOOK_ACCURACY_GUARDRAIL,
         '',
-        lensMeta.prompt,
+        styleInfo.promptBlock,
         '',
         willMeta.prompt,
         '',
@@ -463,7 +460,7 @@ export function buildComposedPrompt({
         '## 本次倾向与感官特写要求',
         tendency.trim()
             ? tendency.trim()
-            : '（未额外手填倾向：请深度挖掘该角色自身的性格底色——自卑处写自卑遮掩、保守处写嘴硬别扭、直率处写坦荡直球，把独处试探、春梦湿透与假想中的身体诚实反应一步拉满！）',
+            : '（未额外手填倾向：请深度挖掘该角色自身的性格底色——自卑处写自卑遮掩、保守处写嘴硬别扭、直率处写坦荡直球，准确交代常态体感、敏感死穴与失控规律！）',
         ...sensoryLines,
         gachaBlock ? `\n${gachaBlock}` : '',
         hierarchyBlock ? `\n${hierarchyBlock}` : '',
@@ -488,13 +485,11 @@ export function buildFinalMessages({
     pinnedStatements = [],
     styleInfo = null,
     includeCollapseChain = true,
-    narrativeLens = 'candid_monologue',
 }) {
-    const lensMeta = NARRATIVE_LENS_INDEX.get(narrativeLens) || NARRATIVE_LENSES[0];
     const baseSys = [
         String(systemPrompt ?? '').trim() || DEFAULT_SYSTEM_PROMPT,
+        WORLDBOOK_ACCURACY_GUARDRAIL,
         styleInfo?.promptBlock || '',
-        lensMeta.prompt,
     ].filter(Boolean).join('\n\n');
     const isRewrite = effectiveAction === 'rewrite';
 
@@ -520,10 +515,6 @@ export function buildFinalMessages({
             ? '- 当前角色与文风允许适度古典韵味，但仍须保持流畅白话基底，严禁晦涩文言或网文套话。'
             : '- **严禁古风串味**：除非原条目本身明确写有古装名词，否则绝对禁止出现「小衣、亵裤、肚兜、榻上、铜镜、男女之事、花唇、春水、玉液、茱萸、甬道、菊穴」等古风话本词！';
 
-        const lensHint = narrativeLens === 'unreliable_denial'
-            ? '- **不可靠嘴硬涂改体硬要求**：每个 `BodyPartCard` 的 prose 中必须穿插 1-2 处 `~~被划掉的漏嘴真心话~~`，后面紧跟嘴硬找补！'
-            : '';
-
         const user = [
             composed.trim(),
             '',
@@ -538,9 +529,9 @@ export function buildFinalMessages({
             `- ${structureRule}`,
             '- 字符串内部段落换行写 `\\n\\n`，绝不在双引号内直接回车断行；字符串内引号一律用中文「」。',
             archaicGuard,
-            lensHint,
+            '- **严守世界书全场景准确性**：严禁使用 `~~删除线~~` 排版符号，严禁锁死在单一即时时间点（如“此刻凌晨三点刚醒”），严禁对着第二人称「你」写信喊话！',
             '- 原文未明确写有丈夫/妻子/男友/女友前，严禁出现虚假的「他/她」或既定共同性经历（一律写贴身衣物摩擦与洗浴体感、自己偷偷试探自慰、春梦或「倘若将来被人……」的未然推演）！',
-            '- 禁用「不是……而是……」等否定对比句与一切网文八股套话；每一句都要有鲜明个人自评脾气、契合所选文风透镜且色气一步拉满！',
+            '- 禁用「不是……而是……」等否定对比句与一切网文八股套话；每一句都要准确、有鲜明个人自评脾气且色气一步拉满！',
         ].filter(Boolean).join('\n');
 
         return [
@@ -579,7 +570,7 @@ export function buildFinalMessages({
         '',
         '## Markdown 输出要求',
         ...mdFormatRule,
-        '- 不要 ``` 代码块围栏，不要任何废话开场白；严守时代用词校准（非古风卡严禁古风词）与伴侣边界，一步到位写出主观特点与满格色气。',
+        '- 不要 ``` 代码块围栏，不要任何废话开场白；严守世界书全场景准确性（禁用 `~~删除线~~` 与锁死时间点小剧场）、时代用词校准与伴侣边界，一步到位写出主观特点与满格色气。',
     ].filter(Boolean).join('\n');
 
     return [
@@ -603,7 +594,6 @@ export function buildModulePatchMessages({
     systemPrompt = '',
     styleConfig = {},
     sensoryTags = [],
-    narrativeLens = 'candid_monologue',
     organRegister = 'natural_colloquial',
     zoneRatings = {},
 }) {
@@ -616,13 +606,12 @@ export function buildModulePatchMessages({
         entryText: subject?.combinedCanon || entryBaseText,
         entryLabel: subject?.entryLabel || subject?.name || '',
     });
-    const lensMeta = NARRATIVE_LENS_INDEX.get(narrativeLens) || NARRATIVE_LENSES[0];
     const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
 
     const baseSys = [
         String(systemPrompt ?? '').trim() || DEFAULT_SYSTEM_PROMPT,
+        WORLDBOOK_ACCURACY_GUARDRAIL,
         styleInfo.promptBlock,
-        lensMeta.prompt,
         styleInfo.allowArchaic && organRegister === 'natural_colloquial' ? '' : registerMeta.prompt,
     ].filter(Boolean).join('\n\n');
 
@@ -640,7 +629,7 @@ export function buildModulePatchMessages({
                 : '';
 
     const sensoryNote = formatSensoryFocusLines(sensoryTags).join('\n');
-    const rewriteRule = `严格遵循当前选定的【${styleInfo.badgeLabel}】与【${lensMeta.badge}】透镜${narrativeLens === 'unreliable_denial' ? '（穿插 1-2 处 ~~划掉的漏嘴真心话~~）' : ''}，换一个更抓人、更贴合我个人自评偏见的生活切入角度重写！${tierNote} ${partnerGuard} 严禁客观说明书腔与网文八股，别跟旧稿雷同。`;
+    const rewriteRule = `严格遵循当前选定的【${styleInfo.badgeLabel}】与世界书全场景准确性规范（严禁使用 ~~删除线~~ 或锁死单一时间点），换一个更抓人、更贴合我个人自评偏见的常态切入角度重写！${tierNote} ${partnerGuard} 严禁客观说明书腔与网文八股，别跟旧稿雷同。`;
 
     if (protocol === 'openui') {
         return [
@@ -819,8 +808,9 @@ export function buildHygienePolishMessages({
     systemPrompt = '',
 }) {
     const instruction = [
-        '【精准洗稿净化任务】：当前草稿中检出了以下破坏沉浸感的问题词句，请逐处彻底改写清洗，同时保持原有身体部位结构、角色主观脾气与浓郁色气不缩水：',
+        '【精准洗稿净化任务】：当前草稿中检出了以下破坏世界书准确性或沉浸感的问题词句，请逐处彻底改写清洗，同时保持原有身体部位结构、角色主观脾气与浓郁色气不缩水：',
         issuesSummary,
+        '- 移除一切 `~~删除线涂改~~` 符号与锁死单一即时时间点（如“凌晨三点刚醒”）的小剧场外壳，改写为全时间线通用的常态准确自述；',
         '- 把所有时代错位的古风艳情套词替换为符合该角色实际时代的贴身衣物与自然现代口语；',
         '- 把所有 AI 否定对比句（「不是…而是…」）与网文八股陈词替换为具体可感的动作、触感与人物即兴碎念；',
         !subject?.hasExplicitPartner ? '- 清除一切凭空冒出的「他/她」既定性经历表述，改为独处体感、自我试探、春梦或「倘若将来……」的未然假想。' : '',
@@ -1047,7 +1037,6 @@ export function buildExtractSimTellMessages({
     entryBaseText = '',
     currentMarkdown = '',
     styleConfig = {},
-    narrativeLens = 'candid_monologue',
 }) {
     const charName = subject?.name || '我';
     const styleInfo = resolveActiveProseStyle({
@@ -1055,7 +1044,6 @@ export function buildExtractSimTellMessages({
         entryText: subject?.combinedCanon || entryBaseText,
         entryLabel: charName,
     });
-    const lensMeta = NARRATIVE_LENS_INDEX.get(narrativeLens) || NARRATIVE_LENSES[0];
 
     const transcript = simHistory
         .slice(-4)
@@ -1065,12 +1053,12 @@ export function buildExtractSimTellMessages({
     const moduleHint = MODULES.map(m => `${m.id}(${m.name})`).join(', ');
     const partnerRule = subject?.hasExplicitPartner
         ? '可自然呼应伴侣互动细节。'
-        : '⚠️ 原设未写明既定伴侣：提炼回世界书自述时，必须把刚才试戏中暴露的敏感反应转化为「我自己的身体软肋与未然假想（要是真被人这样欺负……）」，绝不把临时试戏写成过去既定性史！';
+        : '⚠️ 原设未写明既定伴侣：提炼回世界书自述时，必须把刚才试戏中暴露的敏感反应转化为「我自己的常态身体软肋与未然假想（要是真被人这样欺负……）」，严禁使用 ~~删除线~~，也绝不把临时试戏写成过去既定性史！';
 
     return [
         {
             role: 'system',
-            content: `${DEFAULT_SYSTEM_PROMPT}\n\n${styleInfo.promptBlock}\n\n${lensMeta.prompt}\n\n${buildOpenUiProtocolPrompt()}`,
+            content: `${DEFAULT_SYSTEM_PROMPT}\n\n${WORLDBOOK_ACCURACY_GUARDRAIL}\n\n${styleInfo.promptBlock}\n\n${buildOpenUiProtocolPrompt()}`,
         },
         {
             role: 'user',

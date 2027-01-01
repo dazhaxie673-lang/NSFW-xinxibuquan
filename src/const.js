@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置 (v3.1.0)。 */
+/** 扩展常量与默认配置 (v3.2.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '3.1.0';
+export const EXT_VERSION = '3.2.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -126,8 +126,8 @@ export const DEFAULT_CONFIG = {
     proseStyleId: 'modern_daily',
     customProseStyle: '',
     importedStyles: [],
-    /** v3.0 自白叙事透镜：'candid_monologue' | 'unreliable_denial' | 'insomnia_memo' | 'cornered_confession' | 'weakness_autopsy' | 'unsent_projection' */
-    narrativeLens: 'candid_monologue',
+    /** v3.2 娱乐私房手账体裁（仅用于独立娱乐阅览面板，绝不混入世界书）：'denial_diary' | 'insomnia_memo' | 'unsent_letter' | 'secret_checkup' */
+    diaryFormat: 'denial_diary',
     /** v3.0 直白器官语域锁：'natural_colloquial' | 'jp_acg_eroge' | 'raw_vulgar' | 'clinical_cold' */
     organRegister: 'natural_colloquial',
     /** 勾选的 AIRP 感官特写开关 ID 列表 */

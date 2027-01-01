@@ -9,75 +9,55 @@
 import { MODULES } from './modules.js';
 
 /**
- * 6 款「自白叙事透镜」：决定的不是遣词华丽度，而是「我此刻为什么开口、在对自己撒什么谎、哪里漏了底」
+ * 世界书常态准确性护栏（严防小剧场时间点、删除线符号与第二人称“你”污染酒馆世界书！）
  */
-export const NARRATIVE_LENSES = [
+export const WORLDBOOK_ACCURACY_GUARDRAIL = `【世界书全场景准确性铁律（严禁小剧场外壳与符号污染！）】
+- 本篇自述将直接存入酒馆（SillyTavern）世界书，在白天/深夜、初识/熟稔等**任何剧情场景**下都可能被触发读取：
+  1. **必须是常态化、全时间线通用的准确设定**：用我（「我」）一贯的真实脾气与主观好恶（自卑嫌弃、保守嘴硬、骄傲护短或坦荡直球）准确交代我的身体特征、日常穿戴质感、敏感死穴与「怎么碰我 → 触发怎样的生理反应与嘴硬表现」的常态规律；**绝对禁止锁死在“此刻是凌晨三点我刚醒来底裤正湿着”“你现在把我逼到墙角了”等单一时间点小剧场**！
+  2. **绝对禁止特殊排版污染**：世界书正文中**严禁使用 Markdown 删除线 \`~~...~~\`** 搞划掉吐槽（嘴硬与生理拆台请直接用正常的自然语言写清楚），杜绝模型在正常聊天正文里模仿乱飙删除线！
+  3. **绝对禁止第二人称书信喊话**：世界书里严禁对着「你」写信或对话，避免模型在提示词中产生指代错乱。`;
+
+/**
+ * 4 款纯娱乐阅览向「📖 私房手账 / 偷看日记」体裁：
+ * 物理隔离于世界书写入流程之外——仅供玩家偷看、把玩或导出本地纪念小读物，绝不写入世界书！
+ */
+export const PLAYFUL_DIARY_FORMATS = [
     {
-        id: 'candid_monologue',
-        label: '私下坦白独白',
-        short: '私下独白',
-        badge: '私下独白',
-        desc: '关起门卸下人前包袱后的真实内心剖白，带强烈主观好恶与性格滤镜。',
-        prompt: `【当前自白叙事透镜：关起门后的私下真实独白】
-- 此刻没有外人在场，我是彻底关起门后在心里盘点自己这具身体与隐秘欲望。
-- 保持我固有的性格偏见（自卑处嫌弃遮掩、保守处别扭害臊、直率处坦荡点评），像真人在深夜对自己讲悄悄话一样自然流动。`,
-    },
-    {
-        id: 'unreliable_denial',
-        label: '嘴硬涂改体（含~~划掉真话~~）',
-        short: '嘴硬涂改',
-        badge: '不可靠嘴硬涂改',
-        desc: '极度适合傲娇/清冷/保守/死要面子角色：一边写正经借口洗白自己，一边不小心写漏嘴再用 ~~删除线~~ 划掉真心话！',
-        prompt: `【当前自白叙事透镜：不可靠叙述者 · 嘴硬涂改破绽体（高张力推荐！）】
-- 我是个死要面子、极度嘴硬或羞耻心极重的人！我绝不肯痛痛快快承认自己好色或敏感，而是试图用「只是衣服材质太糙」「只是天气太闷」「只是正常生理现象」来给自己找台阶下。
-- **核心写法（删除线漏嘴机制）**：每个身体部位卡片或自白段落中，必须自然穿插 **1-2 处用 Markdown 删除线 \`~~被划掉的漏嘴真心话~~\` 呈现的心理破绽**！
-  - 示例节奏：「平时穿高领毛衣纯粹是因为画室空调太冷，~~才不是因为上次做梦被人吻到锁骨窝就直接湿透了底裤~~……总之脖子这一带谁也不准乱碰。」
-  - 删除线里的内容必须是最诚实、最羞耻、最色气的生理实话，而删除线后面紧跟着欲盖弥彰的苍白找补，形成极强的活人反差喜剧感与色气张力！`,
+        id: 'denial_diary',
+        label: '📝 嘴硬涂改日记',
+        badge: '带锁笔记本 · 涂改漏嘴页',
+        desc: '一边一本正经找借口洗白自己，一边不小心写漏嘴又慌张拿笔划掉（~~...~~）的私密日记。',
+        prompt: `你现在是角色本人，正在自己带锁的私密日记本上写一页**绝对不给外人看的深夜私房日记**（纯娱乐番外读物，不进世界书）。
+- 我死要面子又羞耻心重，一边试图用「只是衣服布料太糙」「只是屋里太闷」给自己找借口洗白，一边频繁写漏嘴，然后慌张用 Markdown 删除线 \`~~被划掉的漏嘴真心话~~\` 涂掉！
+- 全篇穿插 **4~6 处 \`~~划掉的羞耻生理实话~~\`**，后面紧跟欲盖弥彰的嘴硬找补（如：「今天画室空调坏了才出汗的，~~才不是因为午休梦见被人吻锁骨直接把棉质底裤湿透了~~……总之明天绝不穿那条裙子了！」），把活人反差感和色气拉满！`,
     },
     {
         id: 'insomnia_memo',
-        label: '凌晨3点春梦失眠备忘',
-        short: '凌晨3点失眠',
-        badge: '凌晨3点余温备忘',
-        desc: '刚从荒唐春梦或偷偷自慰高潮里惊醒的凌晨三点半，心跳和潮湿还没退去时的即时滚烫记录。',
-        prompt: `【当前自白叙事透镜：凌晨 3:17 刚从春梦/自慰余韵惊醒的即时失眠视角】
-- **时间锚点锁死在当下这一秒**：我刚刚才从一场荒唐过火的春梦（或实在熬不住自己伸手排解的高潮余颤）里醒过来不到五分钟！被窝里全是潮热湿气，呼吸还没平复，贴身底裤或指尖现在还是黏湿发烫的。
-- 不要用平静的回忆录口吻总结过去！全部用**此时此刻尚未退潮的肉体余温、发软的腰腿、湿黏布料贴在皮肤上的即时狼狈感**串联各个身体部位，带着「完了明天还要早起见人，我怎么又弄成这样」的懊恼与余韵未消的空虚燥热。`,
+        label: '🌙 凌晨3:17春梦备忘',
+        badge: '手机私密备忘录 · 03:17',
+        desc: '刚从荒唐春梦或偷偷排解里湿透惊醒的凌晨三点，呼吸未平、抓过手机语无伦次记下的余温备忘。',
+        prompt: `你现在是角色本人，时间锁死在**凌晨 03:17**——刚刚从一场荒唐过火的春梦（或熬不住躲在被窝偷偷排解的高潮余韵）里惊醒不到三分钟，抓过手机在加密备忘录里胡乱记下这一页（纯娱乐番外读物）。
+- 用此时此刻尚未退潮的潮热呼吸、发软发颤的腰腿、湿黏贴在皮肤上的底裤与「完了天亮还要装作若无其事见人」的羞耻懊恼，写出极具临场余温感的私密碎片记录！`,
     },
     {
-        id: 'cornered_confession',
-        label: '被看穿后的破防招供',
-        short: '破防招供',
-        badge: '被戳穿破防招供',
-        desc: '仿佛秘密已经被心上人抓包逼问到墙角，带着羞愤护短、结巴抗议与自暴自弃的破罐破摔招供。',
-        prompt: `【当前自白叙事透镜：秘密被彻底看穿、退无可退后的羞愤破防招供】
-- 语气要有极强的**当面博弈感与破罐破摔的羞愤感**——仿佛我的伪装已经被彻底剥开，不得不红着眼尾把那些平时打死不认的敏感点与丢人反应一五一十招出来。
-- 多用短促停顿、羞恼反呛（「行了别盯着看……」「满意了吧？」）和认命式的低声坦白，把「防线被寸寸撬开时既屈辱又暗爽」的张力拉到最满！（注意：若原设无既定伴侣，这只是我在脑海里预演「万一哪天秘密被人当场抓包逼问」的羞耻招供，绝不捏造过往共同性史）。`,
+        id: 'unsent_letter',
+        label: '✉️ 抽屉底未寄出私信',
+        badge: '锁在抽屉最底层的废稿信',
+        desc: '深夜独处对着不敢点破的“你”写下的羞耻幻想与身体坦白，写完羞得团起来锁进抽屉底。',
+        prompt: `你现在是角色本人，深夜锁好门后对着心里那个不敢点破的「你」（若原设无伴侣则为春梦假想中的心上人；若有伴侣则直指伴侣），写下一封**永远不敢寄出去、写完立刻锁进抽屉最底层的私密信**（纯娱乐番外读物）。
+- 允许带着羞怯、试探或幽怨直接称呼「你」，坦白那些白天当面打死也不肯承认的身体软肋、偷穿衣袜的小心思与渴望被怎么欺负的滚烫念头。`,
     },
     {
-        id: 'weakness_autopsy',
-        label: '身体黑匣子 · 致命死穴拆解',
-        short: '死穴黑匣子',
-        badge: '死穴黑匣子档案',
-        desc: '跳过一切客套寒暄，像给自己写绝密弱点黑匣子一样，精准坦白「怎么碰我最快让我失控崩溃」。',
-        prompt: `【当前自白叙事透镜：绝密身体黑匣子 · 个人死穴与破防配方】
-- 跳过所有温吞铺垫！我最清楚自己这具身体哪里是纸老虎、哪里是一碰就垮的致命软肋。
-- 每一段都必须直指**「具体的触碰手法/力度/温度/衣物摩擦方式 → 触发我怎样的瞬时失控连锁反应」**（例如隔着袜口慢揉还是直接贴肤吹气、按压哪个角度会让我连站都站不稳），让酒馆 AI 读完立刻掌握能精准拿捏我的实战操作手册，同时保留我本人对这些弱点又恨又羞的主观评价！`,
-    },
-    {
-        id: 'unsent_projection',
-        label: '未寄出的深夜假想私信',
-        short: '未寄出私信',
-        badge: '未寄出深夜私信',
-        desc: '对着一个不敢点破的“你”写下的深夜私密投射（单身卡写未然假想，有伴侣卡直写伴侣），拉满第二人称代入感。',
-        prompt: `【当前自白叙事透镜：锁在抽屉最底层的「未寄出深夜假想私信」（含第二人称「你」拉扯）】
-- 行文中允许出现克制而滚烫的**第二人称「你」**作为我深夜幻想的投射靶子：
-  - 若原设**尚未明确写有伴侣**：这个「你」严格限定为**我深夜独处时在脑海里勾勒出的未来假想对象**（句式必须锚定在「要是哪天真落到你手里……」「你大概根本想象不到我平时扣严实的领口底下……」的未然推演与春梦投射，严禁捏造过去已经发生过的真实做爱经历！）；
-  - 若原设**已明确写有伴侣**：这个「你」直接指向原文中的伴侣，写出平时当面拉不下脸说出口、只敢在深夜私下承认的贪恋与羞耻细节。`,
+        id: 'secret_checkup',
+        label: '🗂️ 私房身体自检小档案',
+        badge: '个人秘密观察手卡',
+        desc: '背着所有人偷偷记录自己最近内衣勒痕、排卵期敏感度变化与独处失控次数的私密观察手账。',
+        prompt: `你现在是角色本人，背着所有人偷偷在本子上做一页**「个人身体敏感度与失控记录小档案」**（纯娱乐番外读物）。
+- 用我自己的性格口吻（自卑吐槽、严肃记账又破功害臊、或得意点评），分段记录【近期贴身衣袜勒痕与麻烦部位】、【最扛不住的致命死穴实测】与【本月春梦/独处没忍住的丢人次数与检讨】，既像私房小档案又充满活人羞耻感！`,
     },
 ];
 
-export const NARRATIVE_LENS_INDEX = new Map(NARRATIVE_LENSES.map(l => [l.id, l]));
+export const PLAYFUL_DIARY_INDEX = new Map(PLAYFUL_DIARY_FORMATS.map(d => [d.id, d]));
 
 /**
  * 4 套「直白器官与情色语域锁」（提炼自酒馆写卡工程 adult-events §7）：
@@ -348,7 +328,7 @@ export function buildRelationalAndChatContextPrompt({
 }
 
 /**
- * 「⚡ AI 灵魂X光暗癖推演器」：拒绝俗套标签，从角色职业惯性、自卑伤口与控制悖论推演 3 组高锐度反直觉倾向
+ * 「⚡ AI 灵魂X光暗癖推演器」：拒绝俗套标签，从角色职业惯性、自卑伤口与控制悖论推演 3 组高锐度反直觉倾向（严格产出适合世界书常态设定的准确因果）
  */
 export function buildSoulXrayMessages({
     subjectName = '角色',
@@ -363,8 +343,8 @@ export function buildSoulXrayMessages({
     return [
         {
             role: 'system',
-            content: `你是顶尖角色心理与情色张力架构师「灵魂X光机」。请穿透角色表面的日常人设，从以下三个反直觉维度各推演出 1 组极具锐度、因果严密、绝不落俗套的私密倾向方案（共 3 组）：
-1. **职业/日常惯性反噬**（白天最引以为傲的专业习惯、制服束缚或洁癖规矩，在深夜如何反过来成为催情扳机）；
+            content: `你是顶尖角色心理与情色张力架构师「灵魂X光机」。请穿透角色表面的日常人设，从以下三个反直觉维度各推演出 1 组极具锐度、因果严密、准确适合写入世界书常态设定的私密倾向方案（共 3 组）：
+1. **职业/日常惯性反噬**（白天最引以为傲的专业习惯、制服束缚或洁癖规矩，在私下如何反过来成为催情扳机）；
 2. **自卑/创伤软肋转化**（她最想遮掩、最不自信的一处身体特征或性格怯懦，如何恰恰成为一碰就溃堤的致命敏感源）；
 3. **失控边界与感官悖论**（越怕隔墙有耳/越讲究体面控制，越对某种特定感官刺激如蒙眼、衣袜半褪束缚、咬唇憋声毫无抵抗力）。
 
@@ -375,8 +355,7 @@ ${partnerRule}
     {
       "angle": "4-6字锐利切口名",
       "title": "10-18字抓人命题",
-      "tendency": "55-95字可直接喂给生成器的具体倾向指令（写清心理因果、身体破绽与色气反差）",
-      "recommendedLens": "candid_monologue 或 unreliable_denial 或 insomnia_memo 或 cornered_confession 或 weakness_autopsy 或 unsent_projection",
+      "tendency": "55-95字可直接喂给世界书生成器的具体常态倾向指令（写清心理因果、身体破绽与色气反差）",
       "fatalPart": "从 18 个标准部位 ID 中选 1 个作为🔥致命死穴 (如 neck_collar, ears_breath, wrists_fingers, breasts_nipples, waist_belly, calves_feet, thighs_inner, vulva_scent, clit_switch)",
       "denialPart": "选 1 个作为⚡嘴硬破绽部位 ID",
       "tabooPart": "选 1 个作为🔒羞耻禁区部位 ID",
@@ -411,9 +390,6 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
                 .filter(item => item && typeof item.tendency === 'string' && item.tendency.trim() !== '')
                 .slice(0, 3)
                 .map(item => {
-                    const lens = NARRATIVE_LENS_INDEX.has(item.recommendedLens)
-                        ? item.recommendedLens
-                        : 'unreliable_denial';
                     const fatalPart = VALID_MODULE_IDS.has(item.fatalPart) ? item.fatalPart : 'neck_collar';
                     const denialPart = VALID_MODULE_IDS.has(item.denialPart) && item.denialPart !== fatalPart
                         ? item.denialPart
@@ -430,7 +406,6 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
                         angle: String(item.angle || '反直觉推演').slice(0, 12),
                         title: String(item.title || `${fallbackName}的隐秘破绽`).slice(0, 28),
                         tendency: item.tendency.trim(),
-                        recommendedLens: lens,
                         fatalPart,
                         denialPart,
                         tabooPart,
@@ -451,7 +426,6 @@ export function generateLocalFallbackXray(charName = '她') {
             angle: '日常束缚反噬',
             title: `${charName}严实衣领与袜口下的勒痕饥渴`,
             tendency: '白天越靠扣紧领口、规矩坐姿和整洁衣袜维持体面，夜里脱衣看见文胸下围与袜口压出的浅红勒痕就越容易起反应；嘴上找借口说只是布料太紧，指尖擦过勒痕边缘却会直接腿软湿透底裤。',
-            recommendedLens: 'unreliable_denial',
             fatalPart: 'neck_collar',
             denialPart: 'breasts_nipples',
             tabooPart: 'calves_feet',
@@ -461,7 +435,6 @@ export function generateLocalFallbackXray(charName = '她') {
             angle: '自卑软肋转化',
             title: '越羞于见人的部位越是一碰就垮的死穴',
             tendency: '平时对自己身材某处总带着别扭或自卑心理拼命遮掩，生怕被人多看一眼；偏偏春梦醒来或独自躲在被窝试探时，越是想象那处自卑软肋被人耐着性子握在掌心反复摩挲亲吻，羞耻感就越快炸成失控高潮。',
-            recommendedLens: 'insomnia_memo',
             fatalPart: 'breasts_nipples',
             denialPart: 'eyes_gaze',
             tabooPart: 'inner_depth',
@@ -471,7 +444,6 @@ export function generateLocalFallbackXray(charName = '她') {
             angle: '隔墙禁声悖论',
             title: '极度怕漏声被听见却越憋越湿的憋闷失控',
             tendency: '极度害怕私下失态或隔墙漏出半点动静，独处排解时必关灯咬紧枕角手背强迫自己绝对静音；但越是死死压抑喉咙里的气音，小腹与内壁就越往死里痉挛收缩，稍微一点热气贴近耳后就会彻底溃堤。',
-            recommendedLens: 'weakness_autopsy',
             fatalPart: 'ears_breath',
             denialPart: 'wrists_fingers',
             tabooPart: 'clit_switch',
@@ -479,3 +451,121 @@ export function generateLocalFallbackXray(charName = '她') {
         },
     ];
 }
+
+/**
+ * 构建纯娱乐向「📖 私房手账 / 偷看日记」AI 生成消息（与世界书彻底物理隔离，仅供阅览欣赏）
+ */
+export function buildPlayfulDiaryMessages({
+    subjectName = '角色',
+    entryBaseText = '',
+    resultMarkdown = '',
+    diaryFormatId = 'denial_diary',
+    wardrobeRoll = null,
+    hasExplicitPartner = false,
+    stylePromptBlock = '',
+    allowArchaic = false,
+}) {
+    const fmt = PLAYFUL_DIARY_INDEX.get(diaryFormatId) || PLAYFUL_DIARY_FORMATS[0];
+    const partnerRule = hasExplicitPartner
+        ? '可自然呼应原设写明的真实伴侣，绝不编造第三人。'
+        : '原设尚未写明伴侣：严禁编造既有性史！所有羞耻反应均来自贴身衣袜勒痕、独处自我试探、春梦惊醒或对未来心上人的假想。';
+    const eraRule = allowArchaic
+        ? '可带适度古典私房手记韵味，保持鲜活白话可读性。'
+        : '必须使用干净自然的当代日常口语，严禁冒出小衣、亵裤、榻上、花唇等古风词！';
+    const wardrobeHint = wardrobeRoll?.lingerie
+        ? `今日贴身小细节参考：${wardrobeRoll.lingerie.tag} / ${wardrobeRoll.hosiery.tag} / ${wardrobeRoll.scent.tag}`
+        : '';
+
+    return [
+        {
+            role: 'system',
+            content: [
+                fmt.prompt,
+                stylePromptBlock,
+                partnerRule,
+                eraRule,
+                '篇幅 280~450 字，直接输出这篇私房手账/日记正文（可用简短日期/时间小标题开头，不要代码块围栏，不要解释说明，严禁“不是…而是…”等 AI 八股套话）。',
+            ].filter(Boolean).join('\n\n'),
+        },
+        {
+            role: 'user',
+            content: [
+                `角色：${subjectName}`,
+                wardrobeHint,
+                `原设定基准：\n${String(entryBaseText || '').slice(0, 1600)}`,
+                resultMarkdown ? `准确自述设定参考：\n${String(resultMarkdown).slice(0, 1600)}` : '',
+                `请以「${subjectName}」本人的口吻写下这页【${fmt.label}】：`,
+            ].filter(Boolean).join('\n\n'),
+        },
+    ];
+}
+
+function escapeDiaryHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+/**
+ * 渲染纯娱乐向「📖 私房手账（仅供玩家阅览 · 绝不写入世界书）」面板 HTML
+ */
+export function renderPlayfulDiaryPanelHtml({
+    subjectName = '她',
+    diaryFormatId = 'denial_diary',
+    diaryText = '',
+    diaryBusy = false,
+    bodyHtml = '',
+}) {
+    const activeFmt = PLAYFUL_DIARY_INDEX.get(diaryFormatId) || PLAYFUL_DIARY_FORMATS[0];
+    const pills = PLAYFUL_DIARY_FORMATS.map(f => {
+        const active = f.id === activeFmt.id;
+        return `
+        <button
+            type="button"
+            class="nsfw-will-pill ${active ? 'is-active' : ''}"
+            data-diary-format="${escapeDiaryHtml(f.id)}"
+            aria-pressed="${active}"
+            title="${escapeDiaryHtml(f.desc)}"
+        >${escapeDiaryHtml(f.label)}</button>`;
+    }).join('');
+
+    const hasContent = Boolean(String(diaryText || '').trim());
+
+    return `
+    <div class="nsfw-diary-shell">
+        <div class="nsfw-diary-isolation-note">
+            <span>🔒 <strong>纯娱乐番外读物 · 不会写入世界书</strong> —— 世界书主条目保持干净准确；嘴硬划掉真话、凌晨春梦备忘等小剧场收纳在此仅供偷看把玩。</span>
+        </div>
+
+        <div class="nsfw-diary-controls">
+            <div class="nsfw-will-wrap" role="group" aria-label="选择私房手账娱乐体裁">
+                ${pills}
+            </div>
+            <div class="nsfw-help-note">${escapeDiaryHtml(activeFmt.desc)}</div>
+            <div class="nsfw-gacha-banner-btns">
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="generate-playful-diary" ${diaryBusy ? 'disabled' : ''}>
+                    ${diaryBusy ? '✍️ 正在偷写私房手账…' : `✨ 偷看一页「${escapeDiaryHtml(subjectName)}」的${escapeDiaryHtml(activeFmt.label.replace(/^[^\s]+\s*/, ''))}`}
+                </button>
+                ${hasContent ? `
+                <button type="button" class="nsfw-chip-btn" data-action="copy-playful-diary">📋 复制手账</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="download-playful-diary">💾 存为本地纪念 (.md)</button>
+                ` : ''}
+            </div>
+        </div>
+
+        <article class="nsfw-diary-paper">
+            <header class="nsfw-diary-paper-head">
+                <span class="nsfw-diary-badge">${escapeDiaryHtml(activeFmt.badge)}</span>
+                <span class="nsfw-diary-owner">${escapeDiaryHtml(subjectName)} · 私藏勿看</span>
+            </header>
+            <div class="nsfw-diary-paper-body oui-prose">
+                ${hasContent
+                    ? bodyHtml
+                    : `<p class="oui-muted">点上方按钮，让「${escapeDiaryHtml(subjectName)}」背着人偷偷写下一页带个人小脾气的私房日记或秘密自检手卡吧（仅供娱乐阅读，绝不污染你的世界书条目）。</p>`}
+            </div>
+        </article>
+    </div>`;
+}
+
