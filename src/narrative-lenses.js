@@ -7,6 +7,7 @@
  */
 
 import { MODULES } from './modules.js';
+import { FETISH_TAGS } from './kink-presets.js';
 
 /**
  * 世界书常态准确性护栏（严防小剧场时间点、删除线符号与第二人称“你”污染酒馆世界书！）
@@ -404,7 +405,24 @@ export function extractRecentChatContext(maxMessages = 10) {
 }
 
 /**
- * 拼装「实况聊天记忆」与「同书双角色暗涌对比」附加上下文
+ * 拼装无角色名的「实况记忆 / 他人参照」模板思考指令（供提示词模板预设槽位展示）
+ */
+export function buildRelationalTemplateHint({
+    useChatMemory = false,
+    hasContrastPeer = false,
+} = {}) {
+    const lines = [];
+    if (useChatMemory) {
+        lines.push('- **【融合实况聊天记忆】**：阅读所附的最近聊天片段，把刚刚暴露的微表情、擦边接触余温或嘴硬破绽自然化进第一人称身体记忆中（严禁生硬复述对话流水账）。');
+    }
+    if (hasContrastPeer) {
+        lines.push('- **【同书他人暗中参照】**：结合所附的同书对照角色档案，在自述中用 1~2 处顺嘴碎念带出私下比较心理（身材/性格对比的羡慕、自卑、吃味，或怕被对方隔墙察觉的心虚紧绷感）。');
+    }
+    return lines.join('\n');
+}
+
+/**
+ * 拼装随原人物条目一同发给 AI 的「实况聊天记忆」与「同书对照角色」原始参考数据
  */
 export function buildRelationalAndChatContextPrompt({
     subjectName = '',
@@ -416,8 +434,7 @@ export function buildRelationalAndChatContextPrompt({
 
     if (useChatMemory && chatDigest.trim() !== '') {
         blocks.push([
-            '## 实况聊天对手戏记忆注入（把刚刚发生的暧昧与生理破绽融进自述！）',
-            `以下是「${subjectName}」最近在酒馆聊天中真实发生过的对手戏片段。请从中提炼她最新暴露的微表情、嘴硬破绽、擦边接触后的身体余温或未消退的羞耻在意感，自然揉进她的第一人称自述中（严禁生硬复述聊天流水账，要化成她自己事后的懊恼回味或身体记忆）：`,
+            `### 附：最近实况聊天对手戏片段（供提炼身体记忆与最新破绽）`,
             '<recent_live_chat>',
             chatDigest.trim().slice(0, 1800),
             '</recent_live_chat>',
@@ -426,10 +443,7 @@ export function buildRelationalAndChatContextPrompt({
 
     if (contrastEntry && contrastEntry.label && contrastEntry.baseText) {
         blocks.push([
-            `## 同书他人暗中参照与私密对比视角（对照角色：《${contrastEntry.label}》）`,
-            `同一本世界书中还存在另一位角色「${contrastEntry.label}」。请在日常自述或身体部位评价中，用 1-2 处极其自然的顺嘴碎念带出我对「${contrastEntry.label}」的主观私下参照——例如：`,
-            '- 暗自拿自己的身材/胸臀/成熟度或坦率程度跟对方做比较（羡慕、自卑、吃味、嫌弃或前辈架子）；',
-            '- 或是同处一屋/同院/同队时，夜里独处做春梦或偷偷排解时生怕被「' + contrastEntry.label + '」隔墙察觉的心虚与紧绷感！',
+            `### 附：同书暗中参照角色《${contrastEntry.label}》档案（供私下对比参照，严禁把被写主体错写成此人！）`,
             `<peer_character name="${contrastEntry.label}">`,
             String(contrastEntry.baseText).trim().slice(0, 700),
             '</peer_character>',
@@ -439,8 +453,11 @@ export function buildRelationalAndChatContextPrompt({
     return blocks.join('\n\n');
 }
 
+const NICHE_DARK_KINKS = FETISH_TAGS.filter(t => t.group === 'niche');
+const VALID_NICHE_KINK_IDS = new Set(NICHE_DARK_KINKS.map(t => t.id));
+
 /**
- * 「⚡ AI 灵魂X光暗癖推演器」：拒绝俗套标签，从角色职业惯性、自卑伤口与控制悖论推演 3 组高锐度反直觉倾向（严格产出适合世界书常态设定的准确因果）
+ * 「⚡ 生成暗癖」：专攻相比常规性癖“没那么拿得出手、平时难以启齿”的小众暗癖（默认绑定 `niche` 小众暗癖池！）
  */
 export function buildSoulXrayMessages({
     subjectName = '角色',
@@ -449,26 +466,32 @@ export function buildSoulXrayMessages({
     hasExplicitPartner = false,
 }) {
     const partnerRule = hasExplicitPartner
-        ? '该角色原设已提及伴侣，推演可围绕伴侣间的隐秘权力反转或私下癖好展开。'
-        : '该角色原设未写明伴侣，3 组推演必须严格围绕【独处贴身衣物癖好、职业/日常反噬、自我试探与春梦假想】展开，绝不编造既有性伴侣！';
+        ? '该角色原设已提及伴侣，暗癖可围绕伴侣间的隐秘羞耻玩法或私下反差癖好展开。'
+        : '该角色原设未写明伴侣，3 组暗癖必须严格围绕【独处难以启齿的小动作、贴身器物磨蹭、被撞破边缘的偷感与未然妄想】展开，绝不编造既有性伴侣！';
+
+    const nicheCatalog = NICHE_DARK_KINKS.map(k => `${k.id}(${k.label})`).join(', ');
 
     return [
         {
             role: 'system',
-            content: `你是顶尖角色心理与情色张力架构师「灵魂X光机」。请穿透角色表面的日常人设，从以下三个反直觉维度各推演出 1 组极具锐度、因果严密、准确适合写入世界书常态设定的私密倾向方案（共 3 组）：
-1. **职业/日常惯性反噬**（白天最引以为傲的专业习惯、制服束缚或洁癖规矩，在私下如何反过来成为催情扳机）；
-2. **自卑/创伤软肋转化**（她最想遮掩、最不自信的一处身体特征或性格怯懦，如何恰恰成为一碰就溃堤的致命敏感源）；
-3. **失控边界与感官悖论**（越怕隔墙有耳/越讲究体面控制，越对某种特定感官刺激如蒙眼、衣袜半褪束缚、咬唇憋声毫无抵抗力）。
+            content: `你是角色心理与隐秘癖好推演引擎。注意：**所谓「暗癖」，必须是相比常规性癖（如单纯制服控/足控/声控）更难以启齿、没那么拿得出手、角色平时打死不好意思承认的小众隐秘癖好！**
+请穿透角色表面的日常人设，从以下三个维度各推演出 1 组高锐度、因果严密的「小众暗癖」方案（共 3 组）：
+1. **羞于见人的独处小动作 / 器物暗癖**（如羞于用手而借枕角/桌沿/旧衣磨蹭、镜前偷看自己失态、外套下偷偷真空的露出边缘）；
+2. **自尊反噬与受限羞耻暗癖**（白天越讲究体面控制，私下越对寸止悬停、放置空等、语言拆穿羞辱、拍打微痛或敬语崩坏上瘾）；
+3. **感官剥夺与隔墙禁声暗癖**（蒙眼黑屋未知等待、软物捆绑双腕无法捂脸、隔墙有人死咬袖口憋喘）。
 
 ${partnerRule}
-全部使用干净现代自然白话。只输出纯 JSON 对象（不要代码块围栏），格式严格如下：
+⚠️ 重要要求：\`tendency\` 字段将直接拼入无角色名的通用写作提示词模板中，因此 **\`tendency\` 内一律不要出现角色具体名字**（统一用“表面越…私下越…”或第一人称机制描述）！
+\`nicheKinks\` 必须从以下【小众暗癖 ID 池】中挑选 1~2 个最契合的 ID：${nicheCatalog}。
+只输出纯 JSON 对象（不要代码块围栏），格式严格如下：
 {
   "hypotheses": [
     {
-      "angle": "4-6字锐利切口名",
-      "title": "10-18字抓人命题",
-      "tendency": "55-95字可直接喂给世界书生成器的具体常态倾向指令（写清心理因果、身体破绽与色气反差）",
-      "fatalPart": "从 18 个标准部位 ID 中选 1 个作为🔥致命死穴 (如 neck_collar, ears_breath, wrists_fingers, breasts_nipples, waist_belly, calves_feet, thighs_inner, vulva_scent, clit_switch)",
+      "angle": "4字暗癖切口",
+      "title": "10-18字羞于启齿的暗癖命题",
+      "tendency": "55-95字无角色名的暗癖心理因果与身体破绽指令（可直接拼入提示词模板）",
+      "nicheKinks": ["从上方小众暗癖池选1到2个ID"],
+      "fatalPart": "从 18 个标准部位 ID 中选 1 个作为🔥致命死穴",
       "denialPart": "选 1 个作为⚡嘴硬破绽部位 ID",
       "tabooPart": "选 1 个作为🔒羞耻禁区部位 ID",
       "focusParts": ["建议勾选的5到6个部位ID数组"]
@@ -494,6 +517,8 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
     const text = String(rawText ?? '').trim();
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
+    const fallbackNiches = [['object_grind', 'mirror_play'], ['edging', 'neglect_wait'], ['quiet_thrill', 'blindfold']];
+
     if (start !== -1 && end > start) {
         try {
             const parsed = JSON.parse(text.slice(start, end + 1));
@@ -501,7 +526,7 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
             const cleaned = list
                 .filter(item => item && typeof item.tendency === 'string' && item.tendency.trim() !== '')
                 .slice(0, 3)
-                .map(item => {
+                .map((item, idx) => {
                     const fatalPart = VALID_MODULE_IDS.has(item.fatalPart) ? item.fatalPart : 'neck_collar';
                     const denialPart = VALID_MODULE_IDS.has(item.denialPart) && item.denialPart !== fatalPart
                         ? item.denialPart
@@ -513,11 +538,23 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
                         ? item.focusParts.filter(id => VALID_MODULE_IDS.has(id))
                         : [];
                     const mergedParts = [...new Set([fatalPart, denialPart, tabooPart, ...rawFocus, 'vulva_scent', 'moans_dirtytalk'])].slice(0, 7);
+                    const rawNiches = Array.isArray(item.nicheKinks)
+                        ? item.nicheKinks.filter(id => VALID_NICHE_KINK_IDS.has(id))
+                        : [];
+                    const nicheKinks = rawNiches.length > 0
+                        ? [...new Set(rawNiches)].slice(0, 2)
+                        : fallbackNiches[idx % fallbackNiches.length];
+
+                    // 清洗可能混入的角色名字，确保拼入提示词模板时保持无名通用
+                    const namelessTendency = fallbackName && fallbackName.length >= 2
+                        ? item.tendency.trim().replaceAll(fallbackName, '本人')
+                        : item.tendency.trim();
 
                     return {
-                        angle: String(item.angle || '反直觉推演').slice(0, 12),
-                        title: String(item.title || `${fallbackName}的隐秘破绽`).slice(0, 28),
-                        tendency: item.tendency.trim(),
+                        angle: String(item.angle || '小众暗癖').slice(0, 12),
+                        title: String(item.title || '羞于启齿的私下暗癖').slice(0, 28),
+                        tendency: namelessTendency,
+                        nicheKinks,
                         fatalPart,
                         denialPart,
                         tabooPart,
@@ -526,7 +563,7 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
                 });
             if (cleaned.length > 0) return cleaned;
         } catch {
-            // 解析失败回退本地高张力推演器
+            // 解析失败回退本地小众暗癖推演器
         }
     }
     return generateLocalFallbackXray(fallbackName);
@@ -535,31 +572,34 @@ export function parseSoulXrayOutput(rawText, fallbackName = '角色') {
 export function generateLocalFallbackXray(charName = '她') {
     return [
         {
-            angle: '日常束缚反噬',
-            title: `${charName}严实衣领与袜口下的勒痕饥渴`,
-            tendency: '白天越靠扣紧领口、规矩坐姿和整洁衣袜维持体面，夜里脱衣看见文胸下围与袜口压出的浅红勒痕就越容易起反应；嘴上找借口说只是布料太紧，指尖擦过勒痕边缘却会直接腿软湿透底裤。',
-            fatalPart: 'neck_collar',
-            denialPart: 'breasts_nipples',
-            tabooPart: 'calves_feet',
-            focusParts: ['neck_collar', 'breasts_nipples', 'calves_feet', 'vulva_scent', 'moans_dirtytalk'],
-        },
-        {
-            angle: '自卑软肋转化',
-            title: '越羞于见人的部位越是一碰就垮的死穴',
-            tendency: '平时对自己身材某处总带着别扭或自卑心理拼命遮掩，生怕被人多看一眼；偏偏春梦醒来或独自躲在被窝试探时，越是想象那处自卑软肋被人耐着性子握在掌心反复摩挲亲吻，羞耻感就越快炸成失控高潮。',
-            fatalPart: 'breasts_nipples',
+            angle: '借物偷磨',
+            title: `${charName}羞于用手、偷夹枕角与雾镜自窥的暗癖`,
+            tendency: '平时拉不下脸承认情欲，哪怕独处也羞于直接伸手自摸，只会做贼一样用双腿死死夹紧叠起的枕角或旧衣隔布慢磨；洗完澡面对起雾镜面看清自己眼尾潮红失态时，越觉得丢人反而越快湿透。',
+            nicheKinks: ['object_grind', 'mirror_play'],
+            fatalPart: 'thighs_inner',
             denialPart: 'eyes_gaze',
-            tabooPart: 'inner_depth',
-            focusParts: ['eyes_gaze', 'breasts_nipples', 'waist_belly', 'vulva_scent', 'inner_depth', 'climax_afterglow'],
+            tabooPart: 'clit_switch',
+            focusParts: ['eyes_gaze', 'breasts_nipples', 'thighs_inner', 'vulva_scent', 'clit_switch'],
         },
         {
-            angle: '隔墙禁声悖论',
-            title: '极度怕漏声被听见却越憋越湿的憋闷失控',
-            tendency: '极度害怕私下失态或隔墙漏出半点动静，独处排解时必关灯咬紧枕角手背强迫自己绝对静音；但越是死死压抑喉咙里的气音，小腹与内壁就越往死里痉挛收缩，稍微一点热气贴近耳后就会彻底溃堤。',
+            angle: '寸止放置',
+            title: '越讲究体面控制，越对悬停寸止与放置空等上瘾',
+            tendency: '白日里习惯把一切控制在规矩之内，私下却藏着拿不出手的受虐暗癖：临近高潮前故意强行停手把自己晾在半空空虚发酸，或幻想被挑起情欲后刻意放置不理、被直白话语拆穿狼狈反应。',
+            nicheKinks: ['edging', 'neglect_wait'],
+            fatalPart: 'waist_belly',
+            denialPart: 'breasts_nipples',
+            tabooPart: 'inner_depth',
+            focusParts: ['neck_collar', 'breasts_nipples', 'waist_belly', 'inner_depth', 'climax_afterglow'],
+        },
+        {
+            angle: '禁声轻缚',
+            title: '隔墙死咬衣袖憋声与腕间轻缚缴械悖论',
+            tendency: '极怕私下失态被隔墙听见，越是不能出声、死咬袖口把喘息咽回喉咙的紧绷环境越容易激起背德快感；一旦双腕被领带或丝带轻缚没法再去捂脸遮挡，平日硬撑的防线会瞬间彻底缴械。',
+            nicheKinks: ['quiet_thrill', 'bondage'],
             fatalPart: 'ears_breath',
             denialPart: 'wrists_fingers',
-            tabooPart: 'clit_switch',
-            focusParts: ['ears_breath', 'wrists_fingers', 'thighs_inner', 'clit_switch', 'moans_dirtytalk', 'climax_afterglow'],
+            tabooPart: 'moans_dirtytalk',
+            focusParts: ['ears_breath', 'wrists_fingers', 'calves_feet', 'vulva_scent', 'moans_dirtytalk'],
         },
     ];
 }
@@ -575,6 +615,7 @@ export function buildPlayfulDiaryBatchMessages({
     wardrobeRoll = null,
     fetishTags = [],
     fetishPromptBlock = '',
+    repressionPromptBlock = '',
     hasExplicitPartner = false,
     stylePromptBlock = '',
     allowArchaic = false,
@@ -600,9 +641,10 @@ export function buildPlayfulDiaryBatchMessages({
             role: 'system',
             content: [
                 '你现在是角色本人，正在生成一组**纯娱乐番外读物（「私房手账 / 偷看小剧场」合集，绝对不写入酒馆世界书）**。',
-                `本次请**一次性连续写完 ${list.length} 篇风格迥异、时刻完全不同的私房小剧场**，每篇必须贴合角色的真实脾气（自卑嫌弃、保守嘴硬、骄傲护短或直球坦荡），吸收英/日/韩/法高口碑成年人向创作质感（克制五感细节、贴身织物温差、气音停顿、焦らし拉扯与退潮余韵）。`,
+                `本次请**一次性连续写完 ${list.length} 篇风格迥异、时刻完全不同的私房小剧场**，每篇必须贴合角色的真实脾气与当前性压抑/欲望烈度基调，吸收英/日/韩/法高口碑成年人向创作质感（克制五感细节、贴身织物温差、气音停顿、焦らし拉扯与退潮余韵）。`,
                 '【时刻多样化铁律】：每篇各自挑选一个自然贴合角色日常作息与时代背景的具体时刻/场景（如：午休惊醒、周二加班后雨夜、洗完澡雾镜前、周末整理衣柜、刚收快递拆包等），**严禁全部扎堆在凌晨三点，更禁止千篇一律写“03:17”！**',
                 stylePromptBlock,
+                repressionPromptBlock,
                 fetishPromptBlock,
                 partnerRule,
                 eraRule,

@@ -47,7 +47,8 @@ export function synthesizeGvuBodyProfile({
     entryBaseText = '',
     resultMarkdown = '',
     wardrobeRoll = null,
-    willpowerStateId = 'heart_near_shy',
+    willpowerStateId = 'auto',
+    repressionLevelId = 'auto',
     hasExplicitPartner = false,
 } = {}) {
     const combined = `${subjectName}\n${entryBaseText}\n${resultMarkdown}`;
@@ -99,11 +100,28 @@ export function synthesizeGvuBodyProfile({
                 ? '虎口与掌根留有常年握柄薄茧，握力稳健，指甲修得齐整利落'
                 : '掌面偏软细腻，换季指缘偶见细微干纹，涂护手霜后微润柔滑';
 
-    const soloHabit = /夹腿/.test(combined)
-        ? '偶有·深夜锁门隔着棉质底裤夹腿加压磨蹭'
-        : /春梦|被窝|揉蹭|排解/.test(combined)
-            ? '偶有·春梦醒来躲在被窝咬住枕角指抚阴蒂排解'
-            : '克制偏少·仅在排卵期燥热失眠时隔衣轻蹭';
+    let soloHabit = '克制偏少·仅在生理期燥热失眠时隔衣轻蹭';
+    let willTier = '防备';
+    if (repressionLevelId === 'lv1_calm') {
+        soloHabit = '极少·性欲平和知足，平日几乎不主动自慰';
+        willTier = '防备';
+    } else if (repressionLevelId === 'lv2_mild') {
+        soloHabit = '偏少克制·仅偶在生理期微热时隔衣浅抚即止';
+        willTier = '防备';
+    } else if (repressionLevelId === 'lv3_pent') {
+        soloHabit = '规律暗涌·夜深锁门后隔着底裤夹腿或指抚泄压';
+        willTier = '试探';
+    } else if (repressionLevelId === 'lv4_heavy') {
+        soloHabit = '高频紧绷·长期压抑致阈值极低，独处排解难压空虚';
+        willTier = '试探';
+    } else if (repressionLevelId === 'lv5_starved') {
+        soloHabit = '难平饥渴·单靠自抚已无法满足，关起门极易主动索求';
+        willTier = '主动';
+    } else if (/夹腿/.test(combined)) {
+        soloHabit = '偶有·深夜锁门隔着棉质底裤夹腿加压磨蹭';
+    } else if (/春梦|被窝|揉蹭|排解/.test(combined)) {
+        soloHabit = '偶有·春梦醒来躲在被窝咬住枕角指抚阴蒂排解';
+    }
 
     const asymmetricCare = /眼镜|熬夜|赶稿|数位屏/.test(combined)
         ? '贴身衣物柔顺剂与洗发护发极讲究，但熬夜赶事眼下偶带淡青、忙起来常忘涂润唇膏'
@@ -146,7 +164,7 @@ export function synthesizeGvuBodyProfile({
         wombBaseMl,
         wombTrait: isVirgin ? '敏感紧闭·深抵宫口易激起小腹酸麻战栗' : '温热吸附·深顶易连带腰骶发软',
         soloHabit,
-        willTier: '防备',
+        willTier,
         willSurfaceInner: GVU_SURFACE_INNER_TIERS.includes(resolvedGvuWill) ? resolvedGvuWill : '心近外敛',
         asymmetricCare,
         handTexture: handCallus,

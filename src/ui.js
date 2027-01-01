@@ -88,11 +88,16 @@ import {
     renderPlayfulDiaryPanelHtml,
 } from './narrative-lenses.js';
 import {
+    DEFAULT_REPRESSION_LEVEL,
     FETISH_GROUPS,
     FETISH_TAGS,
     FETISH_TAG_INDEX,
+    REPRESSION_LEVELS,
+    REPRESSION_LEVEL_INDEX,
     buildFetishPromptBlock,
+    buildRepressionPromptBlock,
     normalizeFetishIds,
+    normalizeRepressionLevel,
     pickRandomFetishIds,
 } from './kink-presets.js';
 import {
@@ -316,6 +321,7 @@ function sanitizeLoadedConfig(raw) {
     if (!WILLPOWER_STATE_INDEX.has(cfg.willpowerState)) {
         cfg.willpowerState = DEFAULT_WILLPOWER_STATE;
     }
+    cfg.repressionLevel = normalizeRepressionLevel(cfg.repressionLevel);
     cfg.useWardrobeGachaInGen = Boolean(cfg.useWardrobeGachaInGen);
     cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
         ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
@@ -330,6 +336,18 @@ function sanitizeLoadedConfig(raw) {
                 cleanRatings[k] = v;
             }
         }
+    }
+    if (
+        raw
+        && raw.repressionLevel === undefined
+        && Object.keys(cleanRatings).length === 3
+        && cleanRatings.neck_collar === 'fatal'
+        && cleanRatings.breasts_nipples === 'denial'
+        && cleanRatings.calves_feet === 'taboo'
+    ) {
+        delete cleanRatings.neck_collar;
+        delete cleanRatings.breasts_nipples;
+        delete cleanRatings.calves_feet;
     }
     cfg.zoneRatings = cleanRatings;
     cfg.includeCollapseChain = cfg.includeCollapseChain !== undefined ? Boolean(cfg.includeCollapseChain) : true;
@@ -774,6 +792,31 @@ function buildProseStyleCardHtml() {
     </section>`;
 }
 
+function buildRepressionPickerHtml() {
+    const pills = REPRESSION_LEVELS.map(r => `
+        <button
+            type="button"
+            class="nsfw-repression-pill ${r.id === DEFAULT_REPRESSION_LEVEL ? 'is-active' : ''}"
+            data-repression-select="${escapeAttr(r.id)}"
+            data-rep-lv="${r.level}"
+            aria-pressed="${r.id === DEFAULT_REPRESSION_LEVEL}"
+            aria-description="${escapeAttr(r.desc)}"
+            title="${escapeAttr(r.desc)}"
+        >${escapeHtml(r.label)}</button>`).join('');
+
+    return `
+    <div class="nsfw-repression-block">
+        <div class="nsfw-repression-head">
+            <span class="nsfw-sensory-label">性压抑程度</span>
+            <span class="nsfw-count-tag" data-role="repression-badge">随人设</span>
+        </div>
+        <div class="nsfw-repression-wrap" role="group" aria-label="性压抑程度">
+            ${pills}
+        </div>
+        <div class="nsfw-help-note" data-role="repression-desc">由模型按角色原设的生活状态与阅历自定性欲强弱</div>
+    </div>`;
+}
+
 function buildFetishPickerHtml() {
     const groupsHtml = FETISH_GROUPS.map(grp => {
         const items = FETISH_TAGS.filter(t => t.group === grp.id);
@@ -796,15 +839,19 @@ function buildFetishPickerHtml() {
     return `
     <div class="nsfw-kink-block">
         <div class="nsfw-kink-head">
-            <span class="nsfw-sensory-label">性癖偏好</span>
+            <span class="nsfw-sensory-label">性癖与暗癖</span>
             <div class="nsfw-head-actions">
                 <span class="nsfw-count-tag" data-role="fetish-count">随人设</span>
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="roll-random-fetishes" title="随机抽取 1 项常规 + 1 项进阶/小众">🎲 随机2项</button>
                 <button type="button" class="nsfw-text-btn" data-action="clear-fetishes">清空</button>
             </div>
         </div>
+        <div class="nsfw-kink-tools">
+            <button type="button" class="nsfw-chip-btn" data-action="roll-random-fetishes" title="默认从「小众暗癖」中随机抽取 2 项不好启齿的私密暗癖">🎲 随机暗癖</button>
+            <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="结合角色性格反差推演 3 组难以启齿的小众暗癖与死穴方案">⚡ 生成暗癖</button>
+        </div>
+        <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
         ${groupsHtml}
-        <div class="nsfw-help-note" data-role="fetish-desc">不选则随人设；点选标签可多选叠加</div>
+        <div class="nsfw-help-note" data-role="fetish-desc">不选则随人设；「生成暗癖 / 随机暗癖」默认针对小众暗癖</div>
     </div>`;
 }
 
@@ -910,27 +957,21 @@ function buildSetupStepsHtml(scope) {
 
     ${buildProseStyleCardHtml()}
 
-    <!-- 第三步：性癖偏好、表里反差（可选随人设）、本次倾向 & 🎰 今日贴身盲盒 -->
+    <!-- 第三步：性压抑程度（靠前于性癖）、常规性癖与小众暗癖、表里反差、补充倾向 & 今日盲盒 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">3</span>
-            <span class="nsfw-step-title">性癖与倾向</span>
+            <span class="nsfw-step-title">压抑、性癖与倾向</span>
             <div class="nsfw-head-actions">
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="穿透角色日常职业惯性、自卑伤口与失控悖论，一键推演 3 组反套路暗癖方案并自动标定致命死穴">⚡ 推演暗癖</button>
-                <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
+                <button type="button" class="nsfw-text-btn" data-action="reset-prompt-options" title="重置压抑等级、性癖、反差与倾向">重置本栏</button>
             </div>
         </div>
-        <textarea
-            class="nsfw-textarea nsfw-tendency-ta"
-            data-bind="tendency"
-            rows="2"
-            placeholder="写下这次想看的个人特点、反差或性癖（也可点右上角「⚡ 推演暗癖」生成 3 组方案）"
-        ></textarea>
-        <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
+
+        ${buildRepressionPickerHtml()}
 
         ${buildFetishPickerHtml()}
 
-        <!-- v3.4 表里反差（默认随人设，点已选预设可取消退回随人设） -->
+        <!-- 表里反差（默认随人设，点已选预设可取消退回随人设） -->
         <div class="nsfw-will-block">
             <span class="nsfw-sensory-label">表里反差</span>
             <div class="nsfw-will-wrap" role="group" aria-label="表里反差">
@@ -951,7 +992,20 @@ function buildSetupStepsHtml(scope) {
 
         ${buildSensoryTagsHtml()}
 
-        <!-- v3.1 今日贴身衣橱 · 鞋袜叠穿 · 香氛盲盒速览条 -->
+        <div class="nsfw-tendency-block">
+            <div class="nsfw-between-row">
+                <span class="nsfw-sensory-label">补充倾向</span>
+                <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
+            </div>
+            <textarea
+                class="nsfw-textarea nsfw-tendency-ta"
+                data-bind="tendency"
+                rows="2"
+                placeholder="可选：补充额外性格细节或情景偏好（自动拼入下方提示词模板）"
+            ></textarea>
+        </div>
+
+        <!-- 今日贴身衣橱 · 鞋袜叠穿 · 香氛盲盒速览条 -->
         <div class="nsfw-mini-gacha-bar">
             <div class="nsfw-mini-gacha-top">
                 <span class="nsfw-sensory-label">今日盲盒</span>
@@ -1009,10 +1063,36 @@ function buildSetupStepsHtml(scope) {
         </label>
     </section>
 
-    <!-- 折叠高级项：落盘目标、接口配置与提示词微调 -->
+    <!-- 第五步：无角色名思考与写作提示词模板（勾选上方选项即在预设槽位实时拼接，发送时与原人物条目并送） -->
+    <details class="nsfw-step-card nsfw-template-card" data-role="prompt-template-details">
+        <summary class="nsfw-template-summary">
+            <span class="nsfw-template-sum-left">
+                <span class="nsfw-step-num">5</span>
+                <span class="nsfw-step-title">提示词模板</span>
+            </span>
+            <span class="nsfw-count-tag" data-role="template-slot-badge">实时拼接</span>
+        </summary>
+        <div class="nsfw-template-body">
+            <div class="nsfw-between-row">
+                <span class="nsfw-help-note">不写角色名，只写思考与写法；上方所选项自动拼入预设槽位，发送时与原世界书人物条目一并发给 AI</span>
+                <div class="nsfw-head-actions">
+                    <button type="button" class="nsfw-text-btn" data-action="copy-prompt-template">复制模板</button>
+                    <button type="button" class="nsfw-text-btn" data-action="reset-composed-prompt">恢复拼接</button>
+                </div>
+            </div>
+            <textarea
+                class="nsfw-textarea nsfw-template-ta"
+                rows="10"
+                data-bind="composedPrompt"
+                aria-label="思考与写作提示词模板"
+            ></textarea>
+        </div>
+    </details>
+
+    <!-- 折叠高级项：落盘目标、接口配置与底层系统词 -->
     <details class="nsfw-adv-details" data-scope="${scope}">
         <summary class="nsfw-adv-summary">
-            <span>接口、写入方式与提示词微调</span>
+            <span>接口、写入方式与底层系统词</span>
             <span class="nsfw-adv-hint" data-role="api-summary-hint">超时 30 分钟</span>
         </summary>
         <div class="nsfw-adv-body">
@@ -1092,24 +1172,13 @@ function buildSetupStepsHtml(scope) {
             <div class="nsfw-divider"></div>
 
             <details class="nsfw-sub-details">
-                <summary>查看 / 手动微调本次组合提示词</summary>
-                <div class="nsfw-sub-body">
-                    <div class="nsfw-between-row">
-                        <span class="nsfw-help-note">改动后本次生成以你改过的为准</span>
-                        <button type="button" class="nsfw-text-btn" data-action="reset-composed-prompt">恢复自动拼装</button>
-                    </div>
-                    <textarea class="nsfw-textarea" rows="6" data-bind="composedPrompt"></textarea>
-                </div>
-            </details>
-
-            <details class="nsfw-sub-details">
                 <summary>底层文风与主观活人感系统提示词</summary>
                 <div class="nsfw-sub-body">
                     <div class="nsfw-between-row">
-                        <span class="nsfw-help-note">控制主观自评特点、去古风校准与满格色气规范（留空即用内置 AIRP 规范）</span>
+                        <span class="nsfw-help-note">控制主观自评特点、反雷同、压抑烈度校准与去古风规范（留空即用内置规范）</span>
                         <button type="button" class="nsfw-text-btn" data-action="fill-default-sys">填入默认模板</button>
                     </div>
-                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置 AIRP 时代用词校准 + 主观自评滤镜 + 满格色气规范"></textarea>
+                    <textarea class="nsfw-textarea" rows="6" data-bind="systemPrompt" placeholder="留空默认启用内置千人千面反同质化 + 压抑烈度联动 + 时代用词校准规范"></textarea>
                 </div>
             </details>
         </div>
@@ -1365,21 +1434,21 @@ function buildTendencyDialogHtml() {
     <dialog id="${TENDENCY_DIALOG_ID}" class="nsfw-tendency-dialog nsfw-root" data-nsfw-theme="darkroom" data-nsfw-font="wenkai" aria-label="输入本次倾向">
         <form method="dialog" class="nsfw-tendency-sheet" id="nsfw_tendency_form">
             <div class="nsfw-sheet-head">
-                <h3 class="nsfw-sheet-title">先定一下这次的倾向？</h3>
+                <h3 class="nsfw-sheet-title">补充本次倾向？</h3>
                 <div class="nsfw-head-actions">
-                    <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray">⚡ 推演暗癖</button>
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray">⚡ 生成暗癖</button>
                     <button type="button" class="nsfw-close-btn" data-action="cancel-tendency-modal" aria-label="关闭">✕</button>
                 </div>
             </div>
             <p class="nsfw-sheet-desc" id="nsfw_tendency_modal_sub">
-                写一两句想看的性格态度、反差或性癖（也可点「⚡ 推演暗癖」生成 3 组方案，或直接生成顺着原性格写）。
+                可补充一两句额外性格侧重或情景偏好（自动拼入提示词模板；也可点「⚡ 生成暗癖」推演小众暗癖，或直接生成顺着原性格写）。
             </p>
             <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
             <textarea
                 id="nsfw_tendency_modal_ta"
                 class="nsfw-textarea"
                 rows="3"
-                placeholder="例如：平时对自己身材有点自卑总爱遮着，嘴上保守害羞，其实夜里做春梦或自己偷偷试探时后颈和足心极其敏感易湿……"
+                placeholder="可选：补充性格滤镜、特定服饰场景或心理拉扯点（不填则完全按当前压抑等级、已选选项与原人设自由展开）"
             ></textarea>
             <div class="nsfw-sheet-actions">
                 <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">直接生成</button>
@@ -1481,6 +1550,22 @@ function renderSensoryTagPills() {
     }
 }
 
+function renderRepressionControls() {
+    const rid = normalizeRepressionLevel(state.config.repressionLevel);
+    const meta = REPRESSION_LEVEL_INDEX.get(rid) || REPRESSION_LEVELS[0];
+    for (const pill of $$('[data-repression-select]')) {
+        const active = pill.dataset.repressionSelect === rid;
+        pill.classList.toggle('is-active', active);
+        pill.setAttribute('aria-pressed', String(active));
+    }
+    for (const badge of $$('[data-role="repression-badge"]')) {
+        badge.textContent = meta.level > 0 ? `Lv.${meta.level} ${meta.label}` : '随人设';
+    }
+    for (const descEl of $$('[data-role="repression-desc"]')) {
+        descEl.textContent = meta.desc;
+    }
+}
+
 function renderFetishTagPills() {
     const pickedIds = normalizeFetishIds(state.config.fetishTags || []);
     const picked = new Set(pickedIds);
@@ -1492,7 +1577,7 @@ function renderFetishTagPills() {
     for (const badge of $$('[data-role="fetish-count"]')) {
         badge.textContent = picked.size > 0 ? `已选 ${picked.size}` : '随人设';
     }
-    let descText = '不选则随人设；点选标签可多选叠加';
+    let descText = '不选则随人设；「生成暗癖 / 随机暗癖」默认针对小众暗癖';
     if (state.lastFocusedFetishId && FETISH_TAG_INDEX.has(state.lastFocusedFetishId)) {
         const meta = FETISH_TAG_INDEX.get(state.lastFocusedFetishId);
         descText = `${meta.label}：${meta.desc}`;
@@ -1569,7 +1654,7 @@ function renderXrayTray() {
 
     for (const btn of $$('[data-action="run-soul-xray"]')) {
         btn.disabled = state.xrayBusy || state.busy;
-        btn.textContent = state.xrayBusy ? '⚡ 推演中…' : '⚡ 推演暗癖';
+        btn.textContent = state.xrayBusy ? '⚡ 生成中…' : '⚡ 生成暗癖';
     }
 
     for (const tray of $$('[data-role="xray-tray"]')) {
@@ -1579,7 +1664,7 @@ function renderXrayTray() {
             continue;
         }
         if (state.xrayBusy) {
-            tray.innerHTML = '<div class="nsfw-xray-loading">正在穿透她的日常职业惯性、自卑软肋与禁声悖论，推演 3 组反套路暗癖…</div>';
+            tray.innerHTML = '<div class="nsfw-xray-loading">正在结合人设反差推演 3 组不好启齿的小众暗癖与敏感死穴…</div>';
             continue;
         }
 
@@ -1588,6 +1673,9 @@ function renderXrayTray() {
             const fatalName = MODULE_INDEX.get(hyp.fatalPart)?.short || hyp.fatalPart;
             const denialName = MODULE_INDEX.get(hyp.denialPart)?.short || hyp.denialPart;
             const tabooName = MODULE_INDEX.get(hyp.tabooPart)?.short || hyp.tabooPart;
+            const nicheLabels = Array.isArray(hyp.nicheKinks)
+                ? hyp.nicheKinks.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean)
+                : [];
             return `
             <article class="nsfw-xray-card ${applied ? 'is-applied' : ''}">
                 <div class="nsfw-xray-top">
@@ -1596,6 +1684,7 @@ function renderXrayTray() {
                 </div>
                 <p class="nsfw-xray-desc">${escapeHtml(hyp.tendency)}</p>
                 <div class="nsfw-xray-meta">
+                    ${nicheLabels.length > 0 ? `<span class="nsfw-bmap-key is-taboo">暗癖:${escapeHtml(nicheLabels.join('·'))}</span>` : ''}
                     <span class="nsfw-bmap-key is-fatal">🔥死穴:${escapeHtml(fatalName)}</span>
                     <span class="nsfw-bmap-key is-denial">⚡嘴硬:${escapeHtml(denialName)}</span>
                     <span class="nsfw-bmap-key is-taboo">🔒禁区:${escapeHtml(tabooName)}</span>
@@ -1604,7 +1693,7 @@ function renderXrayTray() {
                     type="button"
                     class="nsfw-btn ${applied ? 'nsfw-btn-ghost' : 'nsfw-btn-primary'} nsfw-btn-compact nsfw-xray-apply-btn"
                     data-xray-apply="${idx}"
-                >${applied ? '✓ 已套用' : '套用方案'}</button>
+                >${applied ? '✓ 已套用' : '套用暗癖'}</button>
             </article>`;
         }).join('');
     }
@@ -1736,6 +1825,7 @@ function renderGachaAndGvuTab({ force = false } = {}) {
             resultMarkdown: state.result,
             wardrobeRoll: state.wardrobeRoll,
             willpowerStateId: state.config.willpowerState,
+            repressionLevelId: state.config.repressionLevel,
             hasExplicitPartner: sub.hasExplicitPartner,
         });
     }
@@ -1855,6 +1945,23 @@ function renderSandboxArena() {
     }
 }
 
+function renderTemplateSlotBadge() {
+    const cfg = state.config;
+    let activeSlots = (cfg.modules?.length || 0) + parseCustomPartNames(cfg.customParts).length;
+    if (cfg.repressionLevel && cfg.repressionLevel !== DEFAULT_REPRESSION_LEVEL) activeSlots += 1;
+    if (Array.isArray(cfg.fetishTags) && cfg.fetishTags.length > 0) activeSlots += cfg.fetishTags.length;
+    if (cfg.willpowerState && cfg.willpowerState !== DEFAULT_WILLPOWER_STATE) activeSlots += 1;
+    if (Array.isArray(cfg.sensoryTags) && cfg.sensoryTags.length > 0) activeSlots += cfg.sensoryTags.length;
+    if (String(cfg.tendency ?? '').trim()) activeSlots += 1;
+    if (cfg.useWardrobeGachaInGen) activeSlots += 1;
+    if (cfg.zoneRatings && Object.keys(cfg.zoneRatings).length > 0) activeSlots += Object.keys(cfg.zoneRatings).length;
+
+    const label = state.promptDirty ? '手改已锁定' : `实时拼接 · ${activeSlots}项`;
+    for (const badge of $$('[data-role="template-slot-badge"]')) {
+        badge.textContent = label;
+    }
+}
+
 function syncFormControls() {
     const cfg = state.config;
     for (const el of $$('[data-bind="worldBook"]')) {
@@ -1945,6 +2052,7 @@ function syncFormControls() {
     syncAdaptiveSelectDisplays();
     renderProseStyleControls();
     renderLensAndRegisterControls();
+    renderRepressionControls();
     renderWillpowerAndMiniGacha();
     renderContextLinkControls();
     renderXrayTray();
@@ -1952,6 +2060,7 @@ function syncFormControls() {
     renderFetishTagPills();
     renderProfilesSelect();
     renderBodyPartPills();
+    renderTemplateSlotBadge();
     renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
@@ -2081,22 +2190,26 @@ function renderSubjectAndButtons() {
 }
 
 function refreshComposedPrompt({ force = false } = {}) {
-    if (state.promptDirty && !force) return;
+    if (state.promptDirty && !force) {
+        renderTemplateSlotBadge();
+        return;
+    }
     const subject = currentSubject();
     const modules = selectedModuleObjects();
     const customParts = parseCustomPartNames(state.config.customParts);
-    const chatInfo = state.config.useChatMemory ? extractRecentChatContext(10) : { digest: '' };
     const contrastEntry = state.config.contrastUid !== null && state.config.contrastUid !== undefined
         ? state.entries.find(e => e.uid === Number(state.config.contrastUid) && e.uid !== state.entryUid) || null
         : null;
 
     state.composedPromptText = buildComposedPrompt({
         subject,
+        rewriteMode: state.config.rewriteMode || 'auto',
         modules,
         customParts,
         tendency: state.config.tendency || '',
         pinnedIds: state.config.pinnedModules || [],
         styleConfig: currentStyleConfig(),
+        repressionLevel: state.config.repressionLevel || DEFAULT_REPRESSION_LEVEL,
         sensoryTags: state.config.sensoryTags || [],
         fetishTags: state.config.fetishTags || [],
         organRegister: state.config.organRegister || 'natural_colloquial',
@@ -2106,13 +2219,15 @@ function refreshComposedPrompt({ force = false } = {}) {
         zoneRatings: state.config.zoneRatings || {},
         includeCollapseChain: state.config.includeCollapseChain !== false,
         useChatMemory: Boolean(state.config.useChatMemory),
-        chatDigest: chatInfo.digest || '',
         contrastEntry,
     });
     if (force) state.promptDirty = false;
     for (const ta of $$('[data-bind="composedPrompt"]')) {
-        if (document.activeElement !== ta) ta.value = state.composedPromptText;
+        if (force || document.activeElement !== ta) {
+            ta.value = state.composedPromptText;
+        }
     }
+    renderTemplateSlotBadge();
 }
 
 function renderWorldOptions() {
@@ -2232,6 +2347,7 @@ function renderAllViews() {
 
     renderPlayfulDiaryTab();
     renderGachaAndGvuTab();
+    renderRepressionControls();
     renderFetishTagPills();
     renderWillpowerAndMiniGacha();
     renderSandboxArena();
@@ -2239,6 +2355,7 @@ function renderAllViews() {
     renderProseStyleControls();
     renderLensAndRegisterControls();
     renderXrayTray();
+    renderTemplateSlotBadge();
     renderBookScanPanel();
     renderSubjectAndButtons();
     scheduleFadeRefresh();
@@ -2370,6 +2487,7 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
                 resultMarkdown: state.result,
                 wardrobeRoll: state.wardrobeRoll,
                 willpowerStateId: state.config.willpowerState,
+                repressionLevelId: state.config.repressionLevel,
                 hasExplicitPartner: sub.hasExplicitPartner,
             });
             state.simOutput = '';
@@ -2399,7 +2517,9 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.wardrobeRoll = rollDailyWardrobeGacha({ era: 'modern' });
             state.gachaLocks = {};
             state.easterEggs = generateLocalEasterEggs('她', 'modern');
-            state.gvuProfile = synthesizeGvuBodyProfile();
+            state.gvuProfile = synthesizeGvuBodyProfile({
+                repressionLevelId: state.config.repressionLevel,
+            });
             state.simOutput = '';
             state.simHistory = [];
             state.simDefense = 100;
@@ -2414,7 +2534,7 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
     }
 
     await persistConfig();
-    refreshComposedPrompt({ force: true });
+    refreshComposedPrompt({ force: isUserSwitch || !state.promptDirty });
     syncFormControls();
     renderAllViews();
     renderGachaAndGvuTab({ force: true });
@@ -2510,7 +2630,7 @@ function validateApiReady() {
         return;
     }
     const base = String(state.config.baseURL ?? '').trim();
-    if (!base) throw new Error('请先在「接口、写入方式与提示词微调」里填写接口地址 (Base URL)');
+    if (!base) throw new Error('请先在「接口、写入方式与底层系统词」里填写接口地址 (Base URL)');
     const isMock = base.startsWith('mock://') && typeof globalThis.__NSFW_LORE_MOCK_STREAM__ === 'function';
     if (!isMock && !String(state.config.model ?? '').trim()) {
         throw new Error('请先填写或拉取模型名称 (Model)');
@@ -2539,7 +2659,7 @@ function onGenerateButtonClick({ forceAskTendency = false, isBatch = false } = {
 
     state.batchModePending = isBatch;
 
-    if (forceAskTendency || state.config.tendency.trim() === '') {
+    if (forceAskTendency || (!state.promptDirty && state.config.tendency.trim() === '')) {
         openTendencyModal({ isBatch });
         return;
     }
@@ -2562,10 +2682,10 @@ function openTendencyModal({ isBatch = false } = {}) {
     if (sub) {
         if (isBatch) {
             const count = getEffectiveClassifiedEntries().filter(e => e.effectiveIsChar && state.batchSelectedUids.has(e.uid)).length;
-            sub.textContent = `准备一键续写/复写选中的 ${count} 位人物——可以写一句统一的倾向基调，或直接点「不设限」让每位角色完全按各自原本的自卑/保守/傲娇/放浪性格去写：`;
+            sub.textContent = `准备一键续写/复写选中的 ${count} 位人物——可补充一句倾向基调，或直接点「直接生成」按已拼接的提示词模板与各自原人设落笔：`;
         } else {
             const subject = currentSubject();
-            sub.textContent = `准备写「${subject.name}」——先写一两句你这次想要的反差、性癖或性格侧重吧（也可直接跳过，完全顺着她原本的性格特点发挥）：`;
+            sub.textContent = `准备写「${subject.name}」——可补充一两句额外倾向（自动拼入提示词模板），或点「直接生成」按当前已选压抑程度、性癖与原人设落笔：`;
         }
     }
     const ta = document.getElementById('nsfw_tendency_modal_ta');
@@ -2585,18 +2705,29 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
     const styleInfo = currentResolvedStyle(subject);
     const pinnedStatements = extractPinnedModuleStatements(state.ast, state.config.pinnedModules || []);
 
-    refreshComposedPrompt({ force: true });
+    if (!state.promptDirty || !state.composedPromptText.trim()) {
+        refreshComposedPrompt({ force: true });
+    }
+
+    const chatInfo = state.config.useChatMemory ? extractRecentChatContext(10) : { digest: '' };
+    const contrastEntry = state.config.contrastUid !== null && state.config.contrastUid !== undefined
+        ? state.entries.find(e => e.uid === Number(state.config.contrastUid) && e.uid !== state.entryUid) || null
+        : null;
 
     const messages = buildFinalMessages({
         composed: state.composedPromptText,
         entryBaseText: state.entryBaseText,
         entryLabel: state.entryLabel || subject.name,
+        subject,
         effectiveAction: subject.effectiveAction,
         systemPrompt: state.config.systemPrompt,
         protocol: state.config.protocol || 'openui',
         pinnedStatements,
         styleInfo,
         includeCollapseChain: state.config.includeCollapseChain !== false,
+        useChatMemory: Boolean(state.config.useChatMemory),
+        chatDigest: chatInfo.digest || '',
+        contrastEntry,
     });
 
     state.result = '';
@@ -2691,6 +2822,7 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         resultMarkdown: state.result,
         wardrobeRoll: state.wardrobeRoll,
         willpowerStateId: state.config.willpowerState,
+        repressionLevelId: state.config.repressionLevel,
         hasExplicitPartner: subject.hasExplicitPartner,
     });
 
@@ -2847,6 +2979,7 @@ async function onRerollSinglePart({ partId, partName }) {
         protocol: useOpenUi ? 'openui' : 'markdown',
         systemPrompt: state.config.systemPrompt,
         styleConfig: currentStyleConfig(),
+        repressionLevel: state.config.repressionLevel || DEFAULT_REPRESSION_LEVEL,
         sensoryTags: state.config.sensoryTags || [],
         fetishTags: state.config.fetishTags || [],
         organRegister: state.config.organRegister || 'natural_colloquial',
@@ -3141,7 +3274,7 @@ async function onAutoFixMechanics() {
     }
 }
 
-/** v3.0 ⚡ AI 灵魂X光暗癖推演器 */
+/** v3.5 ⚡ 生成暗癖（默认推演不好启齿的小众暗癖 + 敏感死穴） */
 async function onRunSoulXray() {
     if (state.xrayBusy || state.busy) return;
     if (state.entryUid === null || state.entryUid === undefined) {
@@ -3185,11 +3318,11 @@ async function onRunSoulXray() {
         } else {
             state.xrayHypotheses = parseSoulXrayOutput('', subject.name);
         }
-        setStatus(`已为「${subject.name}」推演出 ${state.xrayHypotheses.length} 组反直觉暗癖方案，点任意卡片即可一键配齐透镜与死穴`, 'ok');
+        setStatus(`已为「${subject.name}」生成 ${state.xrayHypotheses.length} 组小众暗癖方案，点任意方案即可同步点亮小众暗癖与死穴`, 'ok');
     } catch (err) {
-        console.warn('[nsfw-lore-gen] 灵魂X光推演回退本地高张力引擎', err);
+        console.warn('[nsfw-lore-gen] 生成暗癖回退本地引擎', err);
         state.xrayHypotheses = parseSoulXrayOutput('', subject.name);
-        setStatus(`已为「${subject.name}」生成 3 组反套路暗癖推演方案`, 'ok');
+        setStatus(`已为「${subject.name}」生成 3 组小众暗癖推演方案`, 'ok');
     } finally {
         state.xrayBusy = false;
         renderXrayTray();
@@ -3203,6 +3336,16 @@ function applyXrayHypothesis(idx) {
 
     state.xrayAppliedIdx = idx;
     state.config.tendency = hyp.tendency;
+
+    // 保留用户已选的常规性癖，自动点亮本方案推演出的「小众暗癖」
+    if (Array.isArray(hyp.nicheKinks) && hyp.nicheKinks.length > 0) {
+        const keptClassic = normalizeFetishIds(state.config.fetishTags || [])
+            .filter(id => FETISH_TAG_INDEX.get(id)?.group === 'classic');
+        const mergedSet = new Set([...keptClassic, ...hyp.nicheKinks]);
+        state.config.fetishTags = FETISH_TAGS.filter(t => mergedSet.has(t.id)).map(t => t.id);
+        state.lastFocusedFetishId = hyp.nicheKinks[0] || '';
+    }
+
     if (Array.isArray(hyp.focusParts) && hyp.focusParts.length > 0) {
         state.config.modules = orderedModules(hyp.focusParts).map(m => m.id);
     }
@@ -3220,7 +3363,8 @@ function applyXrayHypothesis(idx) {
     void persistConfig();
     refreshComposedPrompt({ force: true });
     syncFormControls();
-    toast('success', `已套用「${hyp.angle}」方案（重点部位与死穴梯度已同步配齐）`);
+    const nicheLabels = (hyp.nicheKinks || []).map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
+    toast('success', `已套用暗癖方案「${hyp.angle}」${nicheLabels.length ? `（小众暗癖：${nicheLabels.join('·')}）` : ''}`);
 }
 
 /** v3.1 多轮递进式「破防追击」对手戏沙盒（含实景物理与衣袜/留痕总账，支持未生成正文前直接带盲盒穿搭试戏） */
@@ -3261,6 +3405,7 @@ async function onRunSandboxSim(actionText) {
         styleConfig: currentStyleConfig(),
         simScene: state.simScene || 'dim_lamp',
         wardrobeRoll: state.wardrobeRoll,
+        repressionLevel: state.config.repressionLevel || DEFAULT_REPRESSION_LEVEL,
         willpowerState: state.config.willpowerState || DEFAULT_WILLPOWER_STATE,
         fetishTags: state.config.fetishTags || [],
         garmentState: prevGarment,
@@ -3752,6 +3897,7 @@ async function onGeneratePlayfulDiary() {
     const fetishPromptBlock = buildFetishPromptBlock(state.config.fetishTags || [], {
         hasExplicitPartner: subject.hasExplicitPartner,
     });
+    const repressionPromptBlock = buildRepressionPromptBlock(state.config.repressionLevel);
 
     const messages = buildPlayfulDiaryBatchMessages({
         subjectName: subject.name,
@@ -3761,6 +3907,7 @@ async function onGeneratePlayfulDiary() {
         wardrobeRoll: state.wardrobeRoll,
         fetishTags: state.config.fetishTags || [],
         fetishPromptBlock,
+        repressionPromptBlock,
         hasExplicitPartner: subject.hasExplicitPartner,
         stylePromptBlock: styleInfo.promptBlock || '',
         allowArchaic: Boolean(styleInfo.allowArchaic),
@@ -4029,6 +4176,7 @@ function onResyncGvuProfile() {
         resultMarkdown: state.result,
         wardrobeRoll: state.wardrobeRoll,
         willpowerStateId: state.config.willpowerState,
+        repressionLevelId: state.config.repressionLevel,
         hasExplicitPartner: sub.hasExplicitPartner,
     });
     renderGachaAndGvuTab({ force: true });
@@ -4432,6 +4580,7 @@ function bindAllEvents() {
             for (const peer of $$('[data-bind="composedPrompt"]')) {
                 if (peer !== el) peer.value = el.value;
             }
+            renderTemplateSlotBadge();
         }
     };
 
@@ -4512,7 +4661,34 @@ function bindAllEvents() {
             return;
         }
 
-        // v3.4 成人向性癖偏好标签多选切换（12常规 + 12进阶/小众）
+        // v3.5 性压抑与欲望烈度分级切换（再点一次已选等级可退回「随人设」）
+        const repBtn = event.target.closest('[data-repression-select]');
+        if (repBtn) {
+            const clicked = repBtn.dataset.repressionSelect;
+            if (REPRESSION_LEVEL_INDEX.has(clicked)) {
+                const nextRid = (clicked !== DEFAULT_REPRESSION_LEVEL && state.config.repressionLevel === clicked)
+                    ? DEFAULT_REPRESSION_LEVEL
+                    : clicked;
+                state.config.repressionLevel = nextRid;
+                const sub = currentSubject();
+                state.gvuProfile = synthesizeGvuBodyProfile({
+                    subjectName: sub.name || state.entryLabel || '角色',
+                    entryBaseText: state.entryBaseText,
+                    resultMarkdown: state.result,
+                    wardrobeRoll: state.wardrobeRoll,
+                    willpowerStateId: state.config.willpowerState,
+                    repressionLevelId: nextRid,
+                    hasExplicitPartner: sub.hasExplicitPartner,
+                });
+                renderRepressionControls();
+                renderGachaAndGvuTab({ force: true });
+                refreshComposedPrompt({ force: false });
+                void persistConfig();
+            }
+            return;
+        }
+
+        // v3.4 成人向性癖偏好标签多选切换（12常规 + 14小众暗癖）
         const fetishBtn = event.target.closest('[data-fetish-toggle]');
         if (fetishBtn) {
             const tid = fetishBtn.dataset.fetishToggle;
@@ -4767,14 +4943,22 @@ function bindAllEvents() {
             }
 
             case 'roll-random-fetishes': {
-                const rolled = pickRandomFetishIds(2);
-                state.config.fetishTags = rolled;
+                const keptClassic = normalizeFetishIds(state.config.fetishTags || [])
+                    .filter(id => FETISH_TAG_INDEX.get(id)?.group === 'classic');
+                const currentNiche = normalizeFetishIds(state.config.fetishTags || [])
+                    .filter(id => FETISH_TAG_INDEX.get(id)?.group === 'niche');
+                let rolledNiche = pickRandomFetishIds(2, { pool: 'niche' });
+                if (currentNiche.length === 2 && rolledNiche.every(id => currentNiche.includes(id))) {
+                    rolledNiche = pickRandomFetishIds(2, { pool: 'niche' });
+                }
+                const mergedSet = new Set([...keptClassic, ...rolledNiche]);
+                state.config.fetishTags = FETISH_TAGS.filter(t => mergedSet.has(t.id)).map(t => t.id);
                 state.lastFocusedFetishId = '';
                 renderFetishTagPills();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();
-                const labels = rolled.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
-                toast('success', `已随机抽取：${labels.join(' × ')}`);
+                const labels = rolledNiche.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
+                toast('success', `已随机小众暗癖：${labels.join(' × ')}`);
                 break;
             }
 
@@ -4784,6 +4968,31 @@ function bindAllEvents() {
                 renderFetishTagPills();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();
+                break;
+
+            case 'reset-prompt-options':
+                state.config.repressionLevel = DEFAULT_REPRESSION_LEVEL;
+                state.config.fetishTags = [];
+                state.config.willpowerState = DEFAULT_WILLPOWER_STATE;
+                state.config.sensoryTags = [];
+                state.config.tendency = '';
+                state.config.zoneRatings = {};
+                state.config.useWardrobeGachaInGen = false;
+                state.xrayHypotheses = [];
+                state.xrayAppliedIdx = -1;
+                state.lastFocusedFetishId = '';
+                state.promptDirty = false;
+                refreshComposedPrompt({ force: true });
+                syncFormControls();
+                renderAllViews();
+                void persistConfig();
+                setStatus('已重置压抑等级、性癖暗癖、反差与倾向，并恢复默认提示词模板', 'ok');
+                break;
+
+            case 'copy-prompt-template':
+                await copyTextSafe(state.composedPromptText);
+                setStatus('已复制无角色名思考与写作提示词模板', 'ok');
+                toast('success', '已复制提示词模板');
                 break;
 
             case 'open-gacha-tab':
@@ -4922,7 +5131,7 @@ function bindAllEvents() {
 
             case 'reset-composed-prompt':
                 refreshComposedPrompt({ force: true });
-                setStatus('已恢复自动拼装提示词', 'ok');
+                setStatus('已按当前勾选项重新拼接提示词模板', 'ok');
                 break;
 
             case 'fill-default-sys':
@@ -5063,7 +5272,7 @@ function bindAllEvents() {
 
             case 'copy-markdown':
                 if (state.result.trim()) {
-                    await navigator.clipboard.writeText(state.result);
+                    await copyTextSafe(state.result);
                     setStatus('已复制第一人称 Markdown 全文', 'ok');
                     toast('success', '已复制到剪贴板');
                 }
@@ -5073,14 +5282,38 @@ function bindAllEvents() {
                 await onRestoreBackup();
                 break;
 
-            case 'clear-draft':
+            case 'clear-draft': {
                 state.result = '';
                 state.openuiCode = '';
                 state.ast = null;
+                state.activeVersionId = '';
+                state.promptDirty = false;
+                state.config.tendency = '';
+                state.config.customParts = '';
+                state.config.repressionLevel = DEFAULT_REPRESSION_LEVEL;
+                state.config.fetishTags = [];
+                state.config.willpowerState = DEFAULT_WILLPOWER_STATE;
+                state.config.sensoryTags = [];
+                state.config.zoneRatings = {};
+                state.config.pinnedModules = [];
+                state.config.useWardrobeGachaInGen = false;
+                state.xrayHypotheses = [];
+                state.xrayAppliedIdx = -1;
+                state.lastFocusedFetishId = '';
+                for (const inp of $$('[data-role="director-input"]')) {
+                    inp.value = '';
+                }
+                const modalTa = document.getElementById('nsfw_tendency_modal_ta');
+                if (modalTa) modalTa.value = '';
+                refreshComposedPrompt({ force: true });
+                syncFormControls();
                 setMobileView('setup');
                 renderAllViews();
-                setStatus('', '');
+                void persistConfig();
+                setStatus('已清空草稿并重置提示词模板与拼接项', 'ok');
+                toast('success', '已清空草稿与提示词拼接项');
                 break;
+            }
 
             case 'cancel-tendency-modal': {
                 const dlg = document.getElementById(TENDENCY_DIALOG_ID);
@@ -5180,9 +5413,15 @@ function bindAllEvents() {
     document.getElementById('nsfw_tendency_form')?.addEventListener('submit', e => {
         e.preventDefault();
         const ta = document.getElementById('nsfw_tendency_modal_ta');
-        state.config.tendency = String(ta?.value ?? '').trim();
+        const prevTendency = String(state.config.tendency ?? '').trim();
+        const nextTendency = String(ta?.value ?? '').trim();
+        state.config.tendency = nextTendency;
+        if (!state.promptDirty) {
+            refreshComposedPrompt({ force: true });
+        } else if (nextTendency && nextTendency !== prevTendency) {
+            state.composedPromptText = `${state.composedPromptText.trim()}\n\n【本次补充倾向】：${nextTendency}`;
+        }
         syncFormControls();
-        refreshComposedPrompt({ force: true });
         void persistConfig();
         const dlg = document.getElementById(TENDENCY_DIALOG_ID);
         if (dlg?.open) dlg.close();

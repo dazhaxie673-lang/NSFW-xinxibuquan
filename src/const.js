@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置 (v3.4.0)。 */
+/** 扩展常量与默认配置 (v3.5.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '3.4.0';
+export const EXT_VERSION = '3.5.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -131,18 +131,16 @@ export const DEFAULT_CONFIG = {
     diaryPinnedFormats: [],
     /** v3.0 直白器官语域锁：'natural_colloquial' | 'jp_acg_eroge' | 'raw_vulgar' | 'clinical_cold' */
     organRegister: 'natural_colloquial',
+    /** v3.5 性压抑与欲望烈度：'auto' | 'lv1_calm' | 'lv2_mild' | 'lv3_pent' | 'lv4_heavy' | 'lv5_starved' */
+    repressionLevel: 'auto',
     /** 勾选的全球感官与笔法加料 ID 列表 */
     sensoryTags: [],
-    /** v3.3 勾选的成年向性癖与情欲偏好 ID 列表（12 常规 + 12 非常规全球反差） */
+    /** v3.5 勾选的常规性癖与小众暗癖 ID 列表 */
     fetishTags: [],
     /** v3.0 身体部位点选视图：'pills' (分组胶囊) | 'bodymap' (正反双面交互式人体热区图) */
     partViewMode: 'pills',
-    /** v3.0 各部位敏感度梯度字典：{ [moduleId]: 'normal' | 'fatal' | 'denial' | 'taboo' } */
-    zoneRatings: {
-        neck_collar: 'fatal',
-        breasts_nipples: 'denial',
-        calves_feet: 'taboo',
-    },
+    /** v3.5 各部位敏感度梯度字典（默认不写死固定三部位，避免不同角色千篇一律，按需手选或随人设推导） */
+    zoneRatings: {},
     /** v3.0 是否同时生成「四阶防线失守与破防因果链」 */
     includeCollapseChain: true,
     /** v3.0 落盘分条世界书时是否自动附挂 @D0 防速通现实感限制器 */

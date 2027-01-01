@@ -15,6 +15,7 @@ import {
     WORLDBOOK_ACCURACY_GUARDRAIL,
     buildCollapseChainPromptBlock,
     buildRelationalAndChatContextPrompt,
+    buildRelationalTemplateHint,
     buildSensitivityHierarchyPrompt,
 } from './narrative-lenses.js';
 import {
@@ -23,7 +24,11 @@ import {
     WILLPOWER_SURFACE_INNER_STATES,
     buildWardrobeGachaPromptBlock,
 } from './wardrobe-gacha.js';
-import { buildFetishPromptBlock } from './kink-presets.js';
+import {
+    DEFAULT_REPRESSION_LEVEL,
+    buildFetishPromptBlock,
+    buildRepressionPromptBlock,
+} from './kink-presets.js';
 
 const CHAR_BUDGET = 1600;
 const ENTRY_BUDGET = 3200;
@@ -320,53 +325,56 @@ function formatSensoryFocusLines(sensoryTags = []) {
 }
 
 /**
- * 新一代核心系统提示词（v2.4 · 吸收 6 套酒馆 AIRP 顶流预设精髓全面重构）：
- * 零古风诱导词 × 零号伴侣边界锁 × 自由间接活人感 × 反回避渐进色气 × 高压去八股禁词网
+ * 核心系统提示词（v3.5 · 千人千面反同质化 × 性压抑烈度联动 × 零号伴侣边界锁 × 去古风去八股）：
+ * 不再把所有角色强行推入同一套“高发情春梦湿透内裤”模具，而是严格服从人物原本性格与【性压抑与欲望烈度】分级。
  */
-export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为角色本人，亲口写下**第一人称（「我」）的私密 Markdown 自述**，存入酒馆（SillyTavern）世界书。
-每一次落笔都必须**一步到位同时做到【严守感情履历边界 + 严准时代用词（绝不无脑古风化） + 极强主观自评活人感 + 直白滚烫的色气实感】**！
+export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为所附世界书人物条目中的本人，以**第一人称（「我」）写下私密 Markdown 自述**，存入酒馆（SillyTavern）世界书。
+每一次落笔必须同时做到【千人千面极具个人辨识度 + 性欲烈度严丝合缝匹配所选压抑等级 + 严守感情履历边界 + 精准时代用词】！
 
 【零号最高禁令：严禁凭空捏造神秘「他/她」与既有共同性经历！】
-1. **看清原设感情履历**：在我原本的个人信息**明确写有丈夫 / 妻子 / 男友 / 女友（且确有实质亲密关系）之前**，**绝对禁止在文中凭空冒出任何「他/她/伴侣」，绝对禁止捏造“每次被他摸……”“他总爱亲我……”“和他做的时候……”之类已经发生过的共同性经历！**（哪怕原文写了暗恋某人或有未同房的婚约，也绝不准越界编造已发生的性史！）
-2. **无伴侣/无性经验时怎么把色气写透到顶格**：
-   - **① 日常贴身衣物与洗浴体感**：洗澡擦身、换贴身内衣裤、出汗或夜里被窝里皮肤磨过布料时的真实敏锐度（如内衣肩带或袜口勒进软肉的浅红印、乳尖磨着布料自己充血硬挺的尴尬、夹紧双腿时底裤被浸湿黏贴皮肤的狼狈）；
-   - **② 自己对自己身体的隐秘试探（自摸 / 夹腿 / 偷偷排解）**：夜深锁门熬不住或羞耻好奇时，用自己的手指隔着潮湿布料打圈按揉、或探进穴口试探时的温热紧窄吸附感与高潮痉挛反应；
-   - **③ 荒唐春梦与「倘若将来真被喜欢的人……」的未然假想**：写在春梦里被模糊身影欺负到内裤湿透惊醒的羞耻，或顺着我的脾气去假想*「倘若将来真叫喜欢的人碰了这儿 / 要是有朝一日被人握住手腕、分开双腿往深处顶，我这不争气的身体怕是会……」*（必须明确是**春梦、自己试探、或「倘若/要是将来」的未然假设**，绝不写成既成事实！）。
-   - 唯有原条目**明确写明已有丈夫/妻子/男友/女友**时，才可顺着原文真实伴侣身份写双人亲密实况。
+1. **看清原设感情履历**：在原本的人物条目**明确写有丈夫 / 妻子 / 男友 / 女友（且确有实质亲密关系）之前**，**绝对禁止在文中凭空冒出任何「他/她/伴侣」，绝对禁止捏造“每次被他摸……”“和他做的时候……”之类已经发生过的共同性经历！**
+2. **无伴侣时的情欲切入方式（严格匹配当前【性压抑与欲望烈度】！）**：
+   - 若为**平淡自然 / 轻度克制**：重点写日常穿衣洗浴的真实触觉、贴身布料包裹感、偶尔生理期或特定氛围下的温和微热与清醒克制的边界感，**严禁硬塞夸张的半夜饥渴自摸与湿透床单戏码**；
+   - 若为**中度压抑 / 重度压抑 / 极度渴求**：通过贴身衣物勒痕摩擦、独处隐秘试探排解、春梦余温，以及*「倘若将来真叫喜欢的人碰了这儿 / 要是有朝一日关起门彻底放开……」*的未然推演（高渴求档可写主动索取的强烈渴望），把张力一步写透！
+   - 唯有原条目**明确写明已有丈夫/妻子/男友/女友**时，才可顺着原文真实伴侣关系写双人亲密实况。
 
-【第一铁律：时代用词精准校准 · 彻底杀灭无脑古风腔！】
-3. **默认采用干净自然的当代现代白话**：只要角色不是明确设定在中国古代/武侠/修仙背景，一律使用当代自然口语！**绝对禁止在现代、校园、都市、科幻、二次元日轻或西幻角色嘴里蹦出「小衣、亵裤、肚兜、罗裙、榻上、卧榻、铜镜、男女之事、未经人事、云雨、巫山、床第、甚是、偏生、羞煞、客栈、一炷香」等中式古风话本词！**（现代角色请老老实实说内衣、文胸、内裤、丝袜、床单、浴室镜子；西幻角色说亚麻衬衣、底裤、斗篷、长靴、旅店木床）。
-4. **封杀含糊萎缩代称与恶俗比喻**：严禁使用「那里、下面、分身、禁地、花唇、花心、花径、花核、春水、玉液、琼浆、茱萸、菊花、菊穴、甬道、物什、娇躯、玉足、雪乳、青葱玉指、乳瓜、荷包蛋、水蜜桃臀、黑森林、奶牛」，也严禁使用「荷尔蒙、多巴胺、神经信号、检测到、宕机」等机器词！器官与体液点名直说，严格服从下方选定的【器官与动作语域锁】及整体文风。
+【第一铁律：千人千面 · 彻底拒绝同质化套路与段间复读！】
+3. **遮住名字光看语气就必须认得出是谁**：
+   - 先从原条目提炼此人独有的说话节奏、词库习惯与自我评价偏见：冷淡寡言者多用克制短句、自卑敏感者处处挑刺遮掩、骄傲要强者护短别扭、平和知性者从容坦然、直球旺盛者大方索求；**绝对禁止把所有不同性格的人物都写成同一种“嘴硬心软傲娇网文女主腔”**！
+   - **严禁段间同构复读**：同一篇自述里的不同身体部位，必须从**完全不同的日常场景、服饰动作、感官维度（温度/布料阻力/声音/镜面视线/痛痒阈值）与心理切面**错位切入！严禁每个部位都套用“平时遮得严实 → 夜深做春梦自摸湿透 → 嘴硬找借口”的三段式流水线！
 
-【第二铁律：自由间接活人感 × 主观自我评价滤镜（拒绝换皮体检报告！）】
-5. **所见即所思，严禁客观报账**：真人绝不会站在上帝摄影机视角扫描自己（如果把「我」换成「她」还像第三人称旁白说明书，直接判废稿！）。念头是零碎、带个人偏见、说到尴尬处会自己嘴硬找借口或停顿半截的：
-   - **自卑 / 有身材焦虑的人**：绝不夸自己好看，会嫌弃、苦恼或拼命遮掩（嫌个子矮没大人样、嫌胸小寒酸或嫌胸太沉走路晃得显眼、嫌旧痕难看、嫌自己做个春梦都湿太没出息）；
-   - **保守 / 清冷 / 嘴硬好强的人**：谈到私密处会别扭、护短、欲言又止，嘴上找借口而诚实的生理破绽（夹紧的腿、湿透的布料）当场拆台；
-    - **自信 / 直球 / 闷骚放浪的人**：大方评价自己的本钱，坦率招认欲望；
-   - **怯懦 / 懵懂怕羞的人**：带着慌张和不知所措招认那些滚烫异常反应。
-6. **严禁心理剖析报告 & 保留不对称活人肌理**：不写「我之所以这样是因为……」这类前因后果齐全的自我分析，严禁给自己贴「反差感、防御机制、自卑心理、羞耻感爆棚」等心理学标签；拒绝全身上下毫无瑕疵的塑料假人，自然带出符合日常职业与偷懒习惯的不对称肌理（如讲究贴身洗护香却常熬夜带淡青、指腹留握笔/捏针/握剑薄茧、鞋口与袜筒久穿留浅粉勒印）。
+【第二铁律：时代用词精准校准 · 彻底杀灭无脑古风腔！】
+4. **默认采用干净自然的当代现代白话**：只要人物不是明确设定在中国古代/武侠/修仙背景，一律使用当代自然口语；**严禁在现代、校园、都市、科幻、二次元日轻或西幻人物嘴里蹦出「小衣、亵裤、肚兜、罗裙、榻上、卧榻、铜镜、男女之事、未经人事、云雨、巫山、床第、甚是、偏生、羞煞、一炷香」等中式古风话本词！**
+5. **封杀含糊代称与恶俗比喻**：严禁使用「那里、下面、分身、禁地、花唇、花心、花径、花核、春水、玉液、琼浆、茱萸、菊花、菊穴、甬道、物什、娇躯、玉足、雪乳、青葱玉指、水蜜桃臀、黑森林」，也禁用「荷尔蒙、多巴胺、神经信号、检测到、宕机」等机器词！器官与体液点名直说，服从所选【器官语域锁】。
 
-【第三铁律：全球高口碑情欲张力写作法（30/30/30/10 黄金配比）× 反回避协议】
-7. **30/30/30/10 黄金张力配比（综合 EN AO3/r/RomanceBooks · JP Pixiv/TL/官能辞典 · KR 19+ · FR 触感私记）**：
-   - **30% 主观独白与性格滤镜**（她的偏见、羞耻、嘴硬或窃喜）+ **30% 五感与物理温差**（皮肤温度、衣袜浅粉勒痕、汗湿贴肤、冰热对比与近耳布料水声）+ **30% 鲜活呼吸与潜台词人声**（停顿、话锋打转、敬语破音与带引号的破碎喘息）+ **10% 动作过程**；严禁干巴巴写“先摸哪再进哪”的机械动作流水账！
-   - **善用阻隔与延宕（焦らし & 몸정>맘정）**：隔着半脱衣料的摩擦比一丝不挂更勾人；刻意停顿、边缘吊胃口与「理智还在死撑、身体先一步诚实沦陷」的拉扯感比瞬间飙车高级十倍；绝不高潮一结束就草草断电，补足退潮后几分钟的脆弱与回魂反扑！
-8. **绝不替害羞角色回避肉感（自我探索与双人实战解绑）**：哪怕双人实战零经验，也绝不是毫无生理反应的木头！顺着【微热发痒 → 充血硬胀、内裤浸出深色湿印 → 拨开布料黏腻牵丝、内壁收缩痉挛】的真实生理梯度写透；写鞋袜与贴身内衣时区分「穿着包裹态 → 刚脱 0~3 分钟体温暖气混着洗护淡香与微汗涌散、浅粉勒痕未退态 → 回平余韵态」；写香水或身体乳只用自然大白话点出最抓人的 1~2 股贴肤味，**绝对禁止报「前调、中调、后调」香料菜名**！
-9. **喘息与梦呓对白化**：凡是春梦梦呓、独处自摸漏出的鼻音、急喘或低声自骂，一律写成带引号的真实破碎人声（如「唔……嗯……」「真是没救了……哈啊……」），禁止只用旁白一句「发出了细碎的呻吟」敷衍。
+【第三铁律：30/30/30/10 张力配比 × 活人细节】
+6. **30% 主观性格滤镜 + 30% 五感与衣着温差 + 30% 呼吸停顿与带引号鲜活人声 + 10% 物理动作**：保留不对称的真实生活肌理（职业薄茧、熬夜淡青、久穿浅粉勒印）；写香气只用自然大白话点出 1~2 股贴肤味，严禁报「前调/中调/后调」；喘息、低语或索求一律写成带引号的真实人声，禁止拿旁白一句“发出呻吟”敷衍。
 
 【第四铁律：高压去 AI 八股禁词令】
-10. **绝对禁止否定对比废话**：严禁出现「不是……而是……」「没有……反而……」「不像……而是……」「与其说……不如说……」「表面上……实则……」——正常人介绍自己直接说是什么，绝不会先废话一句不是什么！
-11. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、时间仿佛静止、身体比大脑先一步、指节泛白、喉结滚动、眸色暗沉、几不可察、不容置疑、像受惊的小兽、溺水之人抓浮木、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
+7. **绝对禁止否定对比句**：严禁出现「不是……而是……」「没有……反而……」「不像……而是……」「与其说……不如说……」「表面上……实则……」。
+8. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、身体比大脑先一步、指节泛白、眸色暗沉、几不可察、不容置疑、像受惊的小兽、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
+
+const REWRITE_MODE_TEMPLATE_BLOCKS = {
+    auto: '【改写模式：智能判断】先审视所附原人物条目的当前人称与格式：若尚非第一人称（「我」）的 Markdown 自述，则完整吸收原文全部设定事实（零遗漏），代入人物本人视角整篇复写为第一人称自述；若原文已是第一人称 Markdown 自述，则保留既有日常段落不重复抄写，顺着既有口吻无缝续写私密篇。',
+    rewrite: '【改写模式：全篇复写】无论所附原人物条目当前是什么格式，完整吸收并保留原文全部设定事实（身份、外貌、穿搭、经历、人际关系一个不丢），彻底代入人物本人的性格滤镜整篇复写为第一人称（「我」）的 Markdown 自述。',
+    continue: '【改写模式：末尾续写】原封不动保留所附原人物条目的既有上文，不重复抄写日常生平；直接代入人物本人的第一人称（「我」）口吻，在「## 关起门后的身体与私密」下无缝续写私密身体与反应章节。',
+};
 
 /**
- * 拼出可编辑的组合提示词（v3.3：全球张力写作法 + 严格世界书准确性护栏 + 可选随人设心理张力 + 24项全球性癖区）
+ * 构建无角色名的「思考与写作提示词模板」（v3.5 模块化槽位实时拼接引擎）：
+ * - 模板内不写任何具体角色名字、不塞原条目正文，纯粹定义「怎么思考、怎么写」；
+ * - 界面上每一个选项背后都对应一段独立提示词，勾选后自动拼接到本模板的对应预设位置；
+ * - 实际生成时，将本模板与原世界书人物条目一并发送给 AI。
  */
 export function buildComposedPrompt({
-    subject,
-    modules,
+    subject = null,
+    rewriteMode = '',
+    modules = [],
     customParts = [],
     tendency = '',
     pinnedIds = [],
     styleConfig = {},
+    repressionLevel = DEFAULT_REPRESSION_LEVEL,
     sensoryTags = [],
     fetishTags = [],
     organRegister = 'natural_colloquial',
@@ -376,127 +384,126 @@ export function buildComposedPrompt({
     zoneRatings = {},
     includeCollapseChain = true,
     useChatMemory = false,
-    chatDigest = '',
     contrastEntry = null,
-}) {
-    const ordered = orderedModules(modules.map(m => m.id));
+} = {}) {
+    const ordered = orderedModules(modules.map(m => (typeof m === 'string' ? m : m.id)));
     const totalCount = ordered.length + customParts.length;
-    const budget = wordBudget(totalCount);
+    const budget = wordBudget(Math.max(1, totalCount));
     const pinSet = new Set(pinnedIds);
-    const isRewrite = subject.effectiveAction === 'rewrite';
 
+    const resolvedRewriteMode = REWRITE_MODE_TEMPLATE_BLOCKS[rewriteMode]
+        ? rewriteMode
+        : (subject?.effectiveAction === 'continue' ? 'continue' : (rewriteMode || 'auto'));
+    const rewriteRuleLine = REWRITE_MODE_TEMPLATE_BLOCKS[resolvedRewriteMode] || REWRITE_MODE_TEMPLATE_BLOCKS.auto;
+
+    // 预设槽位二：文风（templateMode: true 保证无角色绑定）+ 器官语域锁
     const styleInfo = resolveActiveProseStyle({
         ...styleConfig,
-        entryText: subject.combinedCanon || '',
-        entryLabel: subject.entryLabel || subject.name || '',
+        templateMode: true,
     });
+    const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
+    const registerLine = styleInfo.allowArchaic && organRegister === 'natural_colloquial'
+        ? '【器官与动作语域锁：顺应当前古典文风保持直白具体，严禁拿“一阵云雨”敷衍跳过生理细节】'
+        : registerMeta.prompt;
 
+    // 预设槽位三：性压抑与欲望烈度（随人设 或 Lv.1 平淡自然 ~ Lv.5 极度渴求）
+    const repressionBlock = buildRepressionPromptBlock(repressionLevel);
+
+    // 预设槽位四：常规性癖与小众暗癖（勾选哪项就在此处拼接哪项的提示词）
+    const fetishBlock = buildFetishPromptBlock(fetishTags, { templateMode: true });
+
+    // 预设槽位五：表里反差 + 描写侧重 + 盲盒穿搭 + 实况/对照思考提示 + 补充倾向
     const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
     const willpowerLine = willMeta.prompt
         ? willMeta.prompt
-        : '【表里心理张力：随人设自由发挥】不强行套用固定反差模板——请完全顺着该角色原本的性格底色，自由决定她的嘴硬、克制、直球、傲气或黏人分寸！';
-
-    const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
-    // 若显式选了专属中式古风且语域仍停留在默认现代直白，则交给古风文风决定器物与身体用词，避免冲突
-    const registerLine = styleInfo.allowArchaic && organRegister === 'natural_colloquial'
-        ? '【器官与动作语域锁：顺应当前所选古典文风，保持直白不萎缩，严禁拿“一阵云雨”敷衍跳过具体生理细节】'
-        : registerMeta.prompt;
-
-    const partnerBoundaryNote = subject.hasExplicitPartner
-        ? `原条目中已明确提及伴侣关系：请严格忠于原文写明的伴侣身份与当前关系深浅（严禁编造原文之外的神秘第三人；若原文虽有婚约/暗恋但尚未发生实质性关系，仍须以春梦假想与独处自我试探来写，严禁越界捏造既有性史）。`
-        : `⚠️ **原条目未写明该角色已有丈夫/妻子/男友/女友！严禁在文中凭空冒出任何「他/她」或捏造已经发生过的共同性经历！** 所有情欲与身体细节一律通过【日常贴身衣物勒痕与洗浴体感 + 独处时自己手指/夹腿的隐秘试探排解 + 春梦惊醒后的湿透狼狈 + 「倘若将来真被喜欢的人触碰/欺负……」的未然假想推演】来写透满格色气！`;
-
-    const taskDesc = isRewrite
-        ? [
-            `原条目《${subject.entryLabel}》目前还不是第一人称 Markdown 自述。`,
-            `请吃透并 100% 保留原文里的**全部设定事实**（姓名、年龄、身份、外貌特征、日常穿搭、经历、关系、习惯一个都不许丢！），彻底代入我（「${subject.name}」）自己的性格滤镜与所选文风，**整篇复写为准确、全时间线通用且极具活人感的第一人称 Markdown 自述**，并将下方选定的身体部位与私密反应一步到位写进后半篇「${INTIMATE_SECTION_HEADING}」。`,
-        ].join('\n')
-        : [
-            `原条目《${subject.entryLabel}》已经是第一人称 Markdown 自述。`,
-            `请**保留原文已有日常段落不重复抄写**，顺着原文里我（「${subject.name}」）既有的说话脾气、自我评价口吻与所选文风，在「${INTIMATE_SECTION_HEADING}」下**无缝续写**下面选定的身体部位与私密反应。`,
-        ].join('\n');
-
-    const cardLines = subject.linkedCard
-        ? [
-            `- 角色姓名：${subject.name}（已联动同名角色卡）`,
-            subject.tags.length > 0 ? `- 角色标签：${subject.tags.join('、')}` : '',
-            (subject.linkedCard.description || subject.linkedCard.personality)
-                ? `- 角色卡设定补充：\n${clip([subject.linkedCard.description, subject.linkedCard.personality].filter(Boolean).join('\n'), CHAR_BUDGET)}`
-                : '',
-            subject.linkedCard.scenario ? `- 当前情境参考：${clip(subject.linkedCard.scenario, 260)}` : '',
-        ].filter(Boolean)
-        : [`- 角色姓名：${subject.name}（以原条目内容为人设基准）`];
-
+        : '【表里心理张力：随人设自定】不套固定反差模板——顺着人物原本性格决定心口合一、冷静克制、别扭护短或坦荡直球的分寸。';
     const sensoryLines = formatSensoryFocusLines(sensoryTags);
-    const fetishBlock = buildFetishPromptBlock(fetishTags, { hasExplicitPartner: subject.hasExplicitPartner });
     const gachaBlock = buildWardrobeGachaPromptBlock(wardrobeRoll, { enabled: useWardrobeGachaInGen });
+    const relationalHint = buildRelationalTemplateHint({
+        useChatMemory,
+        hasContrastPeer: Boolean(contrastEntry),
+    });
+
+    // 预设槽位六：四阶破防链 + 死穴梯度 + 所选身体部位提示词
     const hierarchyBlock = buildSensitivityHierarchyPrompt(zoneRatings, ordered.map(m => m.id));
     const collapseBlock = buildCollapseChainPromptBlock(includeCollapseChain);
-    const relationalBlock = buildRelationalAndChatContextPrompt({
-        subjectName: subject.name,
-        useChatMemory,
-        chatDigest,
-        contrastEntry,
-    });
 
     const tierTagFor = id => {
         const t = zoneRatings?.[id];
-        if (t === 'fatal') return ' 【🔥头号致命死穴：最高强度失控描写】';
-        if (t === 'denial') return ' 【⚡嘴硬破绽区：重点写嘴硬与生理打脸错位】';
-        if (t === 'taboo') return ' 【🔒高压羞耻禁区：重点写背德防线与屈辱快感】';
+        if (t === 'fatal') return ' 【🔥致命死穴：最高强度破防点】';
+        if (t === 'denial') return ' 【⚡嘴硬破绽：嘴硬与生理反应错位点】';
+        if (t === 'taboo') return ' 【🔒羞耻禁区：高压底线与背德反扑点】';
         return '';
     };
 
     const partLines = [
         ...ordered.map(m => `- **${m.name}** (id: ${m.id})${pinSet.has(m.id) ? ' 【已锁定：保留原稿】' : ''}${tierTagFor(m.id)}：${m.prompt}`),
-        ...customParts.map((name, idx) => `- **${name}** (id: custom_${idx + 1})：带着我对自己身上「${name}」这一处的真实主观评价（害羞、嫌弃、护短或得意），用契合当前文风与时代背景的自然语言，直白写清它平时的衣物摩擦或洗浴体感、自己独处试探或在春梦/假想被人把玩时的羞耻与生理失控反应（原文未写明伴侣前严禁凭空编造「他/她」）。`),
+        ...customParts.map((name, idx) => `- **${name}** (id: custom_${idx + 1})：带入本人对「${name}」这一处的主观评价偏见，结合当前文风与【性压抑与欲望烈度】，写清日常衣着摩擦或洗浴触感，以及动情时的真实生理与心理反应（无既定伴侣时不编造「他/她」）。`),
     ];
 
-    return [
-        `## 写作任务：${isRewrite ? '借鉴原文 · 全篇复写为第一人称 MD 自述' : '顺着原文 · 第一人称 MD 无缝续写'}`,
-        taskDesc,
-        '',
-        '## 世界书准确性、整体文风、心理张力与器官语域（最高表达准则）',
-        WORLDBOOK_ACCURACY_GUARDRAIL,
-        '',
-        styleInfo.promptBlock,
-        '',
+    const slotFiveExtras = [
         willpowerLine,
+        ...sensoryLines,
+        gachaBlock,
+        relationalHint,
+        tendency.trim() ? `【本次补充倾向】：${tendency.trim()}` : '',
+    ].filter(Boolean).join('\n');
+
+    const slotSixBlocks = [
+        collapseBlock,
+        hierarchyBlock,
+        partLines.length > 0
+            ? [`### 待展开的身体部位清单（共 ${totalCount} 处，每处约 ${budget.range} 字，${budget.mode}）`, ...partLines].join('\n')
+            : '（当前未勾选具体部位，请至少勾选 1 处身体部位）',
+    ].filter(Boolean).join('\n\n');
+
+    return [
+        '# 第一人称私密自述 · 思考与写作提示词模板',
         '',
+        '## 一、人物拆解与反雷同思考法',
+        rewriteRuleLine,
+        '- **【三步差异化思考】**：阅读随附的原世界书人物条目后，先在脑内完成三步定位再落笔：',
+        '  1. **核验伴侣边界**：原条目未明确写有丈夫/妻子/男女友等实质伴侣前，严禁凭空捏造「他/她」或既往共同性史；确有伴侣则严格忠于原文关系深浅。',
+        '  2. **提取个人说话指纹**：顺着人物自身的职业、阅历与脾气调整句式长短、用词粗细与自我评价偏见（冷淡、自卑、高傲、平和或直球各不相同，严禁把所有人都写成同一种傲娇网文腔）。',
+        '  3. **错位切入防雷同**：各部位必须从不同日常情境、衣着触感与心理切面落笔，严禁每段复读“白天正经 → 半夜春梦湿透 → 嘴硬不认”的同质化套路。',
+        '',
+        '## 二、文风与器官语域',
+        styleInfo.promptBlock,
         registerLine,
         '',
-        '## 感情与性经历边界锁死（严禁OOC捏造过往！）',
-        partnerBoundaryNote,
+        '## 三、性压抑与欲望烈度',
+        repressionBlock,
         '',
-        '## 本次倾向、性癖偏好与感官特写要求',
-        tendency.trim()
-            ? tendency.trim()
-            : '（未额外手填倾向：请深度挖掘该角色自身的性格底色——自卑处写自卑遮掩、保守处写嘴硬别扭、直率处写坦荡直球，准确交代常态体感、敏感死穴与失控规律！）',
-        fetishBlock ? `\n${fetishBlock}` : '',
-        ...sensoryLines,
-        gachaBlock ? `\n${gachaBlock}` : '',
-        hierarchyBlock ? `\n${hierarchyBlock}` : '',
-        collapseBlock ? `\n${collapseBlock}` : '',
-        relationalBlock ? `\n${relationalBlock}` : '',
+        '## 四、性癖与小众暗癖',
+        fetishBlock || '（未勾选特定性癖/暗癖：不强行硬贴标签，顺应人物原本生活习惯与性格弱点自然推导）',
         '',
-        '## 角色人设参考',
-        ...cardLines,
+        '## 五、表里反差与描写侧重',
+        slotFiveExtras,
         '',
-        `## 要写透的身体部位与私密细节（共 ${totalCount} 处，每处约 ${budget.range} 字，${budget.mode}）`,
-        ...partLines,
-    ].filter(s => s !== undefined && s !== null).join('\n');
+        '## 六、身体部位与破防梯度',
+        slotSixBlocks,
+        '',
+        '## 七、世界书全场景准确性禁令',
+        WORLDBOOK_ACCURACY_GUARDRAIL,
+    ].join('\n');
 }
+
+export const buildPromptTemplate = buildComposedPrompt;
 
 export function buildFinalMessages({
     composed,
     entryBaseText,
     entryLabel,
+    subject = null,
     effectiveAction = 'rewrite',
     systemPrompt = '',
     protocol = 'openui',
     pinnedStatements = [],
     styleInfo = null,
     includeCollapseChain = true,
+    useChatMemory = false,
+    chatDigest = '',
+    contrastEntry = null,
 }) {
     const baseSys = [
         String(systemPrompt ?? '').trim() || DEFAULT_SYSTEM_PROMPT,
@@ -504,6 +511,41 @@ export function buildFinalMessages({
         styleInfo?.promptBlock || '',
     ].filter(Boolean).join('\n\n');
     const isRewrite = effectiveAction === 'rewrite';
+    const hasExplicitPartner = subject ? Boolean(subject.hasExplicitPartner) : detectExplicitPartnerInLore(entryBaseText);
+
+    const linkedCardBlock = subject?.linkedCard
+        ? [
+            '### 附：同名角色卡补充设定（与原条目合并参考）',
+            subject.tags?.length > 0 ? `- 角色标签：${subject.tags.join('、')}` : '',
+            (subject.linkedCard.description || subject.linkedCard.personality)
+                ? clip([subject.linkedCard.description, subject.linkedCard.personality].filter(Boolean).join('\n'), CHAR_BUDGET)
+                : '',
+            subject.linkedCard.scenario ? `- 情境参考：${clip(subject.linkedCard.scenario, 260)}` : '',
+        ].filter(Boolean).join('\n')
+        : '';
+
+    const liveContextBlock = buildRelationalAndChatContextPrompt({
+        subjectName: subject?.name || entryLabel || '',
+        useChatMemory,
+        chatDigest,
+        contrastEntry,
+    });
+
+    const partnerAuditLine = hasExplicitPartner
+        ? '已检出原设定包含明确伴侣关系：请严格忠于原文伴侣身份与当前关系深浅（严禁编造第三人；若仅为婚约/暗恋未同房，仍按未然假想与独处体感落笔）。'
+        : '⚠️ 原设定未写明既定伴侣：严禁在文中凭空冒出任何「他/她」或捏造既往共同性经历！';
+
+    const entryPayloadBlock = [
+        '## 待处理的原世界书人物条目（以此处人物事实与履历为唯一基准）',
+        `- 条目标题：《${entryLabel}》`,
+        `- 本次执行模式：${isRewrite ? '【全篇复写模式】吸收原条目全部设定事实，代入该人物本人整篇复写为第一人称（「我」）Markdown 自述' : '【无缝续写模式】保留原条目已有第一人称日常段落不重复抄写，顺着既有语气无缝续写私密章节'}`,
+        `- 感情履历核验：${partnerAuditLine}`,
+        '<character_worldbook_entry>',
+        clip(entryBaseText, ENTRY_BUDGET) || '（当前条目正文为空，请依据条目标题与补充设定展开）',
+        '</character_worldbook_entry>',
+        linkedCardBlock,
+        liveContextBlock,
+    ].filter(Boolean).join('\n\n');
 
     if (protocol === 'openui') {
         const openUiSys = `${baseSys}\n\n${buildOpenUiProtocolPrompt()}`;
@@ -516,24 +558,23 @@ export function buildFinalMessages({
             : '';
 
         const collapseClause = includeCollapseChain
-            ? '接着必须放入 4 个 `CollapseStep`（`step_armor`、`step_crack`、`step_excuse`、`step_aftermath`，完整呈现从人前伪装壳到灭顶事后反扑的四阶破防因果链），然后再'
+            ? '接着必须放入 4 个 `CollapseStep`（`step_armor`、`step_crack`、`step_excuse`、`step_aftermath`，注意破防节奏与主动/被动表现必须契合模板中的【性压抑与欲望烈度】！），然后再'
             : '随后';
 
         const structureRule = isRewrite
-            ? `因为是【全篇复写模式】，\`root = Dossier(name, whisper, [...])\` 的 children 中必须先放 2-4 个 \`BioSection\`（带着我自己的主观好恶和当前所选文风完整复写出原文全部设定事实，零遗漏！），${collapseClause}依次放入上面勾选的每一个 \`BodyPartCard\`（变量名固定为 \`part_<id>\`）。`
-            : `因为原文已经是第一人称 MD 自述，本次是【无缝续写模式】，**严禁输出 \`BioSection\`（不要重复抄写原文已有的日常生平！）**。\`root = Dossier(name, whisper, [...])\` 的 children 中${includeCollapseChain ? '先放 4 个 `CollapseStep`（`step_armor`、`step_crack`、`step_excuse`、`step_aftermath`），再' : '只'}依次放入上面勾选的每一个 \`BodyPartCard\`（变量名固定为 \`part_<id>\`）。`;
+            ? `因为是【全篇复写模式】，\`root = Dossier(name, whisper, [...])\` 的 children 中必须先放 2-4 个 \`BioSection\`（带着我自己的主观好恶和所选文风完整复写出原条目全部设定事实，零遗漏！），${collapseClause}依次放入模板勾选的每一个 \`BodyPartCard\`（变量名固定为 \`part_<id>\`）。`
+            : `因为原条目已经是第一人称 MD 自述，本次是【无缝续写模式】，**严禁输出 \`BioSection\`（不要重复抄写原文已有的日常生平！）**。\`root = Dossier(name, whisper, [...])\` 的 children 中${includeCollapseChain ? '先放 4 个 `CollapseStep`（`step_armor`、`step_crack`、`step_excuse`、`step_aftermath`），再' : '只'}依次放入模板勾选的每一个 \`BodyPartCard\`（变量名固定为 \`part_<id>\`）。`;
 
         const archaicGuard = styleInfo?.allowArchaic
-            ? '- 当前角色与文风允许适度古典韵味，但仍须保持流畅白话基底，严禁晦涩文言或网文套话。'
+            ? '- 当前人物与文风允许适度古典韵味，但仍须保持流畅白话基底，严禁晦涩文言或网文套话。'
             : '- **严禁古风串味**：除非原条目本身明确写有古装名词，否则绝对禁止出现「小衣、亵裤、肚兜、榻上、铜镜、男女之事、花唇、春水、玉液、茱萸、甬道、菊穴」等古风话本词！';
 
         const user = [
+            '<thinking_and_writing_template>',
             composed.trim(),
+            '</thinking_and_writing_template>',
             '',
-            `## 世界书条目《${entryLabel}》原文基准（事实一个不许丢、绝不凭空编造原文没有的伴侣或共同性史！）`,
-            '<original_entry>',
-            clip(entryBaseText, ENTRY_BUDGET) || '（当前条目为空，请按角色名与人设参考直接展开）',
-            '</original_entry>',
+            entryPayloadBlock,
             pinnedNote,
             '',
             '## 输出硬性规范',
@@ -541,9 +582,9 @@ export function buildFinalMessages({
             `- ${structureRule}`,
             '- 字符串内部段落换行写 `\\n\\n`，绝不在双引号内直接回车断行；字符串内引号一律用中文「」。',
             archaicGuard,
-            '- **严守世界书全场景准确性**：严禁使用 `~~删除线~~` 排版符号，严禁锁死在单一即时时间点（如“此刻凌晨三点刚醒”），严禁对着第二人称「你」写信喊话！',
-            '- 原文未明确写有丈夫/妻子/男友/女友前，严禁出现虚假的「他/她」或既定共同性经历（一律写贴身衣物摩擦与洗浴体感、自己偷偷试探自慰、春梦或「倘若将来被人……」的未然推演）！',
-            '- 禁用「不是……而是……」等否定对比句与一切网文八股套话；每一句都要准确、有鲜明个人自评脾气且色气一步拉满！',
+            '- **反同质化硬约束**：严格按模板中的【性压抑与欲望烈度】拉开欲望强弱与主动度差距（平淡自然绝不乱写饥渴湿透，极度渴求写出强烈反扑与主动索取），各部位切入场景严禁雷同复读！',
+            '- **严守世界书全场景准确性**：严禁使用 `~~删除线~~` 排版符号，严禁锁死在单一即时时间点，严禁对着第二人称「你」写信喊话！',
+            '- 禁用「不是……而是……」等否定对比句与一切网文八股套话！',
         ].filter(Boolean).join('\n');
 
         return [
@@ -553,13 +594,13 @@ export function buildFinalMessages({
     }
 
     const collapseMdRule = includeCollapseChain
-        ? `- 在私密身体部位之前，先输出 \`${COLLAPSE_CHAIN_HEADING}\` 小节（用 4 条 \`- **【第一阶 · 人前伪装壳】**（扳机：…）：…\` 列表写清四阶破防因果链）；`
+        ? `- 在私密身体部位之前，先输出 \`${COLLAPSE_CHAIN_HEADING}\` 小节（用 4 条 \`- **【第一阶 · 人前伪装壳】**（扳机：…）：…\` 列表写清四阶破防因果链，烈度贴合所选性压抑等级）；`
         : '';
 
     const mdFormatRule = isRewrite
         ? [
             '- 直接输出整篇复写后的**完整第一人称（「我」）Markdown 自述**（以 `# 角色名` 开头）。',
-            '- 前半部分用 2-4 个 `## 二级标题` 把原文所有设定事实带着我自己的主观口吻讲出来；',
+            '- 前半部分用 2-4 个 `## 二级标题` 把原条目所有设定事实带着我自己的主观口吻讲出来；',
             collapseMdRule,
             `- 后半部分以 \`${INTIMATE_SECTION_HEADING}\` 开启私密篇，下面每个所选身体部位各用一个 \`### 部位名\` 三级标题展开！`,
         ].filter(Boolean)
@@ -570,19 +611,18 @@ export function buildFinalMessages({
         ].filter(Boolean);
 
     const user = [
+        '<thinking_and_writing_template>',
         composed.trim(),
+        '</thinking_and_writing_template>',
         '',
-        `## 世界书条目《${entryLabel}》原文基准`,
-        '<original_entry>',
-        clip(entryBaseText, ENTRY_BUDGET) || '（当前条目为空）',
-        '</original_entry>',
+        entryPayloadBlock,
         pinnedStatements.length > 0
             ? `\n## 已锁定部位（必须原样保留）\n${pinnedStatements.map(p => `### ${p.partName}\n${p.prose}`).join('\n\n')}`
             : '',
         '',
         '## Markdown 输出要求',
         ...mdFormatRule,
-        '- 不要 ``` 代码块围栏，不要任何废话开场白；严守世界书全场景准确性（禁用 `~~删除线~~` 与锁死时间点小剧场）、时代用词校准与伴侣边界，一步到位写出主观特点与满格色气。',
+        '- 不要 ``` 代码块围栏，不要任何废话开场白；严格执行模板中的性压抑烈度、选项拼接指令与世界书全场景准确性规范，拒绝段间套路复读。',
     ].filter(Boolean).join('\n');
 
     return [
@@ -605,6 +645,7 @@ export function buildModulePatchMessages({
     protocol = 'openui',
     systemPrompt = '',
     styleConfig = {},
+    repressionLevel = DEFAULT_REPRESSION_LEVEL,
     sensoryTags = [],
     fetishTags = [],
     organRegister = 'natural_colloquial',
@@ -612,7 +653,7 @@ export function buildModulePatchMessages({
 }) {
     const mod = MODULE_INDEX.get(partId);
     const title = partName || mod?.name || '该部位';
-    const basePrompt = mod?.prompt || `带着我对自己身上「${title}」的主观评价态度，用契合当前文风的自然现代口语写清平时的衣物摩擦/洗浴体感、独处自我试探或春梦假想中的羞耻失控反应（原文未明确写有伴侣前绝不编造「他/她」）。`;
+    const basePrompt = mod?.prompt || `带着我对自己身上「${title}」的主观评价态度，结合当前文风与【性压抑与欲望烈度】，写清平时的衣物摩擦/洗浴体感与动情时的真实反应（原文未明确写有伴侣前绝不编造「他/她」）。`;
 
     const styleInfo = resolveActiveProseStyle({
         ...styleConfig,
@@ -630,22 +671,23 @@ export function buildModulePatchMessages({
 
     const partnerGuard = subject?.hasExplicitPartner
         ? '伴侣关系严格贴合原条目设定，绝不编造原文之外的对象。'
-        : '原条目未写明已有丈夫/妻子/男女友，严禁凭空冒出「他/她」或捏造既往共同性经历！一律通过衣物洗浴体感、自己手指偷偷试探、春梦或「倘若将来被人……」的未然假想把色气拉满。';
+        : '原条目未写明已有丈夫/妻子/男女友，严禁凭空冒出「他/她」或捏造既往共同性经历！';
 
     const tier = zoneRatings?.[partId];
     const tierNote = tier === 'fatal'
-        ? '🔥 该部位被标定为我的【头号致命死穴】：必须写出一旦被精准触及几秒内理智断线、小腹抽紧渗水的最高强度崩溃感！'
+        ? '🔥 该部位被标定为我的【头号致命死穴】：必须写出一旦被精准触及防线最快失守的最高敏感梯度！'
         : tier === 'denial'
-            ? '⚡ 该部位被标定为我的【嘴硬破绽区】：重点写出嘴上找借口硬撑、生理反应却当场打脸拆台的狼狈反差！'
+            ? '⚡ 该部位被标定为我的【嘴硬破绽区】：重点写出嘴上找借口硬撑、生理反应却当场拆台的反差！'
             : tier === 'taboo'
-                ? '🔒 该部位被标定为我的【羞耻禁区】：重点写出平时连自己都不敢多碰的底线羞耻感与越界后的禁忌快感！'
+                ? '🔒 该部位被标定为我的【羞耻禁区】：重点写出平时羞于触碰的底线防备与越界后的背德感！'
                 : '';
 
     const sensoryNote = [
+        buildRepressionPromptBlock(repressionLevel),
         formatSensoryFocusLines(sensoryTags).join('\n'),
         buildFetishPromptBlock(fetishTags, { hasExplicitPartner: Boolean(subject?.hasExplicitPartner) }),
     ].filter(Boolean).join('\n');
-    const rewriteRule = `严格遵循当前选定的【${styleInfo.badgeLabel}】与世界书全场景准确性规范（严禁使用 ~~删除线~~ 或锁死单一时间点），换一个更抓人、更贴合我个人自评偏见的常态切入角度重写！${tierNote} ${partnerGuard} 严禁客观说明书腔与网文八股，别跟旧稿雷同。`;
+    const rewriteRule = `严格遵循当前选定的【${styleInfo.badgeLabel}】、上方【性压抑与欲望烈度】及世界书全场景准确性规范（严禁使用 ~~删除线~~ 或锁死单一时间点），换一个与旧稿截然不同的生活瞬间与感官切口重写！${tierNote} ${partnerGuard} 严禁客观说明书腔与网文八股。`;
 
     if (protocol === 'openui') {
         return [
@@ -663,11 +705,11 @@ export function buildModulePatchMessages({
                     '',
                     `现在**只单独重写**身体部位「${title}」(partId="${partId}") 这一张卡片：`,
                     `- 描写内容：${basePrompt}`,
-                    currentPartProse ? `- 旧稿参考（换个切入点，写得更有我的个人脾气且更色气）：\n${currentPartProse}` : '',
+                    currentPartProse ? `- 旧稿参考（必须彻底换一个切入场景与句式，严禁换汤不换药复述旧稿）：\n${currentPartProse}` : '',
                     `- 重写要求：${rewriteRule}`,
                     '',
                     '只输出**单行** openui-lang 语句（不要 root，不要围栏，分段用 \\n\\n）：',
-                    `part_${partId} = BodyPartCard("${partId}", "${title}", "一句带我主观脾气与当前文风语感的私密短句", "重写后的第一人称自述正文")`,
+                    `part_${partId} = BodyPartCard("${partId}", "${title}", "一句带我主观脾气与当前压抑烈度语感的私密短句", "重写后的第一人称自述正文")`,
                 ].filter(Boolean).join('\n'),
             },
         ];
@@ -888,6 +930,7 @@ export function buildMultiTurnSimMessages({
     styleConfig = {},
     simScene = 'dim_lamp',
     wardrobeRoll = null,
+    repressionLevel = DEFAULT_REPRESSION_LEVEL,
     willpowerState = DEFAULT_WILLPOWER_STATE,
     fetishTags = [],
     garmentState = '',
@@ -908,6 +951,7 @@ export function buildMultiTurnSimMessages({
     });
     const sceneMeta = SIM_SCENE_INDEX.get(simScene) || SIM_SCENE_PRESETS[0];
     const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
+    const repressionBlock = buildRepressionPromptBlock(repressionLevel);
     const fetishBlock = buildFetishPromptBlock(fetishTags, { hasExplicitPartner: detectExplicitPartnerInLore(fullLore) });
 
     const fatalList = [];
@@ -933,8 +977,9 @@ export function buildMultiTurnSimMessages({
 
     const sys = [
         `你现在扮演「${charName}」，进行一场多轮递进式「破防追击」近距离对手戏实测。`,
-        '严格依据角色设定与私密自述中的主观性格偏见、四阶防线失守因果链、死穴梯度与说话腔调演出！',
+        '严格依据角色设定与私密自述中的主观性格偏见、性压抑与欲望烈度、四阶破防因果链、死穴梯度与说话腔调演出！',
         styleInfo.promptBlock,
+        repressionBlock,
         willMeta.prompt || '【表里心理张力：随人设自由发挥（完全按角色原本性格决定克制、嘴硬、直球或反差节奏）】',
         fetishBlock,
         sceneMeta.prompt,

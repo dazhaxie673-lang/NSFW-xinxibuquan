@@ -3575,6 +3575,26 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     justify-content: space-between;
     gap: 6px;
     flex-wrap: wrap;
+    min-width: 0;
+}
+
+.nsfw-kink-head .nsfw-head-actions {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.nsfw-kink-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    min-width: 0;
+}
+
+.nsfw-kink-tools .nsfw-chip-btn {
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
 }
 
 .nsfw-kink-group {
@@ -3781,7 +3801,155 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     gap: 5px;
 }
 
+/* ── v3.5 性压抑程度 6 档梯度栏 & 第五步无角色名提示词模板 ── */
+.nsfw-repression-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    min-width: 0;
+}
+
+.nsfw-repression-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-repression-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    min-width: 0;
+}
+
+.nsfw-repression-pill {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 9px;
+    padding: 5px 6px;
+    min-block-size: 31px;
+    text-align: center;
+    font-size: 11.8px;
+    font-weight: 500;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.nsfw-repression-pill:hover {
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-repression-pill.is-active {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 700;
+}
+
+.nsfw-repression-pill[data-rep-lv="1"].is-active,
+.nsfw-repression-pill[data-rep-lv="2"].is-active {
+    background: rgba(140, 168, 178, 0.18);
+    border-color: rgba(140, 168, 178, 0.55);
+}
+
+.nsfw-repression-pill[data-rep-lv="4"].is-active,
+.nsfw-repression-pill[data-rep-lv="5"].is-active {
+    background: var(--nsfw-accent);
+    border-color: var(--nsfw-accent);
+    color: var(--nsfw-accent-ink);
+    box-shadow: 0 2px 10px var(--nsfw-accent-glow);
+}
+
+.nsfw-tendency-block {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.nsfw-template-card {
+    padding: 0;
+    overflow: hidden;
+}
+
+.nsfw-template-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 11px 12px;
+    cursor: pointer;
+    user-select: none;
+    min-width: 0;
+}
+
+.nsfw-template-summary::-webkit-details-marker {
+    display: none;
+}
+
+.nsfw-template-sum-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.nsfw-template-sum-left::after {
+    content: "▸";
+    font-size: 12px;
+    color: var(--nsfw-muted);
+    display: inline-block;
+}
+
+.nsfw-template-card[open] > .nsfw-template-summary .nsfw-template-sum-left::after {
+    rotate: 90deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .nsfw-template-sum-left::after {
+        transition: rotate 0.18s ease;
+    }
+}
+
+.nsfw-template-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px 12px;
+    border-top: 1px dashed var(--nsfw-border);
+    padding-top: 9px;
+    min-width: 0;
+}
+
+.nsfw-template-ta {
+    font-size: 12.2px;
+    line-height: 1.56;
+    min-block-size: 176px;
+}
+
+:where(
+    .nsfw-repression-pill,
+    .nsfw-template-summary
+):focus-visible {
+    outline: 2px solid var(--nsfw-accent);
+    outline-offset: 2px;
+}
+
 @media (pointer: coarse) {
+    .nsfw-repression-pill,
     .nsfw-kink-pill,
     .nsfw-will-pill,
     .nsfw-sensory-pill,
@@ -3818,6 +3986,14 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     }
     .nsfw-lens-wrap {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .nsfw-repression-wrap {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+    }
+    .nsfw-repression-pill {
+        padding: 5px 4px;
+        font-size: 11.4px;
     }
     .nsfw-will-wrap {
         grid-template-columns: repeat(4, minmax(0, 1fr));

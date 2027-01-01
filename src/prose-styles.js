@@ -360,6 +360,7 @@ export function resolveActiveProseStyle({
     importedStyles = [],
     entryText = '',
     entryLabel = '',
+    templateMode = false,
 } = {}) {
     const era = detectSettingEraAndGenre(entryText, entryLabel);
 
@@ -374,10 +375,24 @@ export function resolveActiveProseStyle({
         };
     }
 
-    // 2. 让模型自己选择文风模式：现代/西幻/日轻用现代语感，遇到古风角色时自动启用专属古风文风
+    // 2. 让模型自己选择文风模式：模板展示态输出无角色绑定的思考规则；实际发送态结合原条目时代特征兜底
     if (proseStyleMode === 'auto') {
+        if (templateMode) {
+            return {
+                mode: 'auto',
+                badgeLabel: 'AI自选',
+                allowArchaic: false,
+                era,
+                promptBlock: [
+                    '【当前整体文风：由模型按人物世界观与性格自由择风】',
+                    '- 先识别所附原人物条目的世界观时代（现代都市 / 二次元日轻 / 西幻译本 / 科幻赛博 / 中式古风），再结合人物自身的年龄、职业与性格底色选定最契合的第一人称文风；',
+                    '- 人物本人的说话脾气与自我评价态度永远优先于修辞套路；凡非明确中式古风/武侠修仙背景，严禁滑入半文言或使用「小衣、亵裤、榻上、花唇、春水」等旧话本艳词！',
+                ].join('\n'),
+            };
+        }
+
         const guard = era.allowArchaic
-            ? '检测到该角色属于中式古风/武侠修仙背景：请从【古风雅致白话 / 花间辞色闺阁体 / 明清世情白话 / 修仙江湖反差风】中择优匹配最贴合她身份的古典文风，使用地道古典衣物器物词（小衣、罗裙、卧榻、木簪或道袍），但杜绝酸腐晦涩与网文八股。'
+            ? '检测到该人物属于中式古风/武侠修仙背景：请从【古风白话 / 花间辞色 / 明清古白话 / 修仙江湖】中择优匹配最贴合其身份的古典文风，使用地道古典衣物器物词（小衣、罗裙、卧榻、木簪或道袍），但杜绝酸腐晦涩与网文八股。'
             : `${ANTI_ARCHAIC_CALIBRATION_RULE}\n（当前条目识别为「${era.label}」，严禁选用中式古风/半文言腔调！）`;
 
         return {
@@ -386,15 +401,15 @@ export function resolveActiveProseStyle({
             allowArchaic: era.allowArchaic,
             era,
             promptBlock: [
-                '【当前整体文风：由模型根据角色世界观与性格自动择优匹配】',
-                `- 请先审视原条目的世界观时代（系统预判倾向：**${era.label}**，推荐方向：${era.recommendedStyle}）与角色自身的年龄、职业、教养及性格底色，自主选定最契合该角色灵魂的文风（现代都市生活流 / 现代禁欲情欲 / 日系轻小说 / Galgame 近距心跳 / 冷感电影白描 / 写实西幻译本腔 / 深夜损友吐槽；若确系古风仙侠角色则选用古风雅致白话 / 花间辞色 / 修仙反差风）。`,
-                '- 角色本人的说话脾气与自我评价态度永远优先于文风修辞，做到「正因为是这个人活在这个世界里，才会用这种腔调谈论自己的身体与欲望」。',
+                '【当前整体文风：由模型根据人物世界观与性格自动择优匹配】',
+                `- 请先审视原条目的世界观时代（系统预判倾向：**${era.label}**，推荐方向：${era.recommendedStyle}）与人物自身的年龄、职业、教养及性格底色，自主选定最契合的文风。`,
+                '- 人物本人的说话脾气与自我评价态度永远优先于文风修辞，做到「正因为是这个人活在这个世界里，才会用这种腔调谈论自己的身体与欲望」。',
                 guard,
             ].join('\n'),
         };
     }
 
-    // 3. 用户指定其他文风（内置 12 款 / 导入的酒馆预设文风 / 自定义手写）
+    // 3. 用户指定其他文风（内置 17 款 / 导入的酒馆预设文风 / 自定义手写）
     const allImported = Array.isArray(importedStyles) ? importedStyles : [];
     const picked = BUILTIN_PROSE_STYLE_INDEX.get(proseStyleId)
         || allImported.find(s => s && s.id === proseStyleId)
@@ -407,9 +422,9 @@ export function resolveActiveProseStyle({
                 mode: 'pick',
                 styleId: 'custom',
                 badgeLabel: '自定义文风（未填，回退通用现代白话）',
-                allowArchaic: era.allowArchaic,
+                allowArchaic: templateMode ? false : era.allowArchaic,
                 era,
-                promptBlock: `${UNIVERSAL_PROSE_STYLE_PROMPT}\n\n${era.allowArchaic ? '' : ANTI_ARCHAIC_CALIBRATION_RULE}`.trim(),
+                promptBlock: `${UNIVERSAL_PROSE_STYLE_PROMPT}\n\n${(!templateMode && era.allowArchaic) ? '' : ANTI_ARCHAIC_CALIBRATION_RULE}`.trim(),
             };
         }
         const customMentionsAncient = /古风|古典|文言|武侠|修仙|仙侠|古言/.test(customText);
@@ -417,15 +432,15 @@ export function resolveActiveProseStyle({
             mode: 'pick',
             styleId: 'custom',
             badgeLabel: '自定义专属文风',
-            allowArchaic: customMentionsAncient || era.allowArchaic,
+            allowArchaic: customMentionsAncient || (!templateMode && era.allowArchaic),
             era,
             promptBlock: [
                 '【当前整体文风：用户自定义专属文风（最高表达优先级）】',
-                '请严格按照以下自定义文风要求控制句式节奏、用词质感、画面感与说话腔调（仅调整文字表达风格，绝不篡改角色既有设定事实与伴侣履历边界）：',
+                '请严格按照以下自定义文风要求控制句式节奏、用词质感、画面感与说话腔调（仅调整文字表达风格，绝不篡改原条目既有设定事实与伴侣履历边界）：',
                 '<custom_writing_style>',
                 customText.slice(0, 3600),
                 '</custom_writing_style>',
-                (customMentionsAncient || era.allowArchaic) ? '' : ANTI_ARCHAIC_CALIBRATION_RULE,
+                (customMentionsAncient || (!templateMode && era.allowArchaic)) ? '' : ANTI_ARCHAIC_CALIBRATION_RULE,
             ].filter(Boolean).join('\n'),
         };
     }
