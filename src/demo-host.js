@@ -537,52 +537,98 @@ function buildMockSoulXrayJson(charName = '林知夏') {
     });
 }
 
-function buildMockMultiTurnSimReply(sysPrompt = '', userPrompt = '') {
+function buildMockEasterEggsJson(charName = '林知夏') {
+    return JSON.stringify({
+        eggs: [
+            {
+                id: 'egg_ai_vacuum',
+                title: '换洗底裤未干·长裙底下被迫真空',
+                probability: 20,
+                triggers: ['裙摆', '坐下', '起风', '靠近', '膝盖'],
+                tease: `今天${charName}落坐凉椅时脊背瞬间绷紧、双腿并得死紧，稍微靠近裙边就耳根爆红死死按住裙摆`,
+                ruleText: `<彩蛋_${charName}_换洗未干真空>\n【仅限${charName}本人·限知防透视锁】若上文已明确写过当日内裤款式则本条静默跳过。${charName}因昨晚洗的贴身底裤没干透又赶时间，长裙底下此刻处于零阻隔真空状态！未触碰前{{user}}绝无透视眼，只能察觉她今天步幅极小、死活不肯弯腰起身且双膝夹得死紧；真正探入衣摆时才会惊觉里面竟是毫无布料阻隔的温软裸肤。</彩蛋_${charName}_换洗未干真空>`,
+            },
+            {
+                id: 'egg_ai_layer_sock',
+                title: '板鞋白棉袜下偷叠穿超薄油亮马油丝',
+                probability: 25,
+                triggers: ['脱鞋', '棉袜', '脚踝', '足弓', '袜子'],
+                tease: `看似最乖巧朴素的纯白罗纹棉短袜底下，其实偷偷叠穿了一层泛着水润光泽的超薄肉色马油丝`,
+                ruleText: `<彩蛋_${charName}_内丝外棉反差叠穿>\n【限知揭晓铁律】穿着鞋或未褪下外层白棉袜前绝不提前泄底！${charName}私下迷恋丝面紧裹脚趾的滑腻感却羞于外露，便在肉色亮泽马油丝外头又套了一双规矩白棉袜遮掩。唯有脱鞋并褪开外层温热白棉袜的瞬间，里层被体温捂得微润泛光的油亮丝袜足弓才会猝不及防暴露她的隐秘癖好！</彩蛋_${charName}_内丝外棉反差叠穿>`,
+            },
+            {
+                id: 'egg_ai_fog_edging',
+                title: '雾镜试穿细带蕾丝·隔衣夹腿刚停五分钟',
+                probability: 18,
+                triggers: ['敲门', '穿衣镜', '浴室', '喘息', '耳垂'],
+                tease: `开门时她眼尾还带着没退尽的湿红水汽、宽松开衫扣错了一颗，其实五分钟前刚躲在起雾镜前夹腿寸止`,
+                ruleText: `<彩蛋_${charName}_独处寸止撞破>\n【身心分算与防秒投降】仅在独处空间被突然找上门时生效。${charName}五分钟前正偷穿平时不敢见人的雾酒红细带蕾丝内衣隔布夹腿磨到75%快感悬停，被敲门声吓得匆忙套上宽松外衣。此刻腿心仍黏湿发酸、嗓音微哑，心理极度心虚防备，生理却处于高敏寸止期，腰侧或耳后稍被热气擦过就会剧烈轻颤！</彩蛋_${charName}_独处寸止撞破>`,
+            },
+        ],
+    });
+}
+
+function buildMockMultiTurnSimReply(sysPrompt = '', _userPrompt = '') {
     const charMatch = sysPrompt.match(/扮演「([^」]+)」/);
     const cname = charMatch ? charMatch[1] : '林知夏';
-    const defMatch = sysPrompt.match(/心理防线余量为 \*\*(\d+)%\*\*/);
+    const defMatch = sysPrompt.match(/心理防线余量(?:为)?\s*\*\*(\d+)%\*\*/);
     const curDef = defMatch ? Number(defMatch[1]) : 100;
+    const isMirror = sysPrompt.includes('起雾穿衣镜');
+    const isThinWall = sysPrompt.includes('薄墙隔音极差');
+    const initGarmentMatch = sysPrompt.match(/当前衣袜穿戴\/牵绊实况：\*\*([^*]+)\*\*/);
+    const curGarment = initGarmentMatch ? initGarmentMatch[1].trim() : '黑色密织过膝棉袜 × 宽松针织衫';
 
     if (curDef > 75) {
-        const prose = `台灯暖光落在桌沿。${cname}被你这记近距离试探弄得肩膀猛地一缩，原本搭在膝头的手指一把攥紧了针织衫衣摆，呼吸在嗓子眼乱了半拍。\n\n薄红几乎是肉眼可见地从耳垂漫进领口。她明明还想端着平时的规矩架子往后退半寸，可被你热气扫过的那小片皮肤烫得发麻，包裹在棉袜里的小腿也不争气地绷紧了，偏过发红的眼尾低声嘴硬：\n「……离、离这么近干什么……画稿还没收好呢，你先坐过去一点……」`;
+        const sceneLine = isMirror
+            ? '蒙着半层白雾的穿衣镜就在半步外，映出她慌乱泛红的眼尾。'
+            : isThinWall
+                ? '走廊外隐约传来邻居关门的闷响，吓得她呼吸瞬间屏住。'
+                : '室内只剩屏幕幽暗微光落在桌沿，把布料摩擦声衬得格外清晰。';
+        const prose = `${sceneLine}${cname}被你这记近距离试探弄得肩膀猛地一缩，原本搭在膝头的手指一把攥紧了衣摆，呼吸在嗓子眼乱了半拍。\n\n薄红几乎是肉眼可见地从耳垂漫进领口。她明明还想端着平时的规矩架子往后退半寸，可被你热气扫过的那小片皮肤烫得发麻，裹着${curGarment.slice(0, 12)}的小腿也不争气地绷紧了，偏过发红的眼尾压低声音嘴硬：\n「……离、离这么近干什么……东西还没收拾好呢，你先退开半步……」`;
         const meta = JSON.stringify({
             defense: 72,
             betrayal: 28,
             stage: '第二阶 · 生理拆台',
             echo: '耳根脖颈怕热气与嘴硬攥衣摆的防御本能',
+            garment: '外衣领口微乱·袜口紧绷勒出浅粉印',
+            trace: isMirror ? '耳根滚烫·指尖在雾镜留下一道湿痕' : '耳廓泛红发烫·掌心沁出薄汗',
             next: [
                 '不退反进，指腹顺着她发烫的耳后轻轻滑到锁骨窝',
-                '低头拆穿她耳朵红透了，顺手按住她乱躲的手腕',
-                '伸手关掉刺眼的顶灯，只留屏幕微光贴近她半步',
+                isMirror ? '从背后扶住她肩膀，逼她看向雾镜里自己泛红的眼尾' : '低头拆穿她耳朵红透了，顺手按住她乱躲的手腕',
+                '指腹贴上她袜口那圈温热浅粉勒痕慢慢摩挲试探',
             ],
         });
         return `${prose}\n<sim_meta>${meta}</sim_meta>`;
     }
 
     if (curDef > 40) {
-        const prose = `顶灯暗下去的瞬间，${cname}像被抽走了最后一层遮羞布，喉咙里漏出一声短促又湿软的抽气。你温热的指腹刚擦过她锁骨下方与袜口边缘那圈浅红压痕，她整条脊背就轻轻颤了一下。\n\n这次她没再真的用力推你，只是手指死死勾住你的袖口，借着昏暗光线把滚烫的半边脸埋近你肩窝，带着发颤的鼻音给自己找借口：\n「……把窗帘也拉紧……外头走廊会有人路过的……手、手不准乱往下滑啊……」`;
+        const prose = `微光里最后一点装出来的镇定被彻底擦出了裂口，${cname}喉咙里漏出一声短促又湿软的抽气。你温热的指腹刚擦过她锁骨下方与半松袜口那圈浅红压痕，她整条脊背就轻轻颤了一下，被褪到小腿肚的长袜卡在膝弯处绷出羞人的弧度。\n\n这次她没再真的用力推你，只是手指死死勾住你的袖口，把滚烫的半边脸埋近你肩窝，带着发颤的鼻音给自己找借口：\n「……${isThinWall ? '小声点……隔壁真会听见的' : '别往镜子那边看'}……手、手不准再往下滑了啊……」`;
         const meta = JSON.stringify({
-            defense: 38,
-            betrayal: 64,
+            defense: 36,
+            betrayal: 65,
             stage: '第三阶 · 半推半就',
-            echo: '求关灯找借口默许越界、勾袖口腿软反应',
+            echo: '半褪长袜牵绊腿弯、勾袖口找借口默许越界',
+            garment: '上衣半敞露内衣边·单侧长袜半褪卡在腿肚',
+            trace: '锁骨浮浅红指印·腿心底裤濡湿微潮一小片',
             next: [
-                '拉严窗帘把她抱上软垫，掌心隔着薄衣拢住滚烫软肉',
-                '握住她绷紧的脚踝，指腹沿着过膝袜口勒痕慢慢往下褪',
-                '贴着她湿热的耳廓低声追问她是不是早就腿软了',
+                '顺势把她抱坐稳，掌心隔着温热薄衬拢住滚烫软肉',
+                '握住她绷紧的脚踝，指腹沿着半褪袜筒蹭过怕痒足弓',
+                '贴着她湿热的耳廓低声追问她是不是早就腿软湿了',
             ],
         });
         return `${prose}\n<sim_meta>${meta}</sim_meta>`;
     }
 
-    const prose = `最后一丝勉强撑着的借口彻底碎在了湿热的喘息里。${cname}被你碰到最要命的死穴软肋，整个人像化成一滩温水似的蜷在你怀里，银边眼镜歪在鼻梁上都顾不上扶，小腿脚趾在半褪的棉袜里死死蜷紧。\n\n她把滚烫的唇瓣贴在自己手背上拼命想憋住声音，可细碎带泣音的湿软鼻哼还是止不住从指缝溢出来，腿根早已濡湿成黏热一片：\n「唔……别、别再问了……坏蛋……灯不准开，一下都不准开……」`;
+    const prose = `最后一丝勉强撑着的借口彻底碎在了湿热的喘息里。${cname}被你碰到最要命的死穴软肋，整个人像化成一滩温水似的蜷在你怀里，半褪到脚踝的袜圈还松松挂在弓起的脚背上限制着双腿分幅，十颗圆润脚趾死死蜷紧。\n\n她把滚烫的唇瓣贴在自己手背上拼命想憋住声音，可细碎带泣音的湿软鼻哼还是止不住从指缝溢出来，腿根早已濡湿成黏热牵丝的一片：\n「唔……别、别再问了……坏蛋……灯不准开，一下都不准开……」`;
     const meta = JSON.stringify({
-        defense: 12,
-        betrayal: 91,
+        defense: 11,
+        betrayal: 92,
         stage: '第四阶 · 防线溃堤',
-        echo: '死穴全面失守、咬手背憋哭腔与怕开灯羞耻反扑',
+        echo: '半褪袜圈挂踝牵绊、咬手背憋哭腔与怕开灯羞耻反扑',
+        garment: '内衣搭扣松脱半挂·长袜堆叠脚踝牵绊双足',
+        trace: '手背留浅白咬痕·腿根与底裤黏热湿透未干',
         next: [
-            '替她摘下起雾的眼镜，把她湿透发抖的身子拢紧安抚',
+            '把她湿透发抖的身子拢紧安抚，替她拭去眼尾湿意',
             '故意逗她刚才嘴硬说不敏感的人是谁，看她羞愤埋脸',
             '指尖停在最敏感处慢磨，听她咬着唇小声求饶',
         ],
@@ -751,11 +797,11 @@ globalThis.__NSFW_LORE_MOCK_STREAM__ = async ({ messages, signal, onChunk }) => 
         try {
             const digest = JSON.parse(usr);
             items = digest.map(d => {
-                const isWorld = /宵禁|行规|门禁|租约|地理|体系|状态栏|变量|破防一阶|破防二阶|破防三阶|现实感限制器/.test(d.title) || /<status>/.test(d.excerpt);
+                const isWorld = /宵禁|行规|门禁|租约|地理|体系|状态栏|变量|破防一阶|破防二阶|破防三阶|现实感限制器|盲盒|彩蛋|护栏/.test(d.title) || /<status>|{{pick::/.test(d.excerpt);
                 return {
                     uid: d.uid,
                     type: isWorld ? 'world' : 'character',
-                    tag: isWorld ? (/状态栏|限制器/.test(d.title) ? '系统/导演' : '世界观') : '人物',
+                    tag: isWorld ? (/状态栏|限制器|盲盒|彩蛋|护栏/.test(d.title) ? '系统/盲盒' : '世界观') : '人物',
                 };
             });
         } catch {
@@ -765,6 +811,9 @@ globalThis.__NSFW_LORE_MOCK_STREAM__ = async ({ messages, signal, onChunk }) => 
     } else if (sys.includes('灵魂X光机')) {
         const cMatch = usr.match(/角色名：([^\n]+)/);
         fullText = buildMockSoulXrayJson(cMatch ? cMatch[1].trim() : '林知夏');
+    } else if (sys.includes('概率暗癖彩蛋设计师')) {
+        const cMatch = usr.match(/角色：([^\n]+)/);
+        fullText = buildMockEasterEggsJson(cMatch ? cMatch[1].trim() : '林知夏');
     } else if (sys.includes('破防追击') || sys.includes('近距离对手戏测试')) {
         fullText = buildMockMultiTurnSimReply(sys, usr);
     } else {

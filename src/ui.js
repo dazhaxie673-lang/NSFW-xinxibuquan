@@ -1,9 +1,9 @@
 /**
- * 私密自述补全 · 移动端优先反套路工作台 (v3.0.0)
- * - 六大不可靠自白叙事透镜（含 ~~嘴硬划掉真话~~）+ 四套直白器官语域锁 + 17 款精选文风（含专属古风区与 AIRP 预设导入）；
- * - 正反双面交互式 SVG 人体敏感热区图 + 「🔥致命死穴 / ⚡嘴硬破绽 / 🔒羞耻禁区」敏感度梯度；
- * - 四阶「防线失守与破防因果链」+「分层破防递进绿灯组 (stage_gated)」+ `@D0` 防速通现实感限制器；
- * - AI 灵魂X光暗癖推演器 + 实况聊天记忆萃取 + 同书角色暗中对比 + 全书触发隐患体检一键修复 + 多轮破防追击沙盒与破绽反哺。
+ * 私密自述补全 · 移动端优先反套路工作台 (v3.1.0)
+ * - 六大不可靠自白叙事透镜（含 ~~嘴硬划掉真话~~）+ 意愿表里四态 + 四套直白器官语域锁 + 17 款精选文风；
+ * - 🎰 今日贴身衣橱/鞋袜叠穿/香氛微时态四槽拉霸盲盒 + 酒馆 `{{pick::...}}` 动态抽签条目与 🥚 低概率突发窘境小彩蛋；
+ * - 🧬 `NSFW_v7-GVU` 兼容九部位活人体测建档卡（自我探索与双人实战解绑 + 首楼 `<GlobalUpdateVariable_nsfw_body>` 补丁一键复制）；
+ * - 正反双面 SVG 人体敏感热区图 + 四阶破防因果链 + 分层破防递进绿灯组 + 实景物理与衣袜/留痕总账多轮破防试戏沙盒。
  */
 
 import {
@@ -44,6 +44,7 @@ import {
 import { getNameLengthTier, renderOpenUiDossierHtml, renderSafeMarkdown } from './openui-renderer.js';
 import {
     DEFAULT_SYSTEM_PROMPT,
+    SIM_SCENE_PRESETS,
     buildComposedPrompt,
     buildDirectorRefineMessages,
     buildExtractSimTellMessages,
@@ -81,6 +82,24 @@ import {
     nextSensitivityTier,
     parseSoulXrayOutput,
 } from './narrative-lenses.js';
+import {
+    WILLPOWER_SURFACE_INNER_STATES,
+    WILLPOWER_STATE_INDEX,
+    buildEasterEggRollMessages,
+    buildPickMacroWorldBookEntryText,
+    buildTactileMicroPhysicsGuardrailText,
+    detectWardrobeEra,
+    generateLocalEasterEggs,
+    parseEasterEggOutput,
+    renderWardrobeGachaHtml,
+    rollDailyWardrobeGacha,
+} from './wardrobe-gacha.js';
+import {
+    buildGvuCompanionWorldBookData,
+    buildGvuTurnOnePatchBlock,
+    renderGvuDossierCardHtml,
+    synthesizeGvuBodyProfile,
+} from './gvu-dossier.js';
 import { renderSensualBodyMapHtml } from './body-map.js';
 import {
     auditWorldBookMechanics,
@@ -104,6 +123,8 @@ import {
     saveWorldBook,
     smartWriteEntry,
     upsertCompanionIntimateEntry,
+    upsertPlayfulAddonEntry,
+    upsertProbabilityEasterEggEntries,
     upsertStageGatedEntries,
 } from './worldbook.js';
 import {
@@ -152,6 +173,12 @@ const state = {
     xrayBusy: false,
     xrayHypotheses: [],
     xrayAppliedIdx: -1,
+    /** v3.1 贴身衣橱盲盒、概率暗癖小彩蛋与 GVU 九部位体测状态 */
+    wardrobeRoll: null,
+    gachaLocks: {},
+    easterEggs: [],
+    eggBusy: false,
+    gvuProfile: null,
     entryUid: null,
     entryContent: '',
     entryBaseText: '',
@@ -169,7 +196,10 @@ const state = {
     backups: [],
     activeTab: 'cards',
     mobileView: 'setup',
-    /** v3.0 多轮递进破防试戏沙盒状态 */
+    /** v3.1 多轮递进破防试戏沙盒（含实景物理与衣袜/留痕总账） */
+    simScene: 'dim_lamp',
+    simGarment: '日常穿戴完整',
+    simTrace: '干爽无留痕',
     simInput: SIM_ACTIONS[0],
     simOutput: '',
     simHistory: [],
@@ -261,6 +291,10 @@ function sanitizeLoadedConfig(raw) {
     if (!ORGAN_REGISTER_INDEX.has(cfg.organRegister)) {
         cfg.organRegister = 'natural_colloquial';
     }
+    if (!WILLPOWER_STATE_INDEX.has(cfg.willpowerState)) {
+        cfg.willpowerState = 'heart_near_shy';
+    }
+    cfg.useWardrobeGachaInGen = Boolean(cfg.useWardrobeGachaInGen);
     cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
         ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
         : [];
@@ -837,7 +871,7 @@ function buildSetupStepsHtml(scope) {
 
     ${buildProseStyleCardHtml()}
 
-    <!-- 第三步：本次倾向与 ⚡ AI 灵魂X光暗癖推演 -->
+    <!-- 第三步：本次倾向、⚡ AI 灵魂X光推演、🎭 意愿表里四态 & 🎰 今日贴身盲盒 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">3</span>
@@ -854,7 +888,42 @@ function buildSetupStepsHtml(scope) {
             placeholder="写下这次想看的个人特点、反差或性癖（也可点右上角「⚡ 灵魂X光推演」一键生成 3 组反直觉暗癖方案）"
         ></textarea>
         <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
+
+        <!-- v3.1 意愿表里四态（对齐 NSFW_v7-GVU 表里张力矩阵） -->
+        <div class="nsfw-will-block">
+            <span class="nsfw-sensory-label">🎭 意愿表里张力（心口错位度）：</span>
+            <div class="nsfw-will-wrap" role="group" aria-label="意愿表里四态">
+                ${WILLPOWER_SURFACE_INNER_STATES.map(w => `
+                <button
+                    type="button"
+                    class="nsfw-will-pill"
+                    data-willpower-select="${escapeAttr(w.id)}"
+                    aria-pressed="${w.id === 'heart_near_shy'}"
+                    title="${escapeAttr(w.desc)}"
+                >${escapeHtml(w.label)}</button>`).join('')}
+            </div>
+            <div class="nsfw-help-note" data-role="willpower-desc">
+                外在被动克制、嘴硬守距甚至故意拿公事岔开，内心其实早系在对方身上、暗自留着靠近的台阶
+            </div>
+        </div>
+
         ${buildSensoryTagsHtml()}
+
+        <!-- v3.1 今日贴身衣橱 · 鞋袜叠穿 · 香氛盲盒速览条 -->
+        <div class="nsfw-mini-gacha-bar">
+            <div class="nsfw-mini-gacha-top">
+                <span class="nsfw-sensory-label">🎰 今日贴身盲盒：</span>
+                <div class="nsfw-head-actions">
+                    <button type="button" class="nsfw-chip-btn" data-action="roll-wardrobe-gacha" title="重摇一套今日内衣/鞋袜叠穿/香水与0~3分钟微时态">🎲 摇一签</button>
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="open-gacha-tab" title="打开四槽加锁拉霸机、概率暗癖小彩蛋与 GVU 九部位体测建档工坊">盲盒/体测工坊 ›</button>
+                </div>
+            </div>
+            <div class="nsfw-mini-gacha-summary" data-role="mini-gacha-summary">正在装填今日衣袜与香氛签…</div>
+            <label class="nsfw-check-line">
+                <input type="checkbox" data-bind="useWardrobeGachaInGen" />
+                <span>把当前摇出的贴身内衣、鞋袜叠穿与香氛微时态揉进本次自述</span>
+            </label>
+        </div>
     </section>
 
     <!-- 第四步：细腻身体部位 · 正反双面交互式人体热区图 · 死穴梯度 · 四阶破防因果链 -->
@@ -1015,6 +1084,7 @@ function buildMoreMenuHtml() {
             <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
             <button type="button" class="nsfw-menu-item" data-action="save-stage-gated-now">存为分层破防递进绿灯组（防秒发情）</button>
             <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-gvu-companion-json">导出 GVU+盲盒+彩蛋扩展书 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="export-mvu-ejs-json">导出 MVU+EJS 动态破防世界书 (.json)</button>
             <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色卡内嵌书+正则包 (.json)</button>
@@ -1029,16 +1099,20 @@ function buildResultStageHtml(scope) {
     const simChips = SIM_ACTIONS.map(act => `
         <button type="button" class="nsfw-sim-chip" data-action="pick-sim-preset" data-sim-text="${escapeAttr(act)}">${escapeHtml(act)}</button>
     `).join('');
+    const sceneChips = SIM_SCENE_PRESETS.map(sc => `
+        <button type="button" class="nsfw-scene-pill ${sc.id === 'dim_lamp' ? 'is-active' : ''}" data-sim-scene="${escapeAttr(sc.id)}" aria-pressed="${sc.id === 'dim_lamp'}">${escapeHtml(sc.label)}</button>
+    `).join('');
     const isStudio = scope === 'studio';
 
     return `
     <div class="nsfw-result-shell" data-result-scope="${scope}">
         <div class="nsfw-view-bar">
-            <div class="nsfw-seg-tabs" role="tablist" aria-label="文稿视图切换">
-                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">分卡阅读</button>
+            <div class="nsfw-seg-tabs" role="tablist" aria-label="文稿与盲盒工坊切换">
+                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">自述分卡</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="gacha" aria-selected="false">盲盒体测</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">破防试戏</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">MD 全文</button>
                 <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diff" aria-selected="false">原文对比</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">破防试戏</button>
             </div>
             <select class="nsfw-mini-select" data-role="version-select" aria-label="历史版本切换" hidden></select>
         </div>
@@ -1047,6 +1121,10 @@ function buildResultStageHtml(scope) {
             <div class="nsfw-stage-panels ${isStudio ? 'nsfw-fade-scroller' : ''}" ${isStudio ? 'data-fade-scroller="studio-main"' : ''}>
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="cards">
                     <div class="nsfw-cards-viewport" data-role="cards-canvas"></div>
+                </div>
+
+                <div role="tabpanel" class="nsfw-tabpanel" data-panel="gacha" hidden>
+                    <div class="nsfw-gacha-viewport" data-role="gacha-canvas"></div>
                 </div>
 
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="markdown" hidden>
@@ -1065,7 +1143,12 @@ function buildResultStageHtml(scope) {
 
                 <div role="tabpanel" class="nsfw-tabpanel" data-panel="sim" hidden>
                     <div class="nsfw-sim-box">
-                        <!-- v3.0 破防追击实时双仪表盘 -->
+                        <!-- v3.1 实景光影/声学物理预设栏 -->
+                        <div class="nsfw-sim-scene-bar" role="group" aria-label="试戏实景物理环境">
+                            ${sceneChips}
+                        </div>
+
+                        <!-- v3.1 破防追击双仪表盘 + 跨楼层衣袜牵绊/体表留痕总账 -->
                         <div class="nsfw-sim-meters" data-role="sim-meters">
                             <div class="nsfw-sim-meter-head">
                                 <span class="nsfw-sim-stage-tag" data-role="sim-stage-tag">第一阶 · 人前伪装壳</span>
@@ -1090,10 +1173,14 @@ function buildResultStageHtml(scope) {
                                     <div class="nsfw-meter-track"><div class="nsfw-meter-fill is-betrayal" data-role="sim-betrayal-bar" style="width:0%"></div></div>
                                 </div>
                             </div>
+                            <div class="nsfw-sim-ledger">
+                                <span class="nsfw-ledger-pill">👗 衣袜牵绊：<strong data-role="sim-garment-val">日常穿戴完整</strong></span>
+                                <span class="nsfw-ledger-pill">💋 体表留痕：<strong data-role="sim-trace-val">干爽无留痕</strong></span>
+                            </div>
                         </div>
 
                         <div class="nsfw-sim-output nsfw-sim-thread" data-role="sim-output">
-                            <span class="oui-muted">选一句下方的试探起手式（或自己输入动作），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>
+                            <span class="oui-muted">选一句下方的试探起手式（或从「盲盒体测」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>
                         </div>
 
                         <div class="nsfw-sim-presets" data-role="sim-pursuit-chips">${simChips}</div>
@@ -1545,10 +1632,82 @@ function renderBodyPartPills() {
     }
 }
 
+function renderWillpowerAndMiniGacha() {
+    const wid = WILLPOWER_STATE_INDEX.has(state.config.willpowerState)
+        ? state.config.willpowerState
+        : 'heart_near_shy';
+    const willMeta = WILLPOWER_STATE_INDEX.get(wid) || WILLPOWER_SURFACE_INNER_STATES[0];
+
+    for (const pill of $$('[data-willpower-select]')) {
+        const active = pill.dataset.willpowerSelect === wid;
+        pill.classList.toggle('is-active', active);
+        pill.setAttribute('aria-pressed', String(active));
+    }
+    for (const desc of $$('[data-role="willpower-desc"]')) {
+        desc.textContent = willMeta.desc;
+    }
+
+    const roll = state.wardrobeRoll;
+    const summaryText = roll?.lingerie
+        ? `👙 ${roll.lingerie.tag} · 🧦 ${roll.hosiery.tag} · 🌸 ${roll.scent.tag.split('+')[0].trim()}`
+        : '尚未抽签（点击「🎲 摇一签」抽取今日贴身衣袜与香氛盲盒）';
+    for (const sumEl of $$('[data-role="mini-gacha-summary"]')) {
+        sumEl.textContent = summaryText;
+    }
+    for (const chk of $$('[data-bind="useWardrobeGachaInGen"]')) {
+        chk.checked = Boolean(state.config.useWardrobeGachaInGen);
+    }
+}
+
+function renderGachaAndGvuTab({ force = false } = {}) {
+    const activeEl = document.activeElement;
+    if (!force && activeEl && activeEl.matches('input, textarea, select') && activeEl.closest('[data-role="gacha-canvas"]')) {
+        return;
+    }
+    const era = detectWardrobeEra(state.entryBaseText || state.entryContent, state.entryLabel);
+    if (!state.wardrobeRoll) {
+        state.wardrobeRoll = rollDailyWardrobeGacha({ era });
+    }
+    const sub = currentSubject();
+    if (!state.easterEggs || state.easterEggs.length === 0) {
+        state.easterEggs = generateLocalEasterEggs(sub.name || '她', era);
+    }
+    if (!state.gvuProfile) {
+        state.gvuProfile = synthesizeGvuBodyProfile({
+            subjectName: sub.name || '角色',
+            entryBaseText: state.entryBaseText,
+            resultMarkdown: state.result,
+            wardrobeRoll: state.wardrobeRoll,
+            willpowerStateId: state.config.willpowerState,
+            hasExplicitPartner: sub.hasExplicitPartner,
+        });
+    }
+
+    const gachaHtml = renderWardrobeGachaHtml({
+        roll: state.wardrobeRoll,
+        locks: state.gachaLocks,
+        eggs: state.easterEggs,
+        eggBusy: state.eggBusy,
+        useInGeneration: Boolean(state.config.useWardrobeGachaInGen),
+    });
+    const gvuHtml = renderGvuDossierCardHtml(state.gvuProfile);
+    const fullHtml = `${gachaHtml}<div class="nsfw-divider"></div>${gvuHtml}`;
+
+    for (const box of $$('[data-role="gacha-canvas"]')) {
+        box.innerHTML = fullHtml;
+    }
+}
+
 function renderSandboxArena() {
     const hasTurns = state.simHistory.length > 0;
     const def = Math.max(0, Math.min(100, Number(state.simDefense) || 0));
     const bet = Math.max(0, Math.min(100, Number(state.simBetrayal) || 0));
+
+    for (const scBtn of $$('[data-sim-scene]')) {
+        const active = scBtn.dataset.simScene === state.simScene;
+        scBtn.classList.toggle('is-active', active);
+        scBtn.setAttribute('aria-pressed', String(active));
+    }
 
     for (const tag of $$('[data-role="sim-stage-tag"]')) {
         tag.textContent = state.simStage || '第一阶 · 人前伪装壳';
@@ -1565,9 +1724,15 @@ function renderSandboxArena() {
     for (const bar of $$('[data-role="sim-betrayal-bar"]')) {
         bar.style.width = `${bet}%`;
     }
+    for (const gEl of $$('[data-role="sim-garment-val"]')) {
+        gEl.textContent = state.simGarment || state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
+    }
+    for (const tEl of $$('[data-role="sim-trace-val"]')) {
+        tEl.textContent = state.simTrace || '干爽无留痕';
+    }
 
     for (const exBtn of $$('[data-role="extract-sim-btn"]')) {
-        exBtn.hidden = !hasTurns;
+        exBtn.hidden = !hasTurns || !state.result.trim();
         exBtn.disabled = state.simBusy || state.simExtractBusy || state.busy;
         exBtn.textContent = state.simExtractBusy ? '✨ 正在淬炼入稿…' : '✨ 淬炼新破绽入稿';
     }
@@ -1589,7 +1754,7 @@ function renderSandboxArena() {
 
     for (const simBox of $$('[data-role="sim-output"]')) {
         if (!hasTurns && !state.simOutput.trim()) {
-            simBox.innerHTML = '<span class="oui-muted">选一句下方的试探起手式（或自己输入动作），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>';
+            simBox.innerHTML = '<span class="oui-muted">选一句下方的试探起手式（或从「盲盒体测」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>';
             continue;
         }
         const turnsHtml = state.simHistory.map((turn, idx) => `
@@ -1601,6 +1766,7 @@ function renderSandboxArena() {
                 <div class="nsfw-sim-char-reply">${renderSafeMarkdown(turn.prose)}</div>
                 <div class="nsfw-sim-turn-foot">
                     <span>🛡️ 防线 ${turn.defense}% · 🔥 失守 ${turn.betrayal}%</span>
+                    ${turn.garment ? `<span class="nsfw-sim-echo">👗 ${escapeHtml(turn.garment)}</span>` : ''}
                     ${turn.echo ? `<span class="nsfw-sim-echo">呼应：${escapeHtml(turn.echo)}</span>` : ''}
                 </div>
             </div>
@@ -1641,6 +1807,9 @@ function syncFormControls() {
     }
     for (const el of $$('[data-bind="includeCollapseChain"]')) {
         el.checked = cfg.includeCollapseChain !== false;
+    }
+    for (const el of $$('[data-bind="useWardrobeGachaInGen"]')) {
+        el.checked = Boolean(cfg.useWardrobeGachaInGen);
     }
     for (const el of $$('[data-bind="writeMode"]')) {
         el.value = cfg.writeMode || 'smart_entry';
@@ -1703,6 +1872,7 @@ function syncFormControls() {
     syncAdaptiveSelectDisplays();
     renderProseStyleControls();
     renderLensAndRegisterControls();
+    renderWillpowerAndMiniGacha();
     renderContextLinkControls();
     renderXrayTray();
     renderSensoryTagPills();
@@ -1730,6 +1900,7 @@ function renderSubjectAndButtons() {
     const subject = currentSubject();
     const isRewrite = subject.effectiveAction === 'rewrite';
     const hasResult = state.result.trim() !== '';
+    const isPlayfulTabOpen = state.activeTab === 'gacha' || state.activeTab === 'sim';
 
     const studioTitle = hasEntry ? `${subject.name} · 私密自述` : '私密自述工作台';
     const titleTier = getNameLengthTier(studioTitle);
@@ -1803,9 +1974,12 @@ function renderSubjectAndButtons() {
     for (const dockRow of $$('[data-role="inline-write-dock"]')) {
         dockRow.hidden = !hasResult;
     }
+    for (const refBar of $$('[data-role="refine-bar"]')) {
+        refBar.hidden = !hasResult || isPlayfulTabOpen;
+    }
 
     for (const wrap of $$('[data-role="inline-result-wrap"]')) {
-        wrap.hidden = !state.busy && !hasResult;
+        wrap.hidden = !state.busy && !hasResult && !isPlayfulTabOpen;
     }
 
     const studio = document.getElementById(STUDIO_ID);
@@ -1816,7 +1990,7 @@ function renderSubjectAndButtons() {
         backBtn.hidden = state.mobileView !== 'result';
     }
     for (const goResBtn of $$('[data-role="mobile-to-result-btn"]')) {
-        goResBtn.hidden = state.mobileView === 'result' || (!hasResult && !state.busy);
+        goResBtn.hidden = state.mobileView === 'result' || (!hasResult && !state.busy && !isPlayfulTabOpen);
     }
 
     for (const rBtn of $$('[data-role="restore-btn"]')) {
@@ -1848,6 +2022,9 @@ function refreshComposedPrompt({ force = false } = {}) {
         sensoryTags: state.config.sensoryTags || [],
         narrativeLens: state.config.narrativeLens || 'candid_monologue',
         organRegister: state.config.organRegister || 'natural_colloquial',
+        willpowerState: state.config.willpowerState || 'heart_near_shy',
+        useWardrobeGachaInGen: Boolean(state.config.useWardrobeGachaInGen),
+        wardrobeRoll: state.wardrobeRoll,
         zoneRatings: state.config.zoneRatings || {},
         includeCollapseChain: state.config.includeCollapseChain !== false,
         useChatMemory: Boolean(state.config.useChatMemory),
@@ -1977,6 +2154,8 @@ function renderAllViews() {
         box.innerHTML = diffHtml;
     }
 
+    renderGachaAndGvuTab();
+    renderWillpowerAndMiniGacha();
     renderSandboxArena();
     renderVersionSelect();
     renderProseStyleControls();
@@ -1993,10 +2172,14 @@ function switchTab(tabId) {
         const active = tab.dataset.tabTarget === tabId;
         tab.classList.toggle('is-active', active);
         tab.setAttribute('aria-selected', String(active));
+        if (active) {
+            tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        }
     }
     for (const panel of $$('.nsfw-tabpanel[data-panel]')) {
         panel.hidden = panel.dataset.panel !== tabId;
     }
+    renderSubjectAndButtons();
     scheduleFadeRefresh();
 }
 
@@ -2098,11 +2281,26 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
                 state.openuiCode = '';
                 state.ast = null;
             }
+            const era = detectWardrobeEra(state.entryBaseText, state.entryLabel);
+            const sub = currentSubject();
+            state.gachaLocks = {};
+            state.wardrobeRoll = rollDailyWardrobeGacha({ era });
+            state.easterEggs = generateLocalEasterEggs(sub.name || entry.label, era);
+            state.gvuProfile = synthesizeGvuBodyProfile({
+                subjectName: sub.name || entry.label,
+                entryBaseText: state.entryBaseText,
+                resultMarkdown: state.result,
+                wardrobeRoll: state.wardrobeRoll,
+                willpowerStateId: state.config.willpowerState,
+                hasExplicitPartner: sub.hasExplicitPartner,
+            });
             state.simOutput = '';
             state.simHistory = [];
             state.simDefense = 100;
             state.simBetrayal = 0;
             state.simStage = '第一阶 · 人前伪装壳';
+            state.simGarment = state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
+            state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
         }
     } else {
@@ -2118,11 +2316,17 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.result = '';
             state.openuiCode = '';
             state.ast = null;
+            state.wardrobeRoll = rollDailyWardrobeGacha({ era: 'modern' });
+            state.gachaLocks = {};
+            state.easterEggs = generateLocalEasterEggs('她', 'modern');
+            state.gvuProfile = synthesizeGvuBodyProfile();
             state.simOutput = '';
             state.simHistory = [];
             state.simDefense = 100;
             state.simBetrayal = 0;
             state.simStage = '第一阶 · 人前伪装壳';
+            state.simGarment = '日常穿戴完整';
+            state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
         }
     }
@@ -2131,6 +2335,7 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
     refreshComposedPrompt({ force: true });
     syncFormControls();
     renderAllViews();
+    renderGachaAndGvuTab({ force: true });
 }
 
 /**
@@ -2402,6 +2607,15 @@ async function generateForCurrentSelectedEntry({ signal, stepPrefix = '' } = {})
         });
         state.activeVersionId = state.versions[state.versions.length - 1]?.id || '';
     }
+
+    state.gvuProfile = synthesizeGvuBodyProfile({
+        subjectName: subject.name,
+        entryBaseText: state.entryBaseText,
+        resultMarkdown: state.result,
+        wardrobeRoll: state.wardrobeRoll,
+        willpowerStateId: state.config.willpowerState,
+        hasExplicitPartner: subject.hasExplicitPartner,
+    });
 
     return { subject, isRewrite };
 }
@@ -2935,15 +3149,15 @@ function applyXrayHypothesis(idx) {
     toast('success', `已套用「${hyp.angle}」方案（透镜与死穴梯度已同步配齐）`);
 }
 
-/** v3.0 多轮递进式「破防追击」对手戏沙盒 */
+/** v3.1 多轮递进式「破防追击」对手戏沙盒（含实景物理与衣袜/留痕总账，支持未生成正文前直接带盲盒穿搭试戏） */
 async function onRunSandboxSim(actionText) {
     const userAction = String(actionText ?? '').trim();
     if (!userAction) {
         toast('info', '请先写一句试探或追击动作');
         return;
     }
-    if (!state.result.trim()) {
-        toast('warning', '请先生成角色私密自述，再来试戏');
+    if (!state.result.trim() && !state.entryBaseText.trim() && state.entryUid === null) {
+        toast('warning', '请先选定一个角色条目再来试戏');
         return;
     }
     if (state.busy || state.simBusy || state.simExtractBusy) return;
@@ -2958,6 +3172,8 @@ async function onRunSandboxSim(actionText) {
     const subject = currentSubject();
     const prevDef = state.simDefense;
     const prevBet = state.simBetrayal;
+    const prevGarment = state.simGarment || state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
+    const prevTrace = state.simTrace || '干爽无留痕';
     const messages = buildMultiTurnSimMessages({
         subjectName: subject.name,
         entryBaseText: state.entryBaseText,
@@ -2969,13 +3185,18 @@ async function onRunSandboxSim(actionText) {
         currentBetrayal: prevBet,
         zoneRatings: state.config.zoneRatings || {},
         styleConfig: currentStyleConfig(),
+        simScene: state.simScene || 'dim_lamp',
+        wardrobeRoll: state.wardrobeRoll,
+        willpowerState: state.config.willpowerState || 'heart_near_shy',
+        garmentState: prevGarment,
+        traceState: prevTrace,
     });
 
     state.simBusy = true;
     state.simOutput = '';
     switchTab('sim');
     renderSandboxArena();
-    setStatus(`正在试演第 ${state.simHistory.length + 1} 轮追击反应（防速通递进中）…`, 'busy');
+    setStatus(`正在试演第 ${state.simHistory.length + 1} 轮追击反应（防速通与衣袜留痕连续追踪中）…`, 'busy');
     await acquireWakeLock();
 
     try {
@@ -2990,16 +3211,28 @@ async function onRunSandboxSim(actionText) {
             useHostApi: Boolean(state.config.useHostApi),
             timeoutMs: getTimeoutMs(),
             onChunk: ({ text }) => {
-                const live = parseSimTurnOutput(text, { prevDefense: prevDef, prevBetrayal: prevBet });
+                const live = parseSimTurnOutput(text, {
+                    prevDefense: prevDef,
+                    prevBetrayal: prevBet,
+                    prevGarment,
+                    prevTrace,
+                });
                 state.simOutput = live.prose;
                 renderSandboxArena();
             },
         });
 
-        const parsed = parseSimTurnOutput(out, { prevDefense: prevDef, prevBetrayal: prevBet });
+        const parsed = parseSimTurnOutput(out, {
+            prevDefense: prevDef,
+            prevBetrayal: prevBet,
+            prevGarment,
+            prevTrace,
+        });
         state.simDefense = parsed.defense;
         state.simBetrayal = parsed.betrayal;
         state.simStage = parsed.stage;
+        state.simGarment = parsed.garment;
+        state.simTrace = parsed.trace;
         if (parsed.nextMoves.length > 0) {
             state.simNextMoves = parsed.nextMoves;
             for (const inp of $$('[data-role="sim-input"]')) {
@@ -3014,9 +3247,11 @@ async function onRunSandboxSim(actionText) {
             betrayal: parsed.betrayal,
             stage: parsed.stage,
             echo: parsed.echo,
+            garment: parsed.garment,
+            trace: parsed.trace,
         });
         state.simOutput = '';
-        setStatus(`第 ${state.simHistory.length} 轮试戏完成 · 当前防线 ${parsed.defense}% / 生理失守 ${parsed.betrayal}%`, 'ok');
+        setStatus(`第 ${state.simHistory.length} 轮试戏完成 · 防线 ${parsed.defense}% / 失守 ${parsed.betrayal}% · 衣袜：${parsed.garment}`, 'ok');
     } catch (error) {
         setStatus(`试演失败：${error.message}`, 'error');
     } finally {
@@ -3033,12 +3268,14 @@ function onResetSandboxSim() {
     state.simDefense = 100;
     state.simBetrayal = 0;
     state.simStage = '第一阶 · 人前伪装壳';
+    state.simGarment = state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
+    state.simTrace = '干爽无留痕';
     state.simNextMoves = [];
     for (const inp of $$('[data-role="sim-input"]')) {
         inp.value = SIM_ACTIONS[0];
     }
     renderSandboxArena();
-    setStatus('已重置破防试戏回合与防线仪表盘', 'ok');
+    setStatus('已重置破防试戏回合、防线仪表盘与衣袜留痕账本', 'ok');
 }
 
 /** v3.0 ✨ 将多轮试戏中撞出的鲜活新破绽淬炼成第一人称卡片反哺进她的自述文稿 */
@@ -3375,6 +3612,246 @@ function onExportStRegexJson() {
     toast('success', '已导出酒馆「嘴硬划掉真话」美化正则脚本');
 }
 
+async function copyTextSafe(text) {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {
+        // WebView clipboard fallback
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    return true;
+}
+
+function onOpenGachaTab() {
+    renderGachaAndGvuTab({ force: true });
+    setMobileView('result');
+    switchTab('gacha');
+    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
+    inlineRes?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+}
+
+function onRollWardrobeGacha() {
+    const era = detectWardrobeEra(state.entryBaseText || state.entryContent, state.entryLabel);
+    state.wardrobeRoll = rollDailyWardrobeGacha({
+        era,
+        prevRoll: state.wardrobeRoll,
+        locks: state.gachaLocks,
+    });
+    if (state.gvuProfile && state.wardrobeRoll) {
+        state.gvuProfile.lingerieState = state.wardrobeRoll.lingerie?.tag || state.gvuProfile.lingerieState;
+        state.gvuProfile.hosieryState = state.wardrobeRoll.hosiery?.tag || state.gvuProfile.hosieryState;
+        if (state.wardrobeRoll.scent?.tag) {
+            state.gvuProfile.footScentState = `刚脱鞋袜带${state.wardrobeRoll.scent.tag.split('+')[0].trim()}余韵与鞋窝微暖潮气`;
+        }
+    }
+    if (state.simHistory.length === 0 && state.wardrobeRoll?.hosiery?.tag) {
+        state.simGarment = state.wardrobeRoll.hosiery.tag;
+    }
+    refreshComposedPrompt({ force: false });
+    renderWillpowerAndMiniGacha();
+    renderGachaAndGvuTab({ force: true });
+    renderSandboxArena();
+    setStatus(`🎲 已摇出新盲盒：${state.wardrobeRoll.lingerie.tag} × ${state.wardrobeRoll.hosiery.tag}`, 'ok');
+}
+
+function onSendGachaToSim() {
+    if (!state.wardrobeRoll) {
+        onRollWardrobeGacha();
+    }
+    state.simGarment = state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
+    state.simTrace = state.wardrobeRoll?.microTense?.tag || '刚近身微潮温热';
+    setMobileView('result');
+    switchTab('sim');
+    renderSandboxArena();
+    const inlineRes = $('#nsfw_gen_panel [data-role="inline-result-wrap"]');
+    inlineRes?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    setStatus(`已将盲盒穿搭（${state.simGarment}）带入破防试戏沙盒`, 'ok');
+    toast('success', '已将当前贴身盲盒与微潮时态带入试戏沙盒');
+}
+
+async function onInjectPickGachaEntry() {
+    if (!state.config.worldBook) {
+        toast('warning', '请先选择一本世界书');
+        return;
+    }
+    const subject = currentSubject();
+    const charName = subject.name || state.entryLabel || '角色';
+    const era = detectWardrobeEra(state.entryBaseText || state.entryContent, state.entryLabel);
+    const pickText = buildPickMacroWorldBookEntryText({ characterName: charName, era });
+    try {
+        const res = await upsertPlayfulAddonEntry({
+            worldBook: state.config.worldBook,
+            sourceUid: state.entryUid,
+            comment: `${charName} · 每日贴身衣橱与鞋袜香氛 {{pick}} 盲盒`,
+            content: pickText,
+            secondaryKeys: ['袜', '鞋', '靴', '裙', '内衣', '文胸', '香', '脱', '脚', '腿', '领口', '靠近', '抱'],
+            position: 4,
+            depth: 2,
+            sticky: 4,
+        });
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+        const msg = `已${res.updated ? '更新' : '写入'}《${res.label}》（酒馆每次触发自动 {{pick}} 抽签锁死全天穿搭）`;
+        setStatus(msg, 'ok');
+        toast('success', msg);
+    } catch (error) {
+        setStatus(`写入 {{pick}} 盲盒失败：${error.message}`, 'error');
+        toast('error', error.message);
+    }
+}
+
+async function onInjectMicroPhysicsEntry() {
+    if (!state.config.worldBook) {
+        toast('warning', '请先选择一本世界书');
+        return;
+    }
+    const subject = currentSubject();
+    const charName = subject.name || state.entryLabel || '角色';
+    const text = buildTactileMicroPhysicsGuardrailText(charName);
+    try {
+        const res = await upsertPlayfulAddonEntry({
+            worldBook: state.config.worldBook,
+            sourceUid: state.entryUid,
+            comment: `${charName} · 三时态感官微物理与防透视护栏`,
+            content: text,
+            secondaryKeys: ['脱', '袜', '鞋', '内衣', '底裤', '镜', '汗', '湿', '抱', '吻', '摸'],
+            position: 4,
+            depth: 2,
+            sticky: 3,
+        });
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+        const msg = `已${res.updated ? '更新' : '写入'} @D2《${res.label}》（严防隔靴透视、衣袜凭空消失与体液跨楼重置）`;
+        setStatus(msg, 'ok');
+        toast('success', msg);
+    } catch (error) {
+        setStatus(`写入微物理护栏失败：${error.message}`, 'error');
+        toast('error', error.message);
+    }
+}
+
+async function onRollAiEasterEggs() {
+    if (state.eggBusy || state.busy) return;
+    const subject = currentSubject();
+    const charName = subject.name || state.entryLabel || '她';
+    const era = detectWardrobeEra(state.entryBaseText || state.entryContent, state.entryLabel);
+
+    state.eggBusy = true;
+    renderGachaAndGvuTab({ force: true });
+
+    let apiReady = false;
+    try {
+        validateApiReady();
+        apiReady = true;
+    } catch {
+        apiReady = false;
+    }
+
+    try {
+        if (apiReady) {
+            const messages = buildEasterEggRollMessages({
+                subjectName: charName,
+                entryBaseText: state.entryBaseText,
+                resultMarkdown: state.result,
+                era,
+            });
+            const raw = await chatStream({
+                baseURL: state.config.baseURL,
+                apiKey: state.apiKey,
+                model: state.config.model,
+                messages,
+                temperature: 0.92,
+                maxTokens: 1500,
+                extraHeaders: parseHeaders(state.config.headers),
+                useHostApi: Boolean(state.config.useHostApi),
+                timeoutMs: getTimeoutMs(),
+            });
+            state.easterEggs = parseEasterEggOutput(raw, charName, era);
+        } else {
+            state.easterEggs = generateLocalEasterEggs(charName, era);
+        }
+        setStatus(`已为「${charName}」生成 ${state.easterEggs.length} 枚低概率突发窘境/暗癖小彩蛋`, 'ok');
+    } catch (err) {
+        console.warn('[nsfw-lore-gen] AI 彩蛋推演回退本地库', err);
+        state.easterEggs = generateLocalEasterEggs(charName, era);
+        setStatus(`已为「${charName}」装填 ${state.easterEggs.length} 枚角色感知暗癖小彩蛋`, 'ok');
+    } finally {
+        state.eggBusy = false;
+        renderGachaAndGvuTab({ force: true });
+    }
+}
+
+async function onInjectEasterEggsToWorldBook() {
+    if (!state.config.worldBook) {
+        toast('warning', '请先选择一本世界书');
+        return;
+    }
+    const subject = currentSubject();
+    try {
+        const res = await upsertProbabilityEasterEggEntries({
+            worldBook: state.config.worldBook,
+            sourceUid: state.entryUid,
+            characterName: subject.name || state.entryLabel || '角色',
+            eggs: state.easterEggs,
+        });
+        await loadEntries(state.config.worldBook, { preserveDraft: true, resetScan: false });
+        const msg = `已将 ${res.count} 枚低概率暗癖小彩蛋写入《${state.config.worldBook}》（平时静默，命中关键词按设定概率触发惊喜）`;
+        setStatus(msg, 'ok');
+        toast('success', msg);
+    } catch (error) {
+        setStatus(`写入概率彩蛋失败：${error.message}`, 'error');
+        toast('error', error.message);
+    }
+}
+
+function onResyncGvuProfile() {
+    const sub = currentSubject();
+    state.gvuProfile = synthesizeGvuBodyProfile({
+        subjectName: sub.name || state.entryLabel || '角色',
+        entryBaseText: state.entryBaseText,
+        resultMarkdown: state.result,
+        wardrobeRoll: state.wardrobeRoll,
+        willpowerStateId: state.config.willpowerState,
+        hasExplicitPartner: sub.hasExplicitPartner,
+    });
+    renderGachaAndGvuTab({ force: true });
+    setStatus(`已根据「${sub.name}」最新设定与盲盒重算 GVU 九部位体测档案`, 'ok');
+}
+
+async function onCopyGvuTurnOnePatch() {
+    if (!state.gvuProfile) onResyncGvuProfile();
+    const patchBlock = buildGvuTurnOnePatchBlock(state.gvuProfile);
+    await copyTextSafe(patchBlock);
+    const msg = `已复制「${state.gvuProfile.name}」的 <GlobalUpdateVariable_nsfw_body> 首楼建档块，粘贴到开场白或第1楼末尾即可点亮 NSFW_v7-GVU 状态栏！`;
+    setStatus(msg, 'ok');
+    toast('success', '已复制 GVU 首楼建档 JSONPatch 块');
+}
+
+function onExportGvuCompanionJson() {
+    if (!state.gvuProfile) onResyncGvuProfile();
+    const sub = currentSubject();
+    const charName = sub.name || state.gvuProfile.name || '角色';
+    const era = detectWardrobeEra(state.entryBaseText || state.entryContent, state.entryLabel);
+    const wbData = buildGvuCompanionWorldBookData({
+        profile: state.gvuProfile,
+        pickEntryText: buildPickMacroWorldBookEntryText({ characterName: charName, era }),
+        physicsGuardrailText: buildTactileMicroPhysicsGuardrailText(charName),
+        eggs: state.easterEggs,
+    });
+    const fname = `${charName}_GVU九部位预建档与每日盲盒彩蛋扩展书.json`;
+    downloadJsonBlob(fname, wbData);
+    setStatus(`已导出《${fname}》（含 [GInitVar_nsfw_body] 预建档 + {{pick}} 盲盒 + 三时态护栏 + 概率彩蛋）`, 'ok');
+    toast('success', '已导出 GVU+盲盒+彩蛋扩展世界书');
+}
+
 async function onRestoreBackup() {
     if (!state.config.worldBook || state.entryUid === null) return;
     const backups = await loadEntryBackups({ world: state.config.worldBook, uid: state.entryUid });
@@ -3475,8 +3952,49 @@ function bindAllEvents() {
             return;
         }
 
+        // v3.1 概率小彩蛋开关与概率值调整
+        if (el.dataset?.eggToggle !== undefined && event.type === 'change') {
+            const idx = Number(el.dataset.eggToggle);
+            if (state.easterEggs?.[idx]) {
+                state.easterEggs[idx].enabled = Boolean(el.checked);
+                el.closest('.nsfw-egg-card')?.classList.toggle('is-on', Boolean(el.checked));
+            }
+            return;
+        }
+        if (el.dataset?.eggProb !== undefined) {
+            const idx = Number(el.dataset.eggProb);
+            if (state.easterEggs?.[idx]) {
+                state.easterEggs[idx].probability = Math.max(5, Math.min(100, Math.round(Number(el.value) || 20)));
+            }
+            return;
+        }
+
+        // v3.1 GVU 九部位活人体测建档卡字段内联编辑
+        if (el.dataset?.gvuField) {
+            if (!state.gvuProfile) onResyncGvuProfile();
+            const key = el.dataset.gvuField;
+            if (el.type === 'checkbox') {
+                state.gvuProfile[key] = Boolean(el.checked);
+            } else if (el.type === 'number') {
+                state.gvuProfile[key] = Number(el.value) || 0;
+            } else {
+                state.gvuProfile[key] = el.value;
+            }
+            return;
+        }
+
         const bind = el.dataset?.bind;
         if (!bind) return;
+
+        if (bind === 'useWardrobeGachaInGen' && event.type === 'change') {
+            state.config.useWardrobeGachaInGen = Boolean(el.checked);
+            for (const peer of $$('[data-bind="useWardrobeGachaInGen"]')) {
+                if (peer !== el) peer.checked = el.checked;
+            }
+            await persistConfig();
+            refreshComposedPrompt({ force: false });
+            return;
+        }
 
         if (bind === 'worldBook' && event.type === 'change') {
             state.config.worldBook = el.value;
@@ -3751,6 +4269,45 @@ function bindAllEvents() {
             return;
         }
 
+        // v3.1 意愿表里四态切换
+        const willBtn = event.target.closest('[data-willpower-select]');
+        if (willBtn) {
+            const wid = willBtn.dataset.willpowerSelect;
+            if (WILLPOWER_STATE_INDEX.has(wid)) {
+                state.config.willpowerState = wid;
+                if (state.gvuProfile) {
+                    state.gvuProfile.willSurfaceInner = WILLPOWER_STATE_INDEX.get(wid)?.label || '心近外敛';
+                }
+                renderWillpowerAndMiniGacha();
+                renderGachaAndGvuTab({ force: true });
+                refreshComposedPrompt({ force: false });
+                void persistConfig();
+            }
+            return;
+        }
+
+        // v3.1 贴身盲盒单槽锁定/解锁
+        const lockBtn = event.target.closest('[data-gacha-lock]');
+        if (lockBtn) {
+            const slotKey = lockBtn.dataset.gachaLock;
+            if (slotKey) {
+                state.gachaLocks = {
+                    ...state.gachaLocks,
+                    [slotKey]: !state.gachaLocks[slotKey],
+                };
+                renderGachaAndGvuTab({ force: true });
+            }
+            return;
+        }
+
+        // v3.1 破防试戏实景物理环境切换
+        const sceneBtn = event.target.closest('[data-sim-scene]');
+        if (sceneBtn) {
+            state.simScene = sceneBtn.dataset.simScene || 'dim_lamp';
+            renderSandboxArena();
+            return;
+        }
+
         // v3.0 灵魂X光暗癖卡片一键套用
         const xrayBtn = event.target.closest('[data-xray-apply]');
         if (xrayBtn) {
@@ -3899,6 +4456,46 @@ function bindAllEvents() {
                 await onRunSoulXray();
                 break;
 
+            case 'open-gacha-tab':
+                onOpenGachaTab();
+                break;
+
+            case 'roll-wardrobe-gacha':
+                onRollWardrobeGacha();
+                break;
+
+            case 'send-gacha-to-sim':
+                onSendGachaToSim();
+                break;
+
+            case 'inject-pick-gacha-entry':
+                await onInjectPickGachaEntry();
+                break;
+
+            case 'inject-micro-physics-entry':
+                await onInjectMicroPhysicsEntry();
+                break;
+
+            case 'roll-ai-easter-eggs':
+                await onRollAiEasterEggs();
+                break;
+
+            case 'inject-easter-eggs-wb':
+                await onInjectEasterEggsToWorldBook();
+                break;
+
+            case 'resync-gvu-profile':
+                onResyncGvuProfile();
+                break;
+
+            case 'copy-gvu-patch':
+                await onCopyGvuTurnOnePatch();
+                break;
+
+            case 'export-gvu-companion-json':
+                onExportGvuCompanionJson();
+                break;
+
             case 'scan-whole-book':
                 await onScanWholeBook();
                 break;
@@ -3932,7 +4529,7 @@ function bindAllEvents() {
                 const dlg = document.getElementById(STUDIO_ID);
                 if (dlg && !dlg.open) {
                     ensureStyles();
-                    state.mobileView = state.result.trim() || state.busy ? 'result' : 'setup';
+                    state.mobileView = state.result.trim() || state.busy || state.activeTab === 'gacha' || state.activeTab === 'sim' ? 'result' : 'setup';
                     renderSubjectAndButtons();
                     dlg.showModal();
                     scheduleFadeRefresh();

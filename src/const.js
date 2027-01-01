@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置 (v3.0.0)。 */
+/** 扩展常量与默认配置 (v3.1.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '3.0.0';
+export const EXT_VERSION = '3.1.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -148,6 +148,10 @@ export const DEFAULT_CONFIG = {
     useChatMemory: false,
     /** v3.0 同书暗中对比参照角色条目 UID（null 表示不启用） */
     contrastUid: null,
+    /** v3.1 意愿表里四态：'heart_near_shy' | 'true_aligned' | 'body_hot_mind_aloof' | 'forbearing_yield' */
+    willpowerState: 'heart_near_shy',
+    /** v3.1 生成自述时是否自动融合当前摇出的贴身衣橱/鞋袜叠穿/香氛微时态盲盒 */
+    useWardrobeGachaInGen: false,
     useHostApi: false,
     linkActiveCard: true,
     /** 'smart_entry' | 'stage_gated' | 'standalone_book' | 'companion' */

@@ -1156,36 +1156,56 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
 }
 
 .nsfw-seg-tabs {
-    display: inline-flex;
+    display: flex;
     background: var(--nsfw-surface);
     border: 1px solid var(--nsfw-border);
     border-radius: 999px;
     padding: 3px;
     gap: 2px;
     max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.nsfw-seg-tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .nsfw-seg-tab {
+    position: relative;
+    flex: none;
     appearance: none;
     border: none;
     background: transparent;
     color: var(--nsfw-muted);
-    font-size: 12.5px;
+    font-size: 12.2px;
     font-weight: 500;
-    padding: 5px 11px;
-    min-height: 29px;
+    padding: 5px 10px;
+    min-height: 30px;
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
     transition: background 0.15s ease, color 0.15s ease;
 }
 
-.nsfw-seg-tab.is-active {
+.nsfw-seg-tab.is-active,
+.nsfw-seg-tab[aria-selected="true"] {
     background: var(--nsfw-bg-elev);
     color: var(--nsfw-ink);
-    font-weight: 600;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+.nsfw-seg-tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    bottom: 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--nsfw-accent);
 }
 
 .nsfw-stage-panels {
@@ -3073,6 +3093,374 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     color: var(--nsfw-ink);
 }
 
+/* ── v3.1 意愿表里四态 · 贴身衣袜香氛盲盒拉霸机 · 概率暗癖彩蛋 · GVU九部位体测卡 · 实景物理总账 ── */
+.nsfw-will-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--nsfw-border);
+    min-width: 0;
+}
+
+.nsfw-will-wrap {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.nsfw-will-pill {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 10px;
+    padding: 6px 5px;
+    min-height: 33px;
+    font-size: 12px;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    word-break: break-word;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nsfw-will-pill:hover {
+    background: var(--nsfw-surface-hover);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-will-pill.is-active {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 600;
+    box-shadow: 0 2px 8px var(--nsfw-accent-glow);
+}
+
+.nsfw-mini-gacha-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--nsfw-accent-soft), var(--nsfw-surface));
+    border: 1px solid var(--nsfw-border-strong);
+    min-width: 0;
+}
+
+.nsfw-mini-gacha-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-mini-gacha-summary {
+    font-size: 12.2px;
+    line-height: 1.48;
+    color: var(--nsfw-ink);
+    word-break: break-word;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--nsfw-bg-elev);
+    border: 1px dashed var(--nsfw-border);
+}
+
+.nsfw-gacha-viewport {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.nsfw-gacha-section,
+.nsfw-egg-section,
+.nsfw-gvu-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--nsfw-bg-elev);
+    border: 1px solid var(--nsfw-border);
+    min-width: 0;
+}
+
+.nsfw-gacha-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.nsfw-gacha-banner-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.nsfw-gacha-banner-titles strong {
+    font-size: 13.8px;
+    color: var(--nsfw-ink);
+    line-height: 1.35;
+}
+
+.nsfw-gacha-banner-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-gacha-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+}
+
+.nsfw-gacha-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 11px;
+    border-radius: 12px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    min-width: 0;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nsfw-gacha-slot.is-locked {
+    border-color: var(--nsfw-gold);
+    box-shadow: 0 0 0 1px var(--nsfw-gold-soft);
+}
+
+.nsfw-gacha-slot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.nsfw-gacha-slot-kicker {
+    font-size: 11.4px;
+    color: var(--nsfw-muted);
+    font-weight: 600;
+}
+
+.nsfw-gacha-slot-tag {
+    font-size: 13.2px;
+    color: var(--nsfw-ink);
+    line-height: 1.38;
+    word-break: break-word;
+}
+
+.nsfw-gacha-slot-detail {
+    margin: 0;
+    font-size: 12.2px;
+    line-height: 1.54;
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+}
+
+.nsfw-gacha-foot-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--nsfw-border);
+}
+
+.nsfw-gacha-inject-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-egg-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.nsfw-egg-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 11px;
+    border-radius: 11px;
+    background: var(--nsfw-surface);
+    border: 1px solid var(--nsfw-border);
+    opacity: 0.72;
+    min-width: 0;
+    transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.nsfw-egg-card.is-on {
+    opacity: 1;
+    border-color: var(--nsfw-border-strong);
+}
+
+.nsfw-egg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.nsfw-egg-title-check {
+    flex: 1 1 160px;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.nsfw-egg-prob-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.8px;
+    color: var(--nsfw-muted);
+    flex-shrink: 0;
+}
+
+.nsfw-egg-prob-input {
+    width: 52px;
+    min-height: 28px;
+    padding: 2px 5px;
+    border-radius: 7px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    color: var(--nsfw-ink);
+    font-size: 12.5px;
+    text-align: center;
+}
+
+.nsfw-egg-tease {
+    margin: 0;
+    font-size: 12.3px;
+    line-height: 1.52;
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+}
+
+.nsfw-egg-keys {
+    font-size: 11.2px;
+    color: var(--nsfw-muted);
+    word-break: break-word;
+}
+
+.nsfw-gvu-matrix {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    min-width: 0;
+}
+
+.nsfw-gvu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.nsfw-gvu-field > span {
+    font-size: 11.6px;
+    color: var(--nsfw-muted);
+}
+
+.nsfw-gvu-wide-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.nsfw-gvu-tags-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 2px;
+}
+
+.nsfw-sim-scene-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    min-width: 0;
+}
+
+.nsfw-sim-scene-bar::-webkit-scrollbar {
+    display: none;
+}
+
+.nsfw-scene-pill {
+    flex: none;
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 999px;
+    padding: 5px 10px;
+    min-height: 30px;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.nsfw-scene-pill.is-active {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 600;
+}
+
+.nsfw-sim-ledger {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--nsfw-border);
+    min-width: 0;
+}
+
+.nsfw-ledger-pill {
+    font-size: 11.4px;
+    line-height: 1.4;
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: var(--nsfw-bg-elev);
+    border: 1px solid var(--nsfw-border);
+    color: var(--nsfw-ink-soft);
+    word-break: break-word;
+    max-width: 100%;
+}
+
+.nsfw-ledger-pill strong {
+    color: var(--nsfw-ink);
+    font-weight: 600;
+}
+
+@media (max-width: 540px) {
+    .nsfw-gacha-grid,
+    .nsfw-gvu-matrix {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 @media (max-width: 420px) {
     .nsfw-studio-header .nsfw-font-select {
         max-width: 96px;
@@ -3083,7 +3471,12 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
         padding: 4px 8px;
         font-size: 11.8px;
     }
-    .nsfw-lens-wrap {
+    .nsfw-seg-tab {
+        padding: 5px 8px;
+        font-size: 11.6px;
+    }
+    .nsfw-lens-wrap,
+    .nsfw-will-wrap {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .nsfw-sim-bars {
@@ -3100,4 +3493,3 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
         animation-duration: 0.01ms !important;
     }
 }
-

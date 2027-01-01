@@ -493,6 +493,118 @@ export async function upsertCompanionIntimateEntry({
 }
 
 /**
+ * v3.1 将「{{pick::...}} 每日贴身衣橱香氛盲盒」或「@D2 三时态感官微物理护栏」一键幂等写入当前世界书
+ */
+export async function upsertPlayfulAddonEntry({
+    worldBook,
+    sourceUid,
+    comment,
+    content,
+    secondaryKeys = [],
+    position = 4,
+    depth = 2,
+    probability = 100,
+    sticky = 3,
+}) {
+    if (!worldBook) throw new Error('请先选择世界书');
+    const { data } = await getWorldBook(worldBook);
+    const entries = data?.entries ?? {};
+    const source = sourceUid !== null && sourceUid !== undefined ? entries[String(sourceUid)] : null;
+    const primaryKeys = source && Array.isArray(source.key) && source.key.filter(Boolean).length > 0
+        ? normalizeTriggerKeyList(source.key)
+        : [String(comment || '角色').split('·')[0].trim()];
+    const cleanSecondary = normalizeTriggerKeyList(secondaryKeys);
+    const targetComment = String(comment || '').trim();
+
+    const existing = Object.values(entries).find(e => e && String(e.comment ?? '').trim() === targetComment);
+    const maxUid = Object.values(entries).reduce((max, item) => Math.max(max, Number(item?.uid) || 0), -1);
+    const uid = existing ? Number(existing.uid) : maxUid + 1;
+    const baseOrder = Number(source?.order ?? 100);
+
+    const built = makeWorldInfoEntry({
+        uid,
+        comment: targetComment,
+        content: String(content ?? '').trim(),
+        keys: primaryKeys,
+        secondaryKeys: cleanSecondary,
+        constant: false,
+        order: baseOrder + 12,
+        position,
+        depth,
+        role: position === 4 ? 0 : null,
+        scanDepth: 2,
+        sticky,
+    });
+    built.probability = Math.max(1, Math.min(100, Number(probability) || 100));
+    built.useProbability = true;
+    entries[String(uid)] = built;
+
+    await saveWorldBook(worldBook, data);
+    return {
+        uid,
+        label: targetComment,
+        updated: Boolean(existing),
+    };
+}
+
+/**
+ * v3.1 将勾选的「🥚 低概率突发窘境/暗癖小彩蛋」作为 `useProbability: true, probability: N%` 绿灯条目批量写入世界书
+ */
+export async function upsertProbabilityEasterEggEntries({
+    worldBook,
+    sourceUid,
+    characterName = '角色',
+    eggs = [],
+}) {
+    if (!worldBook) throw new Error('请先选择世界书');
+    const activeEggs = (Array.isArray(eggs) ? eggs : []).filter(e => e && e.enabled !== false && e.title && e.ruleText);
+    if (activeEggs.length === 0) throw new Error('请至少勾选 1 枚要写入的彩蛋');
+
+    const { data } = await getWorldBook(worldBook);
+    const entries = data?.entries ?? {};
+    const source = sourceUid !== null && sourceUid !== undefined ? entries[String(sourceUid)] : null;
+    const baseName = String(characterName || (source ? entryLabel(source) : '角色')).trim() || '角色';
+    const primaryKeys = source && Array.isArray(source.key) && source.key.filter(Boolean).length > 0
+        ? normalizeTriggerKeyList(source.key)
+        : [baseName];
+
+    let maxUid = Object.values(entries).reduce((max, item) => Math.max(max, Number(item?.uid) || 0), -1);
+    const baseOrder = Number(source?.order ?? 100);
+    let writtenCount = 0;
+
+    for (const [idx, egg] of activeEggs.entries()) {
+        const prob = Math.max(5, Math.min(100, Math.round(Number(egg.probability) || 20)));
+        const prefixMatch = `${baseName} · ${egg.title}`;
+        const fullComment = `【彩蛋·${prob}%概率撞见】${prefixMatch}`;
+        const existing = Object.values(entries).find(
+            e => e && String(e.comment ?? '').includes(prefixMatch),
+        );
+        const uid = existing ? Number(existing.uid) : (++maxUid);
+        const built = makeWorldInfoEntry({
+            uid,
+            comment: fullComment,
+            content: String(egg.ruleText).trim(),
+            keys: primaryKeys,
+            secondaryKeys: normalizeTriggerKeyList(egg.triggers || ['靠近', '坐下', '裙摆', '脱鞋']),
+            constant: false,
+            order: baseOrder + 16 + idx,
+            position: 4,
+            depth: 2,
+            role: 0,
+            scanDepth: 2,
+            sticky: 4,
+        });
+        built.probability = prob;
+        built.useProbability = true;
+        entries[String(uid)] = built;
+        writtenCount += 1;
+    }
+
+    await saveWorldBook(worldBook, data);
+    return { count: writtenCount, characterName: baseName };
+}
+
+/**
  * v3.0 杀手锏落盘方式：「分层破防递进绿灯组 (stage_gated)」
  * - 若是全篇复写模式：把干净的第一人称日常 BioSection 更新回源角色条目（不含露骨私密段，日常聊天零泄底、极省常驻预算！）；
  * - 将四阶破防链与身体部位按亲密深度拆成 3 条 `scanDepth=2` 绿灯子条目：

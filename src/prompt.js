@@ -18,6 +18,11 @@ import {
     buildRelationalAndChatContextPrompt,
     buildSensitivityHierarchyPrompt,
 } from './narrative-lenses.js';
+import {
+    WILLPOWER_STATE_INDEX,
+    WILLPOWER_SURFACE_INNER_STATES,
+    buildWardrobeGachaPromptBlock,
+} from './wardrobe-gacha.js';
 
 const CHAR_BUDGET = 1600;
 const ENTRY_BUDGET = 3200;
@@ -26,14 +31,14 @@ const ENTRY_BUDGET = 3200;
 
 const EXPLICIT_CHAR_PREFIX_RE = /^(?:[\[【(（]\s*)?(?:角色|人物|NPC|女主|男主|配角|同伴|伴侣|攻略对象)\s*[\]】)）:：\-—·]/i;
 
-const SYSTEM_OR_META_TITLE_RE = /(?:状态栏|status|system|prompt|规范|文风|去ai味|指令|变量|mvu|cot|总结|摘要|记忆|目录|说明|必读|初始化|正则|脚本|作者|开场|前言)/i;
+const SYSTEM_OR_META_TITLE_RE = /(?:状态栏|status|system|prompt|规范|文风|去ai味|指令|变量|mvu|gvu|ginitvar|gschema|cot|总结|摘要|记忆|目录|说明|必读|初始化|正则|脚本|作者|开场|前言|盲盒|抽签|彩蛋|护栏|限制器|破防[一二三]阶)/i;
 const PLACE_TITLE_RE = /(?:世界观|大陆|帝国|王国|公国|联邦|城市|王城|主城|城南|城北|小镇|村落|山脉|森林|迷宫|地下城|遗迹|海域|岛屿|地理|地图|版图|区域|地点|街道|建筑|宅邸|寝宫|房间|宿舍|教室)/i;
 const FACTION_OR_RACE_TITLE_RE = /(?:势力|组织|宗门|门派|公会|教会|教廷|学院|军团|舰队编制|家族史|种族|魔族|龙族|精灵族|生态|图鉴|魔物|怪物|异兽)/i;
 const RULE_OR_ITEM_TITLE_RE = /(?:规则|法则|行规|宵禁|律法|历史|年表|纪元|传说|体系|境界|等级|魔法体系|魔术体系|剑术|流派|功法|技能|招式|物品|道具|武器|法宝|装备|药剂|货币|设定集)/i;
 
 const PERSONAL_TRAIT_MARKERS = /(性别|年龄|\d+\s*岁|[一二三四五六七八九十两]+\s*岁|身高|体重|三围|外貌|长相|容貌|发色|瞳色|身材|体型|性格|脾气|口癖|喜好|讨厌|身份|职业|出身|衣着|穿搭|穿着|我叫|我是)/g;
 const PRONOUN_BIO_MARKERS = /(她|他|我)(?:是|叫|今年|自幼|打小|平日|常年|身穿|留着|生得|性情|性格|总是|习惯|喜欢|讨厌)/g;
-const CODE_OR_VAR_MARKERS = /(?:<status>|{{setvar|{{getvar|_.assign|JSON\.stringify|```(?:json|yaml|js|xml)|^\s*\|\s*属性\s*\|)/im;
+const CODE_OR_VAR_MARKERS = /(?:<status>|{{setvar|{{getvar|{{pick::|<GlobalUpdateVariable|_.assign|JSON\.stringify|```(?:json|yaml|js|xml)|^\s*\|\s*属性\s*\|)/im;
 
 /**
  * 深度本地判定单条世界书条目属于「人物角色 (character)」还是「世界观/其他事物 (world)」
@@ -336,12 +341,12 @@ export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为角色本人，亲口写
 5. **所见即所思，严禁客观报账**：真人绝不会站在上帝摄影机视角扫描自己（如果把「我」换成「她」还像第三人称旁白说明书，直接判废稿！）。念头是零碎、带个人偏见、说到尴尬处会自己嘴硬找借口或停顿半截的：
    - **自卑 / 有身材焦虑的人**：绝不夸自己好看，会嫌弃、苦恼或拼命遮掩（嫌个子矮没大人样、嫌胸小寒酸或嫌胸太沉走路晃得显眼、嫌旧痕难看、嫌自己做个春梦都湿太没出息）；
    - **保守 / 清冷 / 嘴硬好强的人**：谈到私密处会别扭、护短、欲言又止，嘴上找借口而诚实的生理破绽（夹紧的腿、湿透的布料）当场拆台；
-   - **自信 / 直球 / 闷骚放浪的人**：大方评价自己的本钱，坦率招认欲望；
+    - **自信 / 直球 / 闷骚放浪的人**：大方评价自己的本钱，坦率招认欲望；
    - **怯懦 / 懵懂怕羞的人**：带着慌张和不知所措招认那些滚烫异常反应。
-6. **严禁心理剖析报告**：不写「我之所以这样是因为……」这类前因后果齐全的自我分析，严禁给自己贴「反差感、防御机制、自卑心理、羞耻感爆棚」等心理学标签。
+6. **严禁心理剖析报告 & 保留不对称活人肌理**：不写「我之所以这样是因为……」这类前因后果齐全的自我分析，严禁给自己贴「反差感、防御机制、自卑心理、羞耻感爆棚」等心理学标签；拒绝全身上下毫无瑕疵的塑料假人，自然带出符合日常职业与偷懒习惯的不对称肌理（如讲究贴身洗护香却常熬夜带淡青、指腹留握笔/捏针/握剑薄茧、鞋口与袜筒久穿留浅粉勒印）。
 
-【第三铁律：反回避协议 · 渐进生理梯度 · 人声对白化】
-7. **绝不替害羞角色回避肉感**：性格保守只决定「我怎么羞耻地讲这件事」，绝不削弱生理细节！顺着【微热发痒 → 充血硬胀、内裤浸出深色湿印 → 拨开布料黏腻牵丝、内壁收缩痉挛】的真实生理梯度写透（拒绝“流满一地打湿脚踝”的水龙头式廉价夸张，真实贴肤的潮湿黏腻才最色！）。
+【第三铁律：反回避协议 · 穿脱三时态与大白话气味 · 人声对白化】
+7. **绝不替害羞角色回避肉感（自我探索与双人实战解绑）**：哪怕双人实战零经验，也绝不是毫无生理反应的木头！顺着【微热发痒 → 充血硬胀、内裤浸出深色湿印 → 拨开布料黏腻牵丝、内壁收缩痉挛】的真实生理梯度写透；写鞋袜与贴身内衣时区分「穿着包裹态 → 刚脱 0~3 分钟体温暖气混着洗护淡香与微汗涌散、浅粉勒痕未退态 → 回平余韵态」；写香水或身体乳只用自然大白话点出最抓人的 1~2 股贴肤味，**绝对禁止报「前调、中调、后调」香料菜名**！
 8. **喘息与梦呓对白化**：凡是春梦梦呓、独处自摸漏出的鼻音、急喘或低声自骂，一律写成带引号的真实破碎人声（如「唔……嗯……」「真是没救了……哈啊……」），禁止只用旁白一句「发出了细碎的呻吟」敷衍。
 
 【第四铁律：高压去 AI 八股禁词令】
@@ -349,7 +354,7 @@ export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为角色本人，亲口写
 10. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、时间仿佛静止、身体比大脑先一步、指节泛白、喉结滚动、眸色暗沉、几不可察、不容置疑、像受惊的小兽、溺水之人抓浮木、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
 
 /**
- * 拼出可编辑的组合提示词（v3.0：完整集成整体文风、不可靠自白透镜、器官语域锁、死穴分级、四阶破防因果链、实况聊天记忆与同书对比角色）
+ * 拼出可编辑的组合提示词（v3.1：集成整体文风、不可靠自白透镜、意愿表里四态、器官语域锁、今日贴身衣袜香氛盲盒、死穴分级、四阶破防因果链、实况聊天记忆与同书对比角色）
  */
 export function buildComposedPrompt({
     subject,
@@ -361,6 +366,9 @@ export function buildComposedPrompt({
     sensoryTags = [],
     narrativeLens = 'candid_monologue',
     organRegister = 'natural_colloquial',
+    willpowerState = 'heart_near_shy',
+    useWardrobeGachaInGen = false,
+    wardrobeRoll = null,
     zoneRatings = {},
     includeCollapseChain = true,
     useChatMemory = false,
@@ -380,6 +388,7 @@ export function buildComposedPrompt({
     });
 
     const lensMeta = NARRATIVE_LENS_INDEX.get(narrativeLens) || NARRATIVE_LENSES[0];
+    const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
     const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
     // 若显式选了专属中式古风且语域仍停留在默认现代直白，则交给古风文风决定器物与身体用词，避免冲突
     const registerLine = styleInfo.allowArchaic && organRegister === 'natural_colloquial'
@@ -412,6 +421,7 @@ export function buildComposedPrompt({
         : [`- 角色姓名：${subject.name}（以原条目内容为人设基准）`];
 
     const sensoryLines = formatSensoryFocusLines(sensoryTags);
+    const gachaBlock = buildWardrobeGachaPromptBlock(wardrobeRoll, { enabled: useWardrobeGachaInGen });
     const hierarchyBlock = buildSensitivityHierarchyPrompt(zoneRatings, ordered.map(m => m.id));
     const collapseBlock = buildCollapseChainPromptBlock(includeCollapseChain);
     const relationalBlock = buildRelationalAndChatContextPrompt({
@@ -438,10 +448,12 @@ export function buildComposedPrompt({
         `## 写作任务：${isRewrite ? '借鉴原文 · 全篇复写为第一人称 MD 自述' : '顺着原文 · 第一人称 MD 无缝续写'}`,
         taskDesc,
         '',
-        '## 整体写作文风、自白透镜与器官语域（最高表达准则）',
+        '## 整体写作文风、自白透镜、意愿表里与器官语域（最高表达准则）',
         styleInfo.promptBlock,
         '',
         lensMeta.prompt,
+        '',
+        willMeta.prompt,
         '',
         registerLine,
         '',
@@ -453,6 +465,7 @@ export function buildComposedPrompt({
             ? tendency.trim()
             : '（未额外手填倾向：请深度挖掘该角色自身的性格底色——自卑处写自卑遮掩、保守处写嘴硬别扭、直率处写坦荡直球，把独处试探、春梦湿透与假想中的身体诚实反应一步拉满！）',
         ...sensoryLines,
+        gachaBlock ? `\n${gachaBlock}` : '',
         hierarchyBlock ? `\n${hierarchyBlock}` : '',
         collapseBlock ? `\n${collapseBlock}` : '',
         relationalBlock ? `\n${relationalBlock}` : '',
@@ -827,32 +840,67 @@ export function buildHygienePolishMessages({
     });
 }
 
+export const SIM_SCENE_PRESETS = [
+    {
+        id: 'dim_lamp',
+        label: '🌙 关灯屏幕微光',
+        prompt: '【实景物理：关灯微光近身场】室内大灯已关，仅剩屏幕或门缝漏进的一线微光；暗处视觉受限使听觉（布料摩擦、压抑吞咽、细微水声）与温热呼吸触感被放大数倍。',
+    },
+    {
+        id: 'fog_mirror',
+        label: '🪞 起雾穿衣镜前',
+        prompt: '【实景物理：起雾穿衣镜反射场】身处蒙着半散白雾的落地镜/洗漱镜旁；哪怕她偏头不敢直视对方，余光也会在镜中撞见自己泛红眼尾与半褪凌乱的衣袜，镜面贴靠时留湿热掌印与雾气晕痕。',
+    },
+    {
+        id: 'rain_damp',
+        label: '🌧️ 淋雨微潮归家',
+        prompt: '【实景物理：夜雨微潮温差场】刚淋过夜雨进屋，发梢衣摆与鞋袜前掌带着微凉潮气贴肤显出轮廓（未换擦前绝不凭空变干），微凉脚趾或指尖贴上滚烫掌心时激起强烈温差战栗。',
+    },
+    {
+        id: 'thin_wall',
+        label: '🧱 薄墙隔音极差',
+        prompt: '【实景物理：薄墙怕人听见憋声场】一门或薄墙外随时可能有人走动，隔音极差！她哪怕生理上腿根发软渗水，也必须死死咬唇或捂嘴压住喘息鼻音，越憋声身体紧绷颤抖越剧烈！',
+    },
+];
+
+export const SIM_SCENE_INDEX = new Map(SIM_SCENE_PRESETS.map(s => [s.id, s]));
+
 /**
- * v3.0 多轮递进「破防追击」对手戏沙盒消息构建器：
- * 严格遵循角色自述中的四阶破防因果链与死穴梯度，单楼单节拍递进（严禁第一轮秒发情投降！），并输出实时防线余量、生理失守度与 3 条下一步追击建议。
+ * v3.1 多轮递进「破防追击」对手戏沙盒消息构建器：
+ * 融合四阶破防链、死穴梯度、意愿表里四态、实景光学/声学物理、盲盒贴身穿搭与跨楼层「衣袜半褪牵绊 + 体表留痕总账」。
  */
 export function buildMultiTurnSimMessages({
     subjectName,
-    entryBaseText,
-    resultMarkdown,
-    effectiveAction,
+    entryBaseText = '',
+    resultMarkdown = '',
+    effectiveAction = 'rewrite',
     userAction,
     history = [],
     currentDefense = 100,
     currentBetrayal = 0,
     zoneRatings = {},
     styleConfig = {},
+    simScene = 'dim_lamp',
+    wardrobeRoll = null,
+    willpowerState = 'heart_near_shy',
+    garmentState = '',
+    traceState = '',
 }) {
     const charName = subjectName || '角色';
-    const fullLore = effectiveAction === 'rewrite'
-        ? resultMarkdown.trim()
-        : [entryBaseText.trim(), resultMarkdown.trim()].filter(Boolean).join('\n\n');
+    const hasDraft = String(resultMarkdown || '').trim().length > 0;
+    const fullLore = !hasDraft
+        ? String(entryBaseText || '').trim()
+        : (effectiveAction === 'rewrite'
+            ? resultMarkdown.trim()
+            : [entryBaseText.trim(), resultMarkdown.trim()].filter(Boolean).join('\n\n'));
 
     const styleInfo = resolveActiveProseStyle({
         ...styleConfig,
         entryText: `${entryBaseText}\n${resultMarkdown}`,
         entryLabel: charName,
     });
+    const sceneMeta = SIM_SCENE_INDEX.get(simScene) || SIM_SCENE_PRESETS[0];
+    const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
 
     const fatalList = [];
     const denialList = [];
@@ -865,20 +913,35 @@ export function buildMultiTurnSimMessages({
         else if (tier === 'taboo') tabooList.push(mod.name);
     }
 
+    const wardrobeContext = wardrobeRoll?.lingerie
+        ? [
+            '【当前贴身衣橱 · 鞋袜叠穿 · 香氛与微时态实况】：',
+            `- 贴身内衣：${wardrobeRoll.lingerie.tag}（${wardrobeRoll.lingerie.detail}）`,
+            `- 鞋袜叠穿：${wardrobeRoll.hosiery.tag}（${wardrobeRoll.hosiery.detail}）`,
+            `- 香氛肌理：${wardrobeRoll.scent.tag}（${wardrobeRoll.scent.detail}）`,
+            `- 近身微时态：${wardrobeRoll.microTense.tag}（${wardrobeRoll.microTense.detail}）`,
+        ].join('\n')
+        : '';
+
     const sys = [
         `你现在扮演「${charName}」，进行一场多轮递进式「破防追击」近距离对手戏实测。`,
-        '严格依据《角色第一人称私密自述》中的主观性格偏见、四阶防线失守因果链、死穴梯度与说话腔调演出！',
+        '严格依据角色设定与私密自述中的主观性格偏见、四阶防线失守因果链、死穴梯度与说话腔调演出！',
         styleInfo.promptBlock,
+        willMeta.prompt,
+        sceneMeta.prompt,
+        wardrobeContext,
         '',
-        '【防速通与破防递进硬规则】：',
-        `- 当前回合前，她的心理防线余量为 **${currentDefense}%**，生理失守度为 **${currentBetrayal}%**。`,
-        '- 单轮单节拍：当心理防线 > 50% 时，严禁一回合直接瘫软高潮投降！必须先演她如何拿日常伪装壳/嘴硬反呛硬撑，而耳根、呼吸、衣袜勒痕下的微颤等生理破绽悄悄拆台；唯有对方连续追击或精准命中【🔥致命死穴】时，防线才大幅跌落、进入半推半就或灭顶失守！',
+        '【防速通 · 衣袜半褪牵绊 · 体表留痕连续性铁律】：',
+        `- 当前回合前，心理防线余量 **${currentDefense}%**，生理失守度 **${currentBetrayal}%**。`,
+        `- 当前衣袜穿戴/牵绊实况：**${garmentState || wardrobeRoll?.hosiery?.tag || '日常穿戴完整'}**（未完全脱掉的衣裙、内衣与长袜必须保留真实阻隔、勒感与滑落牵绊，绝不凭空消失，既已真空或脱下也绝不重复再脱！）。`,
+        `- 当前体表留痕与沾染实况：**${traceState || '干爽无留痕'}**（浅粉勒痕、汗潮、镜面掌印、唾液与湿润渗液在真正擦净前必须跨楼保留连贯！）。`,
+        '- 单轮单节拍：心理防线 > 50% 时严禁一回合直接瘫软高潮投降！先演她拿伪装壳/嘴硬硬撑而耳根、呼吸、衣袜微颤悄悄拆台；唯有连续追击或命中【🔥致命死穴】才大幅破防！',
         fatalList.length ? `- 🔥 她的致命死穴：${fatalList.join('、')}` : '',
         denialList.length ? `- ⚡ 她的嘴硬破绽区：${denialList.join('、')}` : '',
         tabooList.length ? `- 🔒 她的羞耻禁区：${tabooList.join('、')}` : '',
         '- 正文写 150-260 字，喘息与嘴硬台词必须用带引号的鲜活口语写出，楼尾切在极具拉扯感的未完成悬空处。',
-        '- 正文结束后，必须在最末尾单独附带一行 `<sim_meta>` JSON（严禁省略，用于驱动破防仪表盘与追击按钮）：',
-        '  `<sim_meta>{"defense":0到100新防线整数,"betrayal":0到100新生理失守整数,"stage":"当前所处破防阶段短名","echo":"本轮呼应的部位或破绽","next":["针对她刚才露出的破绽继续追击的具体动作1(14-24字)","追击动作2","追击动作3"]}</sim_meta>`',
+        '- 正文结束后，必须在最末尾单独附带一行 `<sim_meta>` JSON（严禁省略，用于驱动破防仪表盘、衣袜残留账本与追击按钮）：',
+        '  `<sim_meta>{"defense":0到100新防线整数,"betrayal":0到100新生理失守整数,"stage":"当前破防阶段短名","echo":"本轮呼应部位或破绽","garment":"本轮后最新衣袜半褪/阻隔实况(18字内)","trace":"本轮后最新体表红痕/汗湿/湿润残留(18字内)","next":["追击动作1(14-24字)","追击动作2","追击动作3"]}</sim_meta>`',
     ].filter(Boolean).join('\n');
 
     const msgs = [
@@ -886,9 +949,9 @@ export function buildMultiTurnSimMessages({
         {
             role: 'user',
             content: [
-                '《角色第一人称私密自述基准》：',
+                '《角色人设与私密自述基准》：',
                 '<character_self_lore>',
-                clip(fullLore, 3800),
+                clip(fullLore, 3800) || `角色名：${charName}`,
                 '</character_self_lore>',
                 '',
                 history.length === 0
@@ -905,7 +968,7 @@ export function buildMultiTurnSimMessages({
         }
         msgs.push({
             role: 'user',
-            content: `【第 ${history.length + 1} 轮追击（当前防线 ${currentDefense}% / 生理失守 ${currentBetrayal}%）】对方紧接着对你的动作或话语：\n「${userAction.trim()}」`,
+            content: `【第 ${history.length + 1} 轮追击（防线 ${currentDefense}% / 失守 ${currentBetrayal}% / 衣袜：${garmentState || '穿戴中'} / 留痕：${traceState || '微热'}）】对方紧接着对你的动作或话语：\n「${userAction.trim()}」`,
         });
     }
 
@@ -918,9 +981,14 @@ export function buildSandboxSimMessages(opts) {
 }
 
 /**
- * 解析多轮试戏输出（流式途中安全剥离未闭合的 `<sim_meta>`，完成后提取防线数值与 3 条动态追击建议）
+ * 解析多轮试戏输出（流式途中安全剥离未闭合的 `<sim_meta>`，完成后提取防线数值、衣袜牵绊、体表留痕与 3 条动态追击建议）
  */
-export function parseSimTurnOutput(rawText, { prevDefense = 100, prevBetrayal = 0 } = {}) {
+export function parseSimTurnOutput(rawText, {
+    prevDefense = 100,
+    prevBetrayal = 0,
+    prevGarment = '日常穿戴完整',
+    prevTrace = '干爽无留痕',
+} = {}) {
     const raw = String(rawText ?? '');
     const metaStart = raw.indexOf('<sim_meta>');
     const cleanProse = (metaStart !== -1 ? raw.slice(0, metaStart) : raw.replace(/<sim_meta[\s\S]*$/i, '')).trim();
@@ -929,6 +997,8 @@ export function parseSimTurnOutput(rawText, { prevDefense = 100, prevBetrayal = 
     let betrayal = Math.min(100, prevBetrayal + 24);
     let stage = defense > 65 ? '第二阶 · 生理拆台' : defense > 30 ? '第三阶 · 半推半就' : '第四阶 · 濒临失守';
     let echo = '';
+    let garment = prevGarment;
+    let trace = prevTrace;
     let nextMoves = [];
 
     const metaMatch = raw.match(/<sim_meta>\s*([\s\S]*?)\s*<\/sim_meta>/i);
@@ -943,6 +1013,8 @@ export function parseSimTurnOutput(rawText, { prevDefense = 100, prevBetrayal = 
             }
             if (parsed.stage) stage = String(parsed.stage).slice(0, 24);
             if (parsed.echo) echo = String(parsed.echo).slice(0, 48);
+            if (parsed.garment) garment = String(parsed.garment).trim().slice(0, 36);
+            if (parsed.trace) trace = String(parsed.trace).trim().slice(0, 36);
             if (Array.isArray(parsed.next)) {
                 nextMoves = parsed.next.map(s => String(s ?? '').trim()).filter(Boolean).slice(0, 3);
             }
@@ -960,6 +1032,8 @@ export function parseSimTurnOutput(rawText, { prevDefense = 100, prevBetrayal = 
         betrayal,
         stage,
         echo,
+        garment,
+        trace,
         nextMoves,
     };
 }
