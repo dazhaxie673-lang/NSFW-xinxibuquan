@@ -149,8 +149,8 @@ export function renderHygieneStripHtml(audit, { interactive = true } = {}) {
         </div>
         ${interactive ? `
         <div class="oui-hygiene-actions">
-            <button type="button" class="oui-hygiene-btn is-fix" data-action="polish-hygiene-now">一键洗去古风/AI味</button>
-            <button type="button" class="oui-hygiene-btn" data-action="restyle-current-draft">按当前文风改写</button>
+            <button type="button" class="oui-hygiene-btn is-fix" data-action="polish-hygiene-now">去AI/古风味</button>
+            <button type="button" class="oui-hygiene-btn" data-action="restyle-current-draft">换文风重写</button>
         </div>` : ''}
     </div>`;
 }

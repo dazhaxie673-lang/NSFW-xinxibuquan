@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置 (v3.3.0)。 */
+/** 扩展常量与默认配置 (v3.4.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '3.3.0';
+export const EXT_VERSION = '3.4.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -15,17 +15,17 @@ export const DEFAULT_TIMEOUT_MS = DEFAULT_TIMEOUT_MINUTES * 60 * 1000;
 export const REWRITE_MODES = [
     {
         id: 'auto',
-        label: '智能判断（推荐）',
+        label: '智能判断',
         desc: '原文不是第一人称 Markdown 自述 → 借鉴原文全部设定，整篇复写为第一人称 MD 自述；原文已是第一人称 MD → 在原基础上无缝续写。',
     },
     {
         id: 'rewrite',
-        label: '强制全篇复写为自述',
+        label: '全篇复写',
         desc: '无论原文当前是什么格式，均吸收原文事实整篇重写为第一人称「我」的 Markdown 自述。',
     },
     {
         id: 'continue',
-        label: '仅在原文末尾续写',
+        label: '末尾续写',
         desc: '不动原文已有段落，只将本次所选身体部位与破防链以第一人称 Markdown 小节续写到末尾。',
     },
 ];
@@ -39,17 +39,17 @@ export const WRITE_MODES = [
     },
     {
         id: 'stage_gated',
-        label: '分层破防递进绿灯组（防首回合秒发情 · 强推）',
+        label: '分层绿灯组（推荐）',
         desc: '日常人设保持干净不泄底，自动拆出「浅层擦边破绽 → 褪衣贴肤 → 私密深处与事后反扑」3 级绿灯条目（scanDepth=2 + 双递归隔离）并附挂 @D0 防速通现实感限制器！',
     },
     {
         id: 'standalone_book',
-        label: '另存为单独角色世界书',
+        label: '单独角色世界书',
         desc: '不动原书，为该角色单独生成一本专属多条目世界书（含基础自述 + 破防因果链 + 按部位分组绿灯条目 + @D0 防速通限制器）。',
     },
     {
         id: 'companion',
-        label: '存为同书独立绿灯子条目',
+        label: '同书绿灯子条目',
         desc: '原条目不动，在同一本世界书内新增/更新「角色名 · 私密自述」绿灯条目（亲密词按需触发，省常驻预算）。',
     },
 ];

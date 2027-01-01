@@ -39,57 +39,57 @@ export const DEFAULT_WILLPOWER_STATE = 'auto';
 export const WILLPOWER_SURFACE_INNER_STATES = [
     {
         id: 'auto',
-        label: '✨ 随人设自定',
-        badge: '🎭 随人设自定',
-        desc: '不强行套模板，完全交给模型顺着角色原本性格自由拿捏心口反差与分寸',
+        label: '随人设',
+        badge: '随人设',
+        desc: '不套预设，按角色原性格自由拿捏表里反差',
         prompt: '',
     },
     {
         id: 'heart_near_shy',
         label: '嘴硬心软',
-        badge: '🎭 嘴硬心软',
+        badge: '嘴硬心软',
         desc: '嘴上拿规矩和借口往外推半寸，心里早留好了台阶，推人的手劲软得像在挽留',
         prompt: '【表里心理张力：嘴硬心软】嘴上端着规矩或别扭找借口往外推半寸，心里其实早留好了靠近的台阶；绝不直白倒贴摊牌，而是把在意藏在没真正用力推开的手劲、泛红耳根与半推半就的细节里。',
     },
     {
         id: 'body_hot_mind_aloof',
-        label: '身诚心冷',
-        badge: '🎭 身诚心冷',
+        label: '身热心冷',
+        badge: '身热心冷',
         desc: '理智和嘴上死撑清醒不认动心，身体却极诚实——一碰软肋就先一步腿软发潮',
         prompt: '【表里心理张力：身诚心冷（身先沦陷于心）】生理阈值极低、身体极容易食髓知味发潮发软，但内心依旧保持清醒抽离与傲气；越是身体先一步诚实沦陷，嘴上越死撑体面不肯认账。',
     },
     {
         id: 'true_aligned',
         label: '直球坦荡',
-        badge: '🎭 直球坦荡',
+        badge: '直球坦荡',
         desc: '不端虚架子：防备时干脆划界，一旦动情就大方认账甚至主动抢过节奏',
         prompt: '【表里心理张力：直球坦荡】心口合拍不扭捏：防备时干脆利落守住边界，一旦信任动情就顺着本性坦率流露欢喜、羞怯或直接主动索取。',
     },
     {
         id: 'forbearing_yield',
-        label: '顾忌忍耐',
-        badge: '🎭 顾忌忍耐',
+        label: '隐忍克制',
+        badge: '隐忍克制',
         desc: '顾着体面、身份或隔墙有人不敢声张，只能咬唇强忍颤抖，事后翻倍羞恼记账',
         prompt: '【表里心理张力：顾忌忍耐】受限于身份体面、情面或怕惊动旁人，只能暂时压着呼吸咬唇强忍战栗；生理上虽因刺激悄悄发潮，心底却羞愤记账，事后极易别扭翻脸或躲着走。',
     },
     {
         id: 'tease_then_fold',
         label: '先撩先怂',
-        badge: '🎭 先撩先怂',
+        badge: '先撩先怂',
         desc: '平日嘴花花爱调戏占上风，真被人反客为主扣住手腕逼近时第一个耳红脚软',
         prompt: '【表里心理张力：先撩先怂】嘴上向来胆大爱占口头便宜、主动招惹撩拨，显得游刃有余；可一旦对方认真起来不躲不闪、反手扣住脉搏逼近到半步内，最先语无伦次、耳根烧透脚软的恰恰是她自己。',
     },
     {
         id: 'proud_crumble',
-        label: '傲骨碎裂',
-        badge: '🎭 傲骨碎裂',
+        label: '高傲破防',
+        badge: '高傲破防',
         desc: '自尊极强最怕丢脸，越被拆穿失态越嘴硬反呛，彻底崩盘那一刻反差最炸',
         prompt: '【表里心理张力：傲骨碎裂】自尊心极重、最恨在人前露怯或被看穿软肋，越是被发现反应就越炸毛反呛死撑体面；正因如此，高傲防线被一寸寸击穿、声音破音发抖的那一刻反差最具张力。',
     },
     {
         id: 'clingy_secret',
-        label: '偷藏黏人',
-        badge: '🎭 偷藏黏人',
+        label: '外冷内黏',
+        badge: '外冷内黏',
         desc: '人前礼貌疏离有分寸，独处关灯后却极度贪恋体温与安抚，卸防就往怀里钻',
         prompt: '【表里心理张力：偷藏黏人】外人面前礼貌疏离、讲究边界与独立，从不主动示弱；唯有确认四下无人彻底卸下防备后，才流露出平时绝对藏不住的脆弱、嘴硬挽留与贪恋体温的黏人本能。',
     },
@@ -462,7 +462,7 @@ export function renderWardrobeGachaHtml({
                 <span class="nsfw-help-note">可单槽加锁重摇；既能带进本次自述/破防试戏，也能一键编译为酒馆 <code>{{pick::...}}</code> 每日自动抽签绿灯条目！</span>
             </div>
             <div class="nsfw-gacha-banner-btns">
-                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="roll-wardrobe-gacha">🎲 摇一签盲盒</button>
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="roll-wardrobe-gacha">🎲 重摇</button>
                 <button type="button" class="nsfw-chip-btn is-blush" data-action="send-gacha-to-sim" title="把这身贴身穿搭与微潮时态直接带进破防试戏沙盒开演">带入试戏 ›</button>
             </div>
         </div>
@@ -477,8 +477,8 @@ export function renderWardrobeGachaHtml({
                 <span>生成/重写自述时把当前这组贴身衣袜与香氛细节揉进正文</span>
             </label>
             <div class="nsfw-gacha-inject-btns">
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="inject-pick-gacha-entry">✨ 写入世界书 {{pick}} 每日盲盒条目</button>
-                <button type="button" class="nsfw-chip-btn" data-action="inject-micro-physics-entry">🛡️ 写入 @D2 三时态微物理护栏</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="inject-pick-gacha-entry">写入 {{pick}} 盲盒</button>
+                <button type="button" class="nsfw-chip-btn" data-action="inject-micro-physics-entry">写入微物理护栏</button>
             </div>
         </div>
     </div>
@@ -493,9 +493,9 @@ export function renderWardrobeGachaHtml({
             </div>
             <div class="nsfw-gacha-banner-btns">
                 <button type="button" class="nsfw-chip-btn is-blush" data-action="roll-ai-easter-eggs" ${eggBusy ? 'disabled' : ''}>
-                    ${eggBusy ? '✨ 正在构思彩蛋…' : '⚡ AI 推演专属彩蛋'}
+                    ${eggBusy ? '生成中…' : '⚡ 生成彩蛋'}
                 </button>
-                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="inject-easter-eggs-wb">写入勾选彩蛋入书</button>
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="inject-easter-eggs-wb">写入彩蛋</button>
             </div>
         </div>
         <div class="nsfw-egg-list">

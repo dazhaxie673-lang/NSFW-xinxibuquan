@@ -1,9 +1,9 @@
 /**
- * 私密自述补全 · 移动端优先反套路工作台 (v3.3.0)
+ * 私密自述补全 · 移动端优先反套路工作台 (v3.4.0)
  * - 世界书主流程严守全场景常态准确（融合英/日/韩/法 30/30/30/10 情欲张力写作法，零删除线/零单时间点污染）；
- * - 🔮 性癖与情欲偏好区（12项常规心头好 + 12项非常规全球反差癖）+ 表里心理张力默认「✨ 随人设自定」；
- * - 📖 独立只读『私房手账』升级为 16 种无固定刻板时间花样池，一键批量随机生成 4 篇（支持固定心仪题材与调节 1~6 篇）；
- * - 🎰 今日贴身盲盒 + 🧬 NSFW_v7-GVU 九部位体测卡 + 正反双面 SVG 热区图 + 多轮衣袜留痕破防试戏沙盒。
+ * - 性癖偏好区重构为 24 项简洁直观标签（S / M / 制服控 / 足控 / 丝袜控 / 捆绑 / 蒙眼 / 寸止 / 放置等，支持旧存档自动迁移）；
+ * - 全站按钮、标签页、下拉与开关文案精简为「字少信息足、一看即懂」；
+ * - 独立只读『私房手账』16 种无固定刻板时间花样池，一键批量随机生成 4 篇（支持固定心仪题材与调节 1~6 篇）。
  */
 
 import {
@@ -92,6 +92,7 @@ import {
     FETISH_TAGS,
     FETISH_TAG_INDEX,
     buildFetishPromptBlock,
+    normalizeFetishIds,
     pickRandomFetishIds,
 } from './kink-presets.js';
 import {
@@ -195,6 +196,7 @@ const state = {
     diaryItems: [],
     diaryPickedFormats: [],
     diaryBusy: false,
+    lastFocusedFetishId: '',
     entryUid: null,
     entryContent: '',
     entryBaseText: '',
@@ -318,9 +320,7 @@ function sanitizeLoadedConfig(raw) {
     cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
         ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
         : [];
-    cfg.fetishTags = Array.isArray(cfg.fetishTags)
-        ? [...new Set(cfg.fetishTags.filter(id => FETISH_TAG_INDEX.has(id)))]
-        : [];
+    cfg.fetishTags = normalizeFetishIds(cfg.fetishTags);
     cfg.partViewMode = cfg.partViewMode === 'bodymap' ? 'bodymap' : 'pills';
 
     const cleanRatings = {};
@@ -621,7 +621,7 @@ function renderBookScanPanel() {
                     ${mechAudit.issues.length > 5 ? `<div class="nsfw-help-note">…其余 ${mechAudit.issues.length - 5} 项同类隐患一并处理</div>` : ''}
                     ${mechAudit.fixableCount > 0 ? `
                     <button type="button" class="nsfw-chip-btn is-blush" data-action="autofix-wb-mechanics" ${state.busy ? 'disabled' : ''}>
-                        一键无损修复 ${mechAudit.fixableCount} 处触发/递归隐患
+                        修复 ${mechAudit.fixableCount} 处隐患
                     </button>` : ''}
                 </div>
             </details>`;
@@ -629,10 +629,10 @@ function renderBookScanPanel() {
     }
 
     const batchBtnLabel = state.busy
-        ? '正在批量续写人物…'
+        ? '批量生成中…'
         : pickedCount > 0
-            ? `一键续写/复写所选 ${pickedCount} 位人物`
-            : '请勾选要续写的人物';
+            ? `批量生成 (${pickedCount}人)`
+            : '请先勾选人物';
 
     const html = `
     <div class="nsfw-scan-head">
@@ -641,7 +641,7 @@ function renderBookScanPanel() {
             <span class="nsfw-help-note">· 已排除 ${worlds.length} 项世界观/事物（${escapeHtml(scanBadge)}）</span>
         </div>
         <div class="nsfw-head-actions">
-            <button type="button" class="nsfw-text-btn" data-action="scan-pick-unwritten" ${state.busy ? 'disabled' : ''}>只选未补全</button>
+            <button type="button" class="nsfw-text-btn" data-action="scan-pick-unwritten" ${state.busy ? 'disabled' : ''}>未补全</button>
             <button type="button" class="nsfw-text-btn" data-action="scan-pick-all" ${state.busy ? 'disabled' : ''}>全选</button>
             <button type="button" class="nsfw-text-btn" data-action="close-scan">收起</button>
         </div>
@@ -712,9 +712,9 @@ function buildProseStyleCardHtml() {
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">2</span>
-            <span class="nsfw-step-title">整体文风与语域</span>
+            <span class="nsfw-step-title">文风与语域</span>
             <div class="nsfw-head-actions">
-                <button type="button" class="nsfw-text-btn" data-action="restyle-current-draft" data-role="quick-restyle-btn" title="保留已有部位与事实，直接按当前文风改写整篇" hidden>按此文风改写当前稿</button>
+                <button type="button" class="nsfw-text-btn" data-action="restyle-current-draft" data-role="quick-restyle-btn" title="保留已有部位与事实，直接按当前文风改写整篇" hidden>换文风重写</button>
             </div>
         </div>
 
@@ -731,7 +731,7 @@ function buildProseStyleCardHtml() {
                 <span class="nsfw-field-label">选文风</span>
                 <div class="nsfw-adaptive-select-wrap">
                     <div class="nsfw-adaptive-select-display">
-                        <span class="nsfw-adaptive-select-text" data-role="style-display-text" data-name-tier="short">现代都市生活流</span>
+                        <span class="nsfw-adaptive-select-text" data-role="style-display-text" data-name-tier="short">现代生活流</span>
                         <span class="nsfw-select-caret" aria-hidden="true">▾</span>
                     </div>
                     <select class="nsfw-native-select-overlay" data-bind="proseStyleId" aria-label="选择具体文风">
@@ -742,7 +742,7 @@ function buildProseStyleCardHtml() {
 
             <div class="nsfw-style-preset-bar">
                 <button type="button" class="nsfw-chip-btn is-blush" data-action="import-airp-preset" title="选择任意酒馆 OpenAI 预设 .json（如 TRANS-AM / 双人成行 / 咩咩等），自动提取里面的文风条目">
-                    导入酒馆预设文风 (.json)
+                    导入预设 JSON
                 </button>
                 <button type="button" class="nsfw-text-btn" data-action="clear-imported-styles" data-role="clear-imported-styles-btn" hidden>
                     清空已导入
@@ -769,7 +769,7 @@ function buildProseStyleCardHtml() {
 
         <div class="nsfw-between-row" style="padding-top:2px">
             <span class="nsfw-help-note">✓ 世界书正文保持全场景常态准确（无删除线与单时间点污染）</span>
-            <button type="button" class="nsfw-text-btn" data-action="open-diary-tab" title="打开纯娱乐番外『私房手账』一次随机偷看多篇小剧场（16种花样池，不写入世界书）">📖 偷看私房手账（16种随机）›</button>
+            <button type="button" class="nsfw-text-btn" data-action="open-diary-tab" title="打开纯娱乐番外『私房手账』一次随机生成多篇小剧场（16种花样池，不写入世界书）">私房手账 ›</button>
         </div>
     </section>`;
 }
@@ -783,6 +783,7 @@ function buildFetishPickerHtml() {
                 class="nsfw-kink-pill ${grp.id === 'niche' ? 'is-niche' : ''}"
                 data-fetish-toggle="${escapeAttr(t.id)}"
                 aria-pressed="false"
+                aria-description="${escapeAttr(t.desc)}"
                 title="${escapeAttr(t.desc)}"
             >${escapeHtml(t.label)}</button>`).join('');
         return `
@@ -795,26 +796,27 @@ function buildFetishPickerHtml() {
     return `
     <div class="nsfw-kink-block">
         <div class="nsfw-kink-head">
-            <span class="nsfw-sensory-label">🔮 性癖与情欲偏好（可多选，不选则随人设）：</span>
+            <span class="nsfw-sensory-label">性癖偏好</span>
             <div class="nsfw-head-actions">
                 <span class="nsfw-count-tag" data-role="fetish-count">随人设</span>
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="roll-random-fetishes" title="一键随机抽取 1 项常规心头好 + 1 项非常规全球反差癖">🎲 抽2个反差癖</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="roll-random-fetishes" title="随机抽取 1 项常规 + 1 项进阶/小众">🎲 随机2项</button>
                 <button type="button" class="nsfw-text-btn" data-action="clear-fetishes">清空</button>
             </div>
         </div>
         ${groupsHtml}
+        <div class="nsfw-help-note" data-role="fetish-desc">不选则随人设；点选标签可多选叠加</div>
     </div>`;
 }
 
 function buildSensoryTagsHtml() {
     const chips = SENSORY_FOCUS_TAGS.map(t => `
-        <button type="button" class="nsfw-sensory-pill" data-sensory-toggle="${t.id}" aria-pressed="false" title="${escapeAttr(t.prompt)}">
+        <button type="button" class="nsfw-sensory-pill" data-sensory-toggle="${t.id}" aria-pressed="false" aria-description="${escapeAttr(t.prompt)}" title="${escapeAttr(t.prompt)}">
             ${escapeHtml(t.label)}
         </button>
     `).join('');
     return `
     <div class="nsfw-sensory-block">
-        <span class="nsfw-sensory-label">✨ 感官与笔法加料（可多选）：</span>
+        <span class="nsfw-sensory-label">描写侧重</span>
         <div class="nsfw-sensory-wrap">${chips}</div>
     </div>`;
 }
@@ -828,9 +830,9 @@ function buildSetupStepsHtml(scope) {
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">1</span>
-            <span class="nsfw-step-title">选择世界书角色</span>
+            <span class="nsfw-step-title">选择角色</span>
             <div class="nsfw-head-actions">
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="scan-whole-book" title="自动分辨全书人物 vs 世界观设定、体检世界书触发隐患并支持一键批量续写">扫描/体检全书</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="scan-whole-book" title="自动分辨全书人物 vs 世界观设定、体检世界书触发隐患并支持一键批量续写">扫描全书</button>
                 <button type="button" class="nsfw-text-btn" data-action="refresh-worlds" title="重新读取世界书列表">刷新</button>
             </div>
         </div>
@@ -908,13 +910,13 @@ function buildSetupStepsHtml(scope) {
 
     ${buildProseStyleCardHtml()}
 
-    <!-- 第三步：性癖偏好、表里心理张力（可选随人设）、本次倾向 & 🎰 今日贴身盲盒 -->
+    <!-- 第三步：性癖偏好、表里反差（可选随人设）、本次倾向 & 🎰 今日贴身盲盒 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">3</span>
-            <span class="nsfw-step-title">性癖、张力与倾向</span>
+            <span class="nsfw-step-title">性癖与倾向</span>
             <div class="nsfw-head-actions">
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="穿透角色日常职业惯性、自卑伤口与失控悖论，一键推演 3 组反套路暗癖方案并自动标定致命死穴">⚡ 灵魂X光推演</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="穿透角色日常职业惯性、自卑伤口与失控悖论，一键推演 3 组反套路暗癖方案并自动标定致命死穴">⚡ 推演暗癖</button>
                 <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
             </div>
         </div>
@@ -922,27 +924,28 @@ function buildSetupStepsHtml(scope) {
             class="nsfw-textarea nsfw-tendency-ta"
             data-bind="tendency"
             rows="2"
-            placeholder="写下这次想看的个人特点、反差或性癖（也可点右上角「⚡ 灵魂X光推演」一键生成 3 组反直觉暗癖方案）"
+            placeholder="写下这次想看的个人特点、反差或性癖（也可点右上角「⚡ 推演暗癖」生成 3 组方案）"
         ></textarea>
         <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
 
         ${buildFetishPickerHtml()}
 
-        <!-- v3.3 表里心理张力（默认随人设自定，不强制玩家选，点已选预设可取消退回随人设） -->
+        <!-- v3.4 表里反差（默认随人设，点已选预设可取消退回随人设） -->
         <div class="nsfw-will-block">
-            <span class="nsfw-sensory-label">🎭 表里心理张力（不选则随人设自定）：</span>
-            <div class="nsfw-will-wrap" role="group" aria-label="表里心理张力">
+            <span class="nsfw-sensory-label">表里反差</span>
+            <div class="nsfw-will-wrap" role="group" aria-label="表里反差">
                 ${WILLPOWER_SURFACE_INNER_STATES.map(w => `
                 <button
                     type="button"
                     class="nsfw-will-pill ${w.id === DEFAULT_WILLPOWER_STATE ? 'is-active' : ''}"
                     data-willpower-select="${escapeAttr(w.id)}"
                     aria-pressed="${w.id === DEFAULT_WILLPOWER_STATE}"
+                    aria-description="${escapeAttr(w.desc)}"
                     title="${escapeAttr(w.desc)}"
                 >${escapeHtml(w.label)}</button>`).join('')}
             </div>
             <div class="nsfw-help-note" data-role="willpower-desc">
-                不强行套模板，完全交给模型顺着角色原本性格自由拿捏心口反差与分寸
+                不套预设，按角色原性格自由拿捏表里反差
             </div>
         </div>
 
@@ -951,10 +954,10 @@ function buildSetupStepsHtml(scope) {
         <!-- v3.1 今日贴身衣橱 · 鞋袜叠穿 · 香氛盲盒速览条 -->
         <div class="nsfw-mini-gacha-bar">
             <div class="nsfw-mini-gacha-top">
-                <span class="nsfw-sensory-label">🎰 今日贴身盲盒：</span>
+                <span class="nsfw-sensory-label">今日盲盒</span>
                 <div class="nsfw-head-actions">
-                    <button type="button" class="nsfw-chip-btn" data-action="roll-wardrobe-gacha" title="重摇一套今日内衣/鞋袜叠穿/香水与0~3分钟微时态">🎲 摇一签</button>
-                    <button type="button" class="nsfw-chip-btn is-blush" data-action="open-gacha-tab" title="打开四槽加锁拉霸机、概率暗癖小彩蛋与 GVU 九部位体测建档工坊">盲盒/体测工坊 ›</button>
+                    <button type="button" class="nsfw-chip-btn" data-action="roll-wardrobe-gacha" title="重摇一套今日内衣/鞋袜叠穿/香水与0~3分钟微时态">🎲 重摇</button>
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="open-gacha-tab" title="打开四槽加锁拉霸机、概率暗癖小彩蛋与 GVU 九部位体测建档工坊">盲盒体测 ›</button>
                 </div>
             </div>
             <div class="nsfw-mini-gacha-summary" data-role="mini-gacha-summary">正在装填今日衣袜与香氛签…</div>
@@ -1118,17 +1121,17 @@ function buildMoreMenuHtml() {
     <details class="nsfw-more-menu">
         <summary class="nsfw-btn nsfw-btn-ghost nsfw-more-trigger" aria-label="更多操作">更多</summary>
         <div class="nsfw-more-popover">
-            <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制 Markdown 全文</button>
-            <button type="button" class="nsfw-menu-item" data-action="restyle-current-draft">按当前所选文风改写整篇</button>
-            <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">换个倾向重新写</button>
-            <button type="button" class="nsfw-menu-item" data-action="save-stage-gated-now">存为分层破防递进绿灯组（防秒发情）</button>
-            <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">另存为单独角色世界书</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-gvu-companion-json">导出 GVU+盲盒+彩蛋扩展书 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出单独角色书 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-mvu-ejs-json">导出 MVU+EJS 动态破防世界书 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色卡内嵌世界书包 (.json)</button>
-            <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复写入前原文备份</button>
-            <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空当前草稿</button>
+            <button type="button" class="nsfw-menu-item" data-action="copy-markdown">复制全文</button>
+            <button type="button" class="nsfw-menu-item" data-action="restyle-current-draft">换文风重写</button>
+            <button type="button" class="nsfw-menu-item" data-action="change-tendency-regenerate">改倾向重写</button>
+            <button type="button" class="nsfw-menu-item" data-action="save-stage-gated-now">存为分层绿灯组</button>
+            <button type="button" class="nsfw-menu-item" data-action="save-standalone-now">存为单独世界书</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-gvu-companion-json">导出 GVU 扩展书</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-standalone-json">导出角色书 JSON</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-mvu-ejs-json">导出 MVU 世界书</button>
+            <button type="button" class="nsfw-menu-item" data-action="export-v2-bundle-json">导出 V2 角色书</button>
+            <button type="button" class="nsfw-menu-item" data-action="restore-pristine-backup" data-role="restore-btn" hidden>恢复原文备份</button>
+            <button type="button" class="nsfw-menu-item is-danger" data-action="clear-draft">清空草稿</button>
         </div>
     </details>`;
 }
@@ -1146,12 +1149,12 @@ function buildResultStageHtml(scope) {
     <div class="nsfw-result-shell" data-result-scope="${scope}">
         <div class="nsfw-view-bar">
             <div class="nsfw-seg-tabs" role="tablist" aria-label="世界书成稿与娱乐工坊切换">
-                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">自述分卡</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diary" aria-selected="false">私房手账</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="gacha" aria-selected="false">盲盒体测</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">破防试戏</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">MD 全文</button>
-                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diff" aria-selected="false">原文对比</button>
+                <button type="button" role="tab" class="nsfw-seg-tab is-active" data-tab-target="cards" aria-selected="true">分卡</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diary" aria-selected="false">手账</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="gacha" aria-selected="false">盲盒</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="sim" aria-selected="false">试戏</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="markdown" aria-selected="false">全文</button>
+                <button type="button" role="tab" class="nsfw-seg-tab" data-tab-target="diff" aria-selected="false">对比</button>
             </div>
             <select class="nsfw-mini-select" data-role="version-select" aria-label="历史版本切换" hidden></select>
         </div>
@@ -1196,8 +1199,8 @@ function buildResultStageHtml(scope) {
                             <div class="nsfw-sim-meter-head">
                                 <span class="nsfw-sim-stage-tag" data-role="sim-stage-tag">第一阶 · 人前伪装壳</span>
                                 <div class="nsfw-head-actions">
-                                    <button type="button" class="nsfw-chip-btn is-blush" data-action="extract-sim-tell" data-role="extract-sim-btn" title="把刚才多轮追击中撞出的鲜活新破绽淬炼成一张第一人称卡片补回她的自述" hidden>✨ 淬炼新破绽入稿</button>
-                                    <button type="button" class="nsfw-text-btn" data-action="reset-sim" data-role="reset-sim-btn" hidden>重置回合</button>
+                                    <button type="button" class="nsfw-chip-btn is-blush" data-action="extract-sim-tell" data-role="extract-sim-btn" title="把刚才多轮追击中撞出的鲜活新破绽淬炼成一张第一人称卡片补回她的自述" hidden>✨ 存入自述</button>
+                                    <button type="button" class="nsfw-text-btn" data-action="reset-sim" data-role="reset-sim-btn" hidden>重置</button>
                                 </div>
                             </div>
                             <div class="nsfw-sim-bars">
@@ -1223,14 +1226,14 @@ function buildResultStageHtml(scope) {
                         </div>
 
                         <div class="nsfw-sim-output nsfw-sim-thread" data-role="sim-output">
-                            <span class="oui-muted">选一句下方的试探起手式（或从「盲盒体测」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>
+                            <span class="oui-muted">选一句下方的试探起手式（或从「盲盒」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>
                         </div>
 
                         <div class="nsfw-sim-presets" data-role="sim-pursuit-chips">${simChips}</div>
 
                         <div class="nsfw-inline-row">
                             <input type="text" class="nsfw-input" data-role="sim-input" value="${escapeAttr(SIM_ACTIONS[0])}" placeholder="输入你下一步的试探或追击动作…" />
-                            <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim" data-role="run-sim-btn">发起试探</button>
+                            <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="run-sim" data-role="run-sim-btn">试探</button>
                         </div>
                     </div>
                 </div>
@@ -1251,7 +1254,7 @@ function buildResultStageHtml(scope) {
         ${isStudio ? `
         <div class="nsfw-write-bar" data-role="studio-write-bar">
             <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-write-main" data-action="write-worldbook" disabled>
-                写入当前角色条目
+                写入当前条目
             </button>
             ${buildMoreMenuHtml()}
         </div>` : ''}
@@ -1293,7 +1296,7 @@ function buildInlinePanelHtml() {
                     <div class="nsfw-status" data-role="status-bar" hidden></div>
                     <div class="nsfw-dock-row">
                         <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-generate-btn" data-role="inline-gen-btn" data-action="generate-click">
-                            开始写她的自述
+                            请选角色
                         </button>
                         <button type="button" class="nsfw-btn nsfw-btn-danger" data-action="stop-stream" hidden>
                             停止
@@ -1301,7 +1304,7 @@ function buildInlinePanelHtml() {
                     </div>
                     <div class="nsfw-dock-row" data-role="inline-write-dock" hidden>
                         <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-write-main" data-action="write-worldbook" disabled>
-                            写入当前角色条目
+                            写入当前条目
                         </button>
                         ${buildMoreMenuHtml()}
                     </div>
@@ -1339,7 +1342,7 @@ function buildStudioDialogHtml() {
                         <div class="nsfw-status" data-role="status-bar" hidden></div>
                         <div class="nsfw-generate-row">
                             <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-generate-btn" data-action="generate-click">
-                                开始写她的自述
+                                请选角色
                             </button>
                             <button type="button" class="nsfw-btn nsfw-btn-danger" data-action="stop-stream" hidden>
                                 停止
@@ -1364,12 +1367,12 @@ function buildTendencyDialogHtml() {
             <div class="nsfw-sheet-head">
                 <h3 class="nsfw-sheet-title">先定一下这次的倾向？</h3>
                 <div class="nsfw-head-actions">
-                    <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray">⚡ 灵魂X光推演</button>
+                    <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray">⚡ 推演暗癖</button>
                     <button type="button" class="nsfw-close-btn" data-action="cancel-tendency-modal" aria-label="关闭">✕</button>
                 </div>
             </div>
             <p class="nsfw-sheet-desc" id="nsfw_tendency_modal_sub">
-                写一两句你这次想看的性格态度、反差或性癖（也可点「⚡ 灵魂X光推演」一键生成 3 组反套路暗癖，或直接跳过顺着原性格发挥）。
+                写一两句想看的性格态度、反差或性癖（也可点「⚡ 推演暗癖」生成 3 组方案，或直接生成顺着原性格写）。
             </p>
             <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
             <textarea
@@ -1379,8 +1382,8 @@ function buildTendencyDialogHtml() {
                 placeholder="例如：平时对自己身材有点自卑总爱遮着，嘴上保守害羞，其实夜里做春梦或自己偷偷试探时后颈和足心极其敏感易湿……"
             ></textarea>
             <div class="nsfw-sheet-actions">
-                <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">不设限，按角色原性格写</button>
-                <button type="submit" class="nsfw-btn nsfw-btn-primary" data-action="confirm-tendency-generate">按这个倾向开始写</button>
+                <button type="button" class="nsfw-btn nsfw-btn-ghost" data-action="skip-tendency-generate">直接生成</button>
+                <button type="submit" class="nsfw-btn nsfw-btn-primary" data-action="confirm-tendency-generate">确认生成</button>
             </div>
         </form>
     </dialog>`;
@@ -1444,13 +1447,13 @@ function renderProseStyleControls() {
     for (const clrBtn of $$('[data-role="clear-imported-styles-btn"]')) {
         clrBtn.hidden = importedCount === 0;
         if (importedCount > 0) {
-            clrBtn.textContent = `清空已导入 (${importedCount})`;
+            clrBtn.textContent = `清空 (${importedCount})`;
         }
     }
 
     let descText = '';
     if (mode === 'universal') {
-        descText = '默认最通用现代自然白话 · 自动校准时代器物用词，100% 杜绝无脑古风串味（古风角色可切到「选择其他 → 中式古风」或「让模型自选」）';
+        descText = '默认最通用现代自然白话 · 自动校准时代器物用词，100% 杜绝无脑古风串味（古风角色可切到「指定文风 → 中式古风」或「AI自选」）';
     } else if (mode === 'auto') {
         descText = `当前条目识别背景：「${styleInfo.era.label}」→ 模型将自动择优匹配（推荐方向：${styleInfo.era.recommendedStyle}）`;
     } else {
@@ -1479,14 +1482,26 @@ function renderSensoryTagPills() {
 }
 
 function renderFetishTagPills() {
-    const picked = new Set((state.config.fetishTags || []).filter(id => FETISH_TAG_INDEX.has(id)));
+    const pickedIds = normalizeFetishIds(state.config.fetishTags || []);
+    const picked = new Set(pickedIds);
     for (const pill of $$('[data-fetish-toggle]')) {
         const on = picked.has(pill.dataset.fetishToggle);
         pill.classList.toggle('is-active', on);
         pill.setAttribute('aria-pressed', String(on));
     }
     for (const badge of $$('[data-role="fetish-count"]')) {
-        badge.textContent = picked.size > 0 ? `已选 ${picked.size} 项` : '随人设';
+        badge.textContent = picked.size > 0 ? `已选 ${picked.size}` : '随人设';
+    }
+    let descText = '不选则随人设；点选标签可多选叠加';
+    if (state.lastFocusedFetishId && FETISH_TAG_INDEX.has(state.lastFocusedFetishId)) {
+        const meta = FETISH_TAG_INDEX.get(state.lastFocusedFetishId);
+        descText = `${meta.label}：${meta.desc}`;
+    } else if (pickedIds.length > 0) {
+        const labels = pickedIds.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
+        descText = `已叠加：${labels.join(' · ')}`;
+    }
+    for (const descEl of $$('[data-role="fetish-desc"]')) {
+        descEl.textContent = descText;
     }
 }
 
@@ -1554,7 +1569,7 @@ function renderXrayTray() {
 
     for (const btn of $$('[data-action="run-soul-xray"]')) {
         btn.disabled = state.xrayBusy || state.busy;
-        btn.textContent = state.xrayBusy ? '⚡ 正在透视灵魂反差…' : '⚡ 灵魂X光推演';
+        btn.textContent = state.xrayBusy ? '⚡ 推演中…' : '⚡ 推演暗癖';
     }
 
     for (const tray of $$('[data-role="xray-tray"]')) {
@@ -1589,7 +1604,7 @@ function renderXrayTray() {
                     type="button"
                     class="nsfw-btn ${applied ? 'nsfw-btn-ghost' : 'nsfw-btn-primary'} nsfw-btn-compact nsfw-xray-apply-btn"
                     data-xray-apply="${idx}"
-                >${applied ? '✓ 已套用该暗癖方案与死穴分级' : '一键套用此方案（自动配好倾向 + 死穴部位）'}</button>
+                >${applied ? '✓ 已套用' : '套用方案'}</button>
             </article>`;
         }).join('');
     }
@@ -1792,14 +1807,14 @@ function renderSandboxArena() {
     for (const exBtn of $$('[data-role="extract-sim-btn"]')) {
         exBtn.hidden = !hasTurns || !state.result.trim();
         exBtn.disabled = state.simBusy || state.simExtractBusy || state.busy;
-        exBtn.textContent = state.simExtractBusy ? '✨ 正在淬炼入稿…' : '✨ 淬炼新破绽入稿';
+        exBtn.textContent = state.simExtractBusy ? '✨ 存入中…' : '✨ 存入自述';
     }
     for (const rstBtn of $$('[data-role="reset-sim-btn"]')) {
         rstBtn.hidden = !hasTurns || state.simBusy;
     }
     for (const runBtn of $$('[data-role="run-sim-btn"]')) {
         runBtn.disabled = state.simBusy || state.busy;
-        runBtn.textContent = state.simBusy ? '对手戏中…' : (hasTurns ? '继续追击' : '发起试探');
+        runBtn.textContent = state.simBusy ? '试戏中…' : (hasTurns ? '追击' : '试探');
     }
 
     const activeChips = state.simNextMoves.length > 0 ? state.simNextMoves : SIM_ACTIONS;
@@ -1812,7 +1827,7 @@ function renderSandboxArena() {
 
     for (const simBox of $$('[data-role="sim-output"]')) {
         if (!hasTurns && !state.simOutput.trim()) {
-            simBox.innerHTML = '<span class="oui-muted">选一句下方的试探起手式（或从「盲盒体测」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>';
+            simBox.innerHTML = '<span class="oui-muted">选一句下方的试探起手式（或从「盲盒」带入今日贴身衣袜穿搭），连续多轮追击看看她从嘴硬防备到步步失守的反应。</span>';
             continue;
         }
         const turnsHtml = state.simHistory.map((turn, idx) => `
@@ -1992,15 +2007,15 @@ function renderSubjectAndButtons() {
     }
 
     const genLabel = !hasEntry
-        ? '先选一个角色条目'
+        ? '请选角色'
         : isRewrite
-            ? `开始复写「${subject.name}」的自述`
-            : `顺着「${subject.name}」续写所选部位`;
-    const genTier = getBoxTextTier(state.busy ? '正在落笔…' : genLabel);
+            ? `复写「${subject.name}」`
+            : `续写「${subject.name}」`;
+    const genTier = getBoxTextTier(state.busy ? '生成中…' : genLabel);
 
     for (const btn of $$('[data-action="generate-click"]')) {
         btn.disabled = state.busy || !hasEntry;
-        btn.textContent = state.busy ? '正在落笔…' : genLabel;
+        btn.textContent = state.busy ? '生成中…' : genLabel;
         btn.dataset.nameTier = genTier;
         if (btn.dataset.role === 'inline-gen-btn') {
             btn.classList.toggle('nsfw-btn-ghost', hasResult && !state.busy);
@@ -2011,17 +2026,17 @@ function renderSubjectAndButtons() {
         stopBtn.hidden = !state.busy;
     }
 
-    let writeLabel = '写入当前角色条目';
+    let writeLabel = '写入当前条目';
     if (state.config.writeMode === 'standalone_book') {
-        writeLabel = `生成「${subject.name}」单独角色世界书`;
+        writeLabel = `存「${subject.name}」独立书`;
     } else if (state.config.writeMode === 'stage_gated') {
-        writeLabel = `存入「${subject.name}」分层破防递进绿灯组`;
+        writeLabel = `存「${subject.name}」分层绿灯`;
     } else if (state.config.writeMode === 'companion') {
-        writeLabel = `存入「${subject.name} · 私密自述」绿灯条目`;
+        writeLabel = `存「${subject.name}」绿灯子条`;
     } else if (hasEntry) {
         writeLabel = isRewrite
-            ? `写入「${subject.name}」（更新为第一人称自述）`
-            : `续写进「${subject.name}」原条目`;
+            ? `写入「${subject.name}」`
+            : `续写进「${subject.name}」`;
     }
     const writeTier = getBoxTextTier(writeLabel);
 
@@ -4497,15 +4512,16 @@ function bindAllEvents() {
             return;
         }
 
-        // v3.3 成年向性癖与情欲偏好标签多选切换（12常规 + 12非常规）
+        // v3.4 成人向性癖偏好标签多选切换（12常规 + 12进阶/小众）
         const fetishBtn = event.target.closest('[data-fetish-toggle]');
         if (fetishBtn) {
             const tid = fetishBtn.dataset.fetishToggle;
             if (FETISH_TAG_INDEX.has(tid)) {
-                const set = new Set(state.config.fetishTags || []);
+                const set = new Set(normalizeFetishIds(state.config.fetishTags || []));
                 if (set.has(tid)) set.delete(tid);
                 else set.add(tid);
                 state.config.fetishTags = FETISH_TAGS.filter(t => set.has(t.id)).map(t => t.id);
+                state.lastFocusedFetishId = tid;
                 renderFetishTagPills();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();
@@ -4753,16 +4769,18 @@ function bindAllEvents() {
             case 'roll-random-fetishes': {
                 const rolled = pickRandomFetishIds(2);
                 state.config.fetishTags = rolled;
+                state.lastFocusedFetishId = '';
                 renderFetishTagPills();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();
                 const labels = rolled.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
-                toast('success', `已抽取反差癖组合：${labels.join(' × ')}`);
+                toast('success', `已随机抽取：${labels.join(' × ')}`);
                 break;
             }
 
             case 'clear-fetishes':
                 state.config.fetishTags = [];
+                state.lastFocusedFetishId = '';
                 renderFetishTagPills();
                 refreshComposedPrompt({ force: false });
                 void persistConfig();

@@ -27,112 +27,112 @@ export const DIARY_COUNT_OPTIONS = [1, 2, 3, 4, 6];
 export const PLAYFUL_DIARY_FORMATS = [
     {
         id: 'denial_diary',
-        label: '📝 嘴硬涂改日记',
+        label: '涂改日记',
         badge: '带锁笔记本 · 涂改漏嘴页',
         desc: '一本正经拿天气/布料/太累给自己洗白，却频频写漏嘴慌忙划掉（~~...~~）的私密日记。',
         prompt: '在带锁的私密日记本上写一页绝对不给外人看的日记：先找正经借口洗白，中间穿插 3~4 处 `~~不小心写漏嘴又慌张涂掉的羞耻真心话~~`，后面立刻欲盖弥彰地找补！',
     },
     {
         id: 'dream_afterglow',
-        label: '🌙 梦醒余温备忘',
+        label: '梦醒备忘',
         badge: '私密备忘录 · 梦醒余悸',
         desc: '午休小憩、雨夜熟睡或周末清早从荒唐春梦里惊醒不到三分钟，呼吸未平胡乱敲下的余温碎片。',
         prompt: '刚从一场荒唐春梦（或半睡半醒间偷偷排解的余韵）里惊醒不到三分钟，抓起纸笔或手机记下潮热发软、贴身衣物发潮的狼狈现场与「待会儿怎么装若无其事」的慌乱懊恼；时刻随机贴合作息（如午睡醒、清早、梅雨夜，绝不千篇一律写凌晨三点）。',
     },
     {
         id: 'unsent_letter',
-        label: '✉️ 抽屉底未寄私信',
+        label: '未寄私信',
         badge: '抽屉底层 · 废稿信笺',
         desc: '对着不敢点破的「你」写下的羞怯试探与身体坦白，写完自己羞得揉皱塞进抽屉最底层。',
         prompt: '对着心里那个不敢当面点破的「你」（原设无伴侣则为假想中的心上人；有伴侣则直指伴侣），写一封永远不敢寄出去的私密废稿信，坦白白天死活不肯承认的软肋、偷穿衣袜的小心思与滚烫念头。',
     },
     {
         id: 'secret_checkup',
-        label: '🗂️ 私密体测手账',
+        label: '体测手账',
         badge: '个人秘密观察手卡',
         desc: '背着所有人偷偷记录内衣压痕、排卵期敏感变化与本月失控次数的个人小档案。',
         prompt: '用角色自己的性格口吻做一张「个人敏感度与衣袜体感观察手卡」，简短分段记下【最近勒痕最烦的贴身衣物】、【最扛不住的软肋实测】和【近期没忍住的丢人次数与嘴硬检讨】。',
     },
     {
         id: 'cart_confession',
-        label: '🛍️ 秘密置装清单',
+        label: '偷买清单',
         badge: '隐秘购物车 · 心理拉锯',
         desc: '半夜刷到不敢穿出门的细带蕾丝、薄透丝袜或香氛，加购又删掉、最后偷偷下单的心虚备注。',
         prompt: '记录一次偷偷逛贴身衣袜/香膏清单的心虚纠结（现代写加密购物车与隐蔽包裹备注，古风/奇幻写裁缝铺私订或集市偷藏）：列出 2~3 件平时端庄人设打死不会买的反差物件，边嫌弃「买了肯定没地方穿」边给自己找理由付款。',
     },
     {
         id: 'fitting_room_note',
-        label: '🪞 试衣与雾镜便签',
+        label: '雾镜便签',
         badge: '镜前独处 · 视觉破功',
         desc: '刚洗完澡起雾的镜子前或狭小试衣间里，无意瞥见自己泛红皮肤、勒痕轮廓与湿透边缝的心惊一瞥。',
         prompt: '写一段在浴室雾镜前或狭小试衣间里独处的瞬时记录：原本只是想检查衣服合不合身或擦汗，却不小心看清镜里自己泛红的眼尾、紧绷衣袜下的曲线与微妙潮热反应，慌张转开眼却又忍不住偷瞄第二眼。',
     },
     {
         id: 'anon_treehole',
-        label: '🕳️ 匿名树洞小号帖',
+        label: '匿名树洞',
         badge: '匿名马甲 · 深夜求助',
         desc: '切小号装作「我有一个朋友」发帖求助，字里行间破绽百出，一眼就能看出说的是她自己。',
         prompt: '用角色切小号/匿名发帖（古风/奇幻则为不署名折子或匿名投递问心签）的口气求助：「替我朋友问一下，平时很正经的人如果因为〇〇就腿软发湿正常吗？」——全程死撑不是自己，却不断漏出本人职业与穿搭细节穿帮。',
     },
     {
         id: 'voice_memo_draft',
-        label: '🎙️ 删掉的语音转字',
+        label: '撤回语音',
         badge: '未发送录音 · 破碎气音',
         desc: '本来录好了一段带着微哑喘息或情绪上头的话，听了一遍羞得耳根烧透立刻按掉撤回的转写残稿。',
         prompt: '写成一段「按住说话录下、回放时羞得当场删除」的语音转文字残稿：包含停顿省略号、吸气声、说了一半急刹车改口的碎句与自己最后慌乱按掉发送键的心虚自白。',
     },
     {
         id: 'thin_wall_record',
-        label: '🚪 险些撞破惊魂记',
+        label: '险些撞破',
         badge: '隔墙禁声 · 劫后余生',
         desc: '刚在被窝/屋里动情到一半，门外突然响起脚步或敲门声，死死咬袖憋声逃过一劫的心悸复盘。',
         prompt: '写一次「差半步就被人撞破失态」的惊魂实录：刚因为贴身刺激或自我排解呼吸发乱、衣袜半乱，外面偏偏传来敲门、脚步或隔壁声响；写透死死捂嘴憋声、心虚胡乱拽平衣摆开门装镇定时的腿软余悸。',
     },
     {
         id: 'laundry_evidence',
-        label: '🫧 毁尸灭迹洗衣单',
+        label: '偷洗衣物',
         badge: '洗护日常 · 灭证现场',
         desc: '蹲在洗手池边做贼一样搓洗沾湿底裤或揉平褶皱丝袜，生怕被室友/旁人看见的憋屈碎念。',
         prompt: '从「事后偷偷清洗贴身衣物销毁证据」的烟火气视角落笔：蹲在洗漱台或木盆边拿香皂拼命搓掉那小片羞人湿痕，顺带吐槽自己贴身布料湿了干得慢、藏哪里晾才不会被别人瞧见。',
     },
     {
         id: 'tipsy_ramble',
-        label: '🍷 微醺松防碎念',
+        label: '微醺碎念',
         badge: '微醺放空 · 防线滑坡',
         desc: '小酌几口或彻底累到放空后脸颊发烫，平日里死撑的冷静体面松开两条缝，吐出平时绝不敢讲的实话。',
         prompt: '写在微醺两杯或疲惫放空后的松弛语境里：平日咬紧的克制和矜持稍微溶开了一点，句式变慢变软，带着一点滚烫鼻音半迷糊地招认平日死活藏着的欲望、敏感处和莫名想被抱紧的念头。',
     },
     {
         id: 'fantasy_script',
-        label: '🎬 脑内妄想草稿',
+        label: '妄想草稿',
         badge: '午夜剧场 · 未然分镜',
         desc: '趁没人发现偷偷在心里排练的「假如真有那一天」私密分镜草稿，写着写着自己先红透脸喊停。',
         prompt: '用略带偷感的小说草稿/脑内剧场体写下角色偷偷臆想过的「假如将来某天……」未然情节（严格遵守无伴侣时不编造既有性史！）：写到越界刺激那半拍突然自己羞得打住涂掉或合上本子骂自己没出息。',
     },
     {
         id: 'aftermath_blame',
-        label: '💢 回魂羞恼检讨书',
+        label: '羞恼检讨',
         badge: '冷静复盘 · 气急败坏',
         desc: '快感退潮彻底清醒后的自我清算，一边咬牙写检讨发誓下不为例，一边心虚知道下次照样破功。',
         prompt: '写成一篇气急败坏又嘴硬的「自我检讨书」（可带 1、2、3 条款）：在彻底冷静下来后羞恼复盘自己怎么这么不经撩、哪处软肋太不争气、发誓往后守住体面，却在最后一条自己都心虚泄了气。',
     },
     {
         id: 'sensory_trigger_log',
-        label: '📌 高危扳机避雷表',
+        label: '弱点避雷',
         badge: '危险预警 · 绝对禁碰',
         desc: '一本正经整理出来的「一旦被碰到/听到绝对会破功」私房避雷清单，看着像防备指南，实则全是弱点自白。',
         prompt: '用清单体列出 3~4 条「日常高危避雷项」（如：某类贴身衣袜勒痕、贴耳说话声线、某个光线环境或冷热温差），每条标出危险等级与自己中招后嘴硬撑不住的具体生理破绽。',
     },
     {
         id: 'garment_dress_journal',
-        label: '👗 贴身织物触感志',
+        label: '衣袜手记',
         badge: '法式私记 · 衣物与温度',
         desc: '借鉴法式私密日记传统，借今天贴身内衣、丝袜、潮气与布料褶皱的变化，侧写内心暗涌的情欲热度。',
         prompt: '借鉴 Anaïs Nin 等法式私密手记笔触：克制不流俗，专注记录贴身织物（棉布/蕾丝/丝袜/衬衣）一整天从干爽微凉到被体温薄汗烘热潮湿、贴合身体起伏与摩擦留印的细腻感官演变，暗藏滚烫欲望。',
     },
     {
         id: 'pillow_talk_echo',
-        label: '🛏️ 枕边余韵碎记',
+        label: '枕边余韵',
         badge: '退潮软糯 · 卸防坦白',
         desc: '日系事后ピロートーク风味：风暴停歇后整个人窝在被窝里防备归零，罕见地卸下硬壳流露出软糯依赖。',
         prompt: '捕捉高潮或激烈心动彻底退潮后的几分钟——浑身发软汗湿、嗓音微哑、窗外静下来；防备暂时归零，用格外柔和坦率的短句记下此刻贪恋暖被、希望被人轻拍哄着安抚或替自己擦净留痕的脆弱私心。',
@@ -178,7 +178,7 @@ export function pickPlayfulDiaryBatch({ pinnedIds = [], count = 4 } = {}) {
 export const ORGAN_REGISTERS = [
     {
         id: 'natural_colloquial',
-        label: '现代自然直白（默认）',
+        label: '自然直白（默认）',
         short: '自然直白',
         desc: '贴合角色教养的当代直白口语（胸、乳头、乳晕、大腿根、阴蒂、阴唇、小穴、内壁、爱液/水），零含糊代称、零古风串味。',
         prompt: `【器官与动作语域锁：现代自然直白口语】
@@ -186,7 +186,7 @@ export const ORGAN_REGISTERS = [
     },
     {
         id: 'jp_acg_eroge',
-        label: '日系黄油 / Eroge 官能语域',
+        label: '日系 Eroge',
         short: '日系Eroge',
         desc: '纯正二次元/Galgame/日系同人色情语域（蜜穴、膣内、膣壁、子宫口、阴核、爱液、潮吹、绝顶、雌穴），镜头特写感极强。',
         prompt: `【器官与动作语域锁：日系 ACG / Eroge 官能语域】
@@ -194,7 +194,7 @@ export const ORGAN_REGISTERS = [
     },
     {
         id: 'raw_vulgar',
-        label: '民间粗野直白（高冲击糙话）',
+        label: '直白糙话',
         short: '粗野直球',
         desc: '去一切文雅遮羞布的市井糙话（奶子、奶头、逼、骚逼、嫩肉、骚水、屁眼），适合放浪直球或极度羞耻的反差破防自骂。',
         prompt: `【器官与动作语域锁：民间粗野直球语域（宁糙勿雅）】
@@ -202,7 +202,7 @@ export const ORGAN_REGISTERS = [
     },
     {
         id: 'clinical_cold',
-        label: '冷静临床 / 解剖去羞耻语域',
+        label: '临床冷感',
         short: '临床冷感',
         desc: '克制精准的生理词汇（乳房、乳晕、阴阜、阴蒂包皮、阴道内壁、前庭、粘膜充血、分泌液），适合高智/医生/舰长/机械理智型角色。',
         prompt: `【器官与动作语域锁：冷静临床与生理反差语域】
@@ -735,21 +735,22 @@ export function renderPlayfulDiaryPanelHtml({
             class="nsfw-diary-pin-chip ${pinned ? 'is-pinned' : ''}"
             data-diary-pin="${escapeDiaryHtml(f.id)}"
             aria-pressed="${pinned}"
+            aria-description="${escapeDiaryHtml(f.desc)}"
             title="${escapeDiaryHtml(f.desc)}"
         >${pinned ? '📌 ' : ''}${escapeDiaryHtml(f.label)}</button>`;
     }).join('');
 
     const ctaLabel = diaryBusy
-        ? `✍️ 正在偷写 ${safeCount} 篇私房手账…`
+        ? '生成中…'
         : pinCount > 0 && randomCount > 0
-            ? `🎲 一键生成 ${safeCount} 篇（固定 ${pinCount} + 随机 ${randomCount}）`
+            ? `🎲 生成 ${safeCount} 篇 (定${pinCount}随${randomCount})`
             : pinCount === safeCount
-                ? `📌 一键生成已固定的 ${safeCount} 篇手账`
-                : `🎲 一键随机偷看 ${safeCount} 篇手账`;
+                ? `📌 生成已定 ${safeCount} 篇`
+                : `🎲 随机生成 ${safeCount} 篇`;
 
     const summaryText = pinCount > 0
-        ? `📌 已固定 ${pinCount} 项（生成时其余 ${randomCount} 篇从剩余花样池随机抽）`
-        : `📌 固定心仪题材：当前全随机（共 ${PLAYFUL_DIARY_FORMATS.length} 种花样）`;
+        ? `已固定 ${pinCount} 项（另随机 ${randomCount}）`
+        : `固定题材 · 全随机 (${PLAYFUL_DIARY_FORMATS.length}种)`;
 
     const hasItems = Array.isArray(diaryItems) && diaryItems.length > 0;
     const cardsHtml = hasItems
@@ -761,7 +762,7 @@ export function renderPlayfulDiaryPanelHtml({
                     <span class="nsfw-diary-mode-tag ${item.isPinned ? 'is-pinned' : ''}">${item.isPinned ? '📌 固定' : '🎲 随机'}</span>
                     ${item.timeTag ? `<span class="nsfw-diary-time-tag">${escapeDiaryHtml(item.timeTag)}</span>` : ''}
                 </div>
-                <button type="button" class="nsfw-text-btn" data-action="copy-single-diary" data-diary-idx="${idx}">复制本篇</button>
+                <button type="button" class="nsfw-text-btn" data-action="copy-single-diary" data-diary-idx="${idx}">复制</button>
             </header>
             ${item.title ? `<h4 class="nsfw-diary-title">${escapeDiaryHtml(item.title)}</h4>` : ''}
             <div class="nsfw-diary-paper-body oui-prose">
@@ -775,19 +776,19 @@ export function renderPlayfulDiaryPanelHtml({
                 <span class="nsfw-diary-owner">${escapeDiaryHtml(subjectName)} · 私藏勿看</span>
             </header>
             <div class="nsfw-diary-paper-body oui-prose">
-                <p class="oui-muted">不用自己一篇篇挑！直接点上方按钮，一次随机抽写 <strong>${safeCount} 篇</strong>风格完全不同的「${escapeDiaryHtml(subjectName)}」私房小剧场（含嘴硬涂改日记、匿名小号求助帖、秘密购物车、试衣雾镜便签、毁尸灭迹洗衣单、法式贴身织物志、枕边余韵碎记等 16 种）。想必看某几个题材，展开「固定心仪题材」点一下即可钉住。</p>
+                <p class="oui-muted">不用逐篇挑，点上方按钮一次随机生成 <strong>${safeCount} 篇</strong>不同体裁的「${escapeDiaryHtml(subjectName)}」私房小剧场（含涂改日记、匿名树洞、偷买清单、雾镜便签、偷洗衣物、衣袜手记、枕边余韵等 16 种）。想必看哪几项，展开下方「固定题材」点选即可。</p>
             </div>
         </article>`;
 
     return `
     <div class="nsfw-diary-shell">
         <div class="nsfw-diary-isolation-note">
-            <span>🔒 <strong>纯娱乐番外读物 · 不会写入世界书</strong> —— 世界书主条目保持全场景准确；下面 16 种私房小剧场仅供偷看把玩或存为本地纪念。</span>
+            <span>🔒 <strong>纯娱乐番外读物 · 不会写入世界书</strong> —— 世界书主条目保持全场景准确；以下 16 种小剧场仅供阅览或导出本地纪念。</span>
         </div>
 
         <div class="nsfw-diary-controls">
             <div class="nsfw-diary-count-row">
-                <span class="nsfw-sensory-label">每次生成：</span>
+                <span class="nsfw-sensory-label">生成篇数</span>
                 <div class="nsfw-diary-count-pills" role="group" aria-label="每次生成手账篇数">
                     ${countPills}
                 </div>
@@ -798,15 +799,15 @@ export function renderPlayfulDiaryPanelHtml({
                     ${escapeDiaryHtml(ctaLabel)}
                 </button>
                 ${hasItems ? `
-                <button type="button" class="nsfw-chip-btn" data-action="copy-playful-diary">📋 复制全部</button>
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="download-playful-diary">💾 导出合集 (.md)</button>
+                <button type="button" class="nsfw-chip-btn" data-action="copy-playful-diary">复制全部</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="download-playful-diary">导出 MD</button>
                 ` : ''}
             </div>
 
             <details class="nsfw-diary-pool-details">
                 <summary class="nsfw-diary-pool-summary">
                     <span>${escapeDiaryHtml(summaryText)}</span>
-                    ${pinCount > 0 ? `<button type="button" class="nsfw-text-btn" data-action="clear-diary-pins">清空固定</button>` : ''}
+                    ${pinCount > 0 ? `<button type="button" class="nsfw-text-btn" data-action="clear-diary-pins">清空</button>` : ''}
                 </summary>
                 <div class="nsfw-diary-pin-grid" role="group" aria-label="固定私房手账题材">
                     ${pinChips}

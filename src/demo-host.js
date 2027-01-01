@@ -835,7 +835,7 @@ function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
         lines.push(`step_${stepId} = CollapseStep("${stepId}", "${phase}", "${trigger}", "${reaction}")`);
     }
 
-    const kinkMatch = userPrompt.match(/## 角色隐秘性癖与情欲偏好[\s\S]*?- 【(?:非常规)?性癖：([^】]+)】/);
+    const kinkMatch = userPrompt.match(/## 角色隐秘性癖与情欲偏好[\s\S]*?- 【(?:进阶|非常规)?性癖：([^】]+)】/);
     const kinkHint = kinkMatch ? kinkMatch[1].split('/')[0].trim() : '';
 
     pickedIds.forEach((id, pIdx) => {

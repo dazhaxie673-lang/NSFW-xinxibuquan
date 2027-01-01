@@ -306,9 +306,9 @@ export function renderGvuDossierCardHtml(profile) {
                 <span class="nsfw-help-note">自我探索与双人实战解绑 + 不对称日常护理肌理；可一键复制首楼 <code>&lt;GlobalUpdateVariable_nsfw_body&gt;</code> 建档块直接点亮 <code>NSFW_v7-GVU</code> 状态栏！</span>
             </div>
             <div class="nsfw-gacha-banner-btns">
-                <button type="button" class="nsfw-chip-btn" data-action="resync-gvu-profile">🔄 从当前设定重算</button>
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="copy-gvu-patch">📋 复制 GVU 首楼建档块</button>
-                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="export-gvu-companion-json">导出 GVU+盲盒扩展书 (.json)</button>
+                <button type="button" class="nsfw-chip-btn" data-action="resync-gvu-profile">重算</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="copy-gvu-patch">复制建档块</button>
+                <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="export-gvu-companion-json">导出扩展书</button>
             </div>
         </div>
 

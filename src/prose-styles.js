@@ -13,13 +13,13 @@ export const PROSE_STYLE_MODES = [
     },
     {
         id: 'auto',
-        label: '让模型自选',
+        label: 'AI自选',
         shortDesc: 'AI 先读角色世界观与性格底色，从现代/日轻/西幻/都市情欲/古韵中自动择优匹配',
     },
     {
         id: 'pick',
-        label: '选择其他',
-        shortDesc: '从 12 款精选 AIRP 文风、酒馆预设导入文风或手写自定义文风中指定',
+        label: '指定文风',
+        shortDesc: '从 17 款内置文风、酒馆预设导入文风或手写自定义文风中指定',
     },
 ];
 
@@ -62,7 +62,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'modern_daily',
         group: 'modern',
-        label: '现代都市生活流',
+        label: '现代生活流',
         tag: '松弛日常',
         allowArchaic: false,
         desc: '当代都市/校园自然口语，从通勤穿搭、浴室花洒与被窝日常切入，烟火气与私密体温交融。',
@@ -73,7 +73,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'urban_desire',
         group: 'modern',
-        label: '现代成年情欲（禁欲反差）',
+        label: '成年情欲',
         tag: '张力拉满',
         allowArchaic: false,
         desc: '克制体面的成年外壳与滚烫欲望正面冲撞，触觉与衣料紧绷感优先，慢热蓄力至溃堤。',
@@ -84,7 +84,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'tucao_confession',
         group: 'modern',
-        label: '深夜损友吐槽（自嘲活人腔）',
+        label: '深夜吐槽',
         tag: '活人感爆表',
         allowArchaic: false,
         desc: '像半夜窝在沙发跟死党倒苦水自嘲，冷幽默吐槽自己不争气的敏感身体，鲜活接地气。',
@@ -97,7 +97,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'acg_lightnovel',
         group: 'acg',
-        label: '日系轻小说（自由间接体）',
+        label: '日系轻小说',
         tag: '二次元首选',
         allowArchaic: false,
         desc: '电击文库/MF文库J式轻快节奏，叙述即角色心声，心口不一的碎碎念与鲜明个人语癖。',
@@ -108,7 +108,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'galgame_heartbeat',
         group: 'acg',
-        label: 'Galgame 近距心跳（微甜私昵）',
+        label: 'Galgame 心跳',
         tag: '耳畔呼吸',
         allowArchaic: false,
         desc: '近距离贴身镜头，放大耳根发烫、发梢黏肤、捏衣角与湿润微喘的细腻少女心绪。',
@@ -121,7 +121,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'haitang_lush',
         group: 'erotic',
-        label: '海棠浓艳肉欲（湿热拉丝）',
+        label: '海棠浓艳',
         tag: '高浓色气',
         allowArchaic: false,
         desc: '潮湿黏腻的高密度肉欲感官轰炸，放大充血、体液拉丝与羞耻快感，现代白话不古腐。',
@@ -132,7 +132,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'explicit_blunt',
         group: 'erotic',
-        label: '现代直白露骨（大白话直球）',
+        label: '现代直白',
         tag: '零遮掩直给',
         allowArchaic: false,
         desc: '用最直接的现代口语大白话直称器官、体液与动作，利落短句直给生理冲击，绝不绕弯。',
@@ -143,7 +143,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'subtle_tension',
         group: 'erotic',
-        label: '含蓄拉丝（暧昧擦边·欲说还休）',
+        label: '含蓄拉丝',
         tag: '高级擦边',
         allowArchaic: false,
         desc: '不堆砌粗口，专写衣料绷紧、袜口勒痕、走光边缘与湿透布料的隐秘窥视欲，越藏越色。',
@@ -154,7 +154,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'sensory_asmr',
         group: 'erotic',
-        label: '脉冲感官失控（水泽拟声ASMR）',
+        label: 'ASMR 感官',
         tag: '听觉触觉特化',
         allowArchaic: false,
         desc: '触觉与湿润水声、断续鼻音气喘绝对优先，脉冲式层层堆高生理刺激直至大脑空白。',
@@ -165,7 +165,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'gentle_sensual',
         group: 'erotic',
-        label: '温柔女性向官能（沉静体温）',
+        label: '温柔官能',
         tag: '细腻不粗鄙',
         allowArchaic: false,
         desc: '沉静细腻的女性向体感，重呼吸起伏、体温浸润与直白干净的现代用词，绝无油腻粗鄙感。',
@@ -176,7 +176,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'visual_flirt',
         group: 'erotic',
-        label: '视觉慢热官能（画面凝视）',
+        label: '视觉慢热',
         tag: '特写分镜',
         allowArchaic: false,
         desc: '像特写镜头般凝视姿态、光线与衣着曲线，在克制试探与切肤触感间慢热拉满性张力。',
@@ -189,7 +189,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'cinema_baimiao',
         group: 'genre',
-        label: '冷感电影白描（零修饰镜头）',
+        label: '电影白描',
         tag: '克制高级',
         allowArchaic: false,
         desc: '砍掉形容词堆砌与心理总结，全靠动作链、器物痕迹、停顿与真实生理反应说话。',
@@ -200,7 +200,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'western_fantasy',
         group: 'genre',
-        label: '写实西幻 / 奇幻译本腔',
+        label: '写实西幻',
         tag: '西幻严禁古风',
         allowArchaic: false,
         desc: '经典奇幻小说现代白话译本感，皮革、火塘、雨水与旅店木床，彻底隔绝中式古风修仙词。',
@@ -213,7 +213,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'classical_ancient',
         group: 'ancient',
-        label: '古风雅致白话（七白三古 · 留白）',
+        label: '古风白话',
         tag: '清雅古风',
         allowArchaic: true,
         desc: '七分流畅白话配三分古典意韵，小衣、木簪、卧榻与烛影留白，端庄礼数下藏滚烫肉感。',
@@ -224,7 +224,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'gufeng_huajian',
         group: 'ancient',
-        label: '古风花间辞色（闺阁心事 · 香艳）',
+        label: '花间辞色',
         tag: '闺阁香艳',
         allowArchaic: true,
         desc: '简净流丽的古意白话，善写闺阁小女儿嘴上不认、心底打鼓的揣度心思与锦被春潮。',
@@ -235,7 +235,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'gufeng_honglou',
         group: 'ancient',
-        label: '明清世情古白话（红楼闺闱韵味）',
+        label: '明清古白话',
         tag: '明清话本',
         allowArchaic: true,
         desc: '纯正明清近代古白话语感，吃穿起居器物考究，红烛帐暖间的浓郁古典肉欲风情。',
@@ -246,7 +246,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'xianxia_jianghu',
         group: 'ancient',
-        label: '修仙江湖反差（仙风侠骨 × 私下活人）',
+        label: '修仙江湖',
         tag: '仙侠武侠',
         allowArchaic: true,
         desc: '人前高冷剑修/师尊/女侠，关起洞府禁制或房门后却是会吐槽、受不住敏感道体的活人。',
@@ -259,7 +259,7 @@ export const BUILTIN_PROSE_STYLES = [
     {
         id: 'custom',
         group: 'custom',
-        label: '自定义文风（手写或粘贴预设）',
+        label: '自定义文风',
         tag: '自由定制',
         allowArchaic: false,
         desc: '在下方直接输入你想要的作家风格，或粘贴任意酒馆 AIRP 预设里的文风片段。',
@@ -270,47 +270,47 @@ export const BUILTIN_PROSE_STYLES = [
 export const BUILTIN_PROSE_STYLE_INDEX = new Map(BUILTIN_PROSE_STYLES.map(s => [s.id, s]));
 
 /**
- * 8 项提炼自全球高口碑创作社区（AIRP / AO3 / Pixiv R-18 / 韩网 19+ / 法式触感日记）的「感官与笔法加料开关」
+ * 8 项提炼自全球高口碑创作社区（AIRP / AO3 / Pixiv R-18 / 韩网 19+ / 法式触感日记）的「描写侧重开关」
  */
 export const SENSORY_FOCUS_TAGS = [
     {
         id: 'lingerie_imprint',
-        label: '👙 衣袜勒痕与湿印',
+        label: '勒痕湿印',
         prompt: '【服饰勒痕与湿印特写】：严禁把身体写成真空白板！必须写出贴身内衣/底裤/袜口在软肉上压出的浅粉勒痕、布料被胸臀顶紧的张力，以及被汗水或爱液浸湿后颜色变深、黏附在皮肤上的触感。',
     },
     {
         id: 'half_dressed',
-        label: '👔 半脱阻隔拉扯',
+        label: '衣着阻隔',
         prompt: '【半脱遮掩与衣着阻隔】：比起一丝不挂，重点放大日常体面外衣未脱完时的错位张力——扣子解开半截、上衣推卡在胸口、裙摆掀起或底裤只拨开一侧边缝，布料卡顿与摩擦把羞耻放大十倍。',
     },
     {
         id: 'sweat_scent',
-        label: '💧 体温薄汗与贴肤香',
+        label: '体温汗香',
         prompt: '【体温差、薄汗与大白话体香】：放大皮肤发热后的细密薄汗光泽、黏在颈侧鬓角的湿发、滚烫鼻息，以及平时清淡洗护味与动情湿透后贴肤体香之间的反差（严禁写“前调/中调/后调”）。',
     },
     {
         id: 'vocal_dialogue',
-        label: '🫦 破碎气音对白化',
+        label: '喘息对白',
         prompt: '【喘息、低骂与梦呓对白化】：凡是春梦梦呓、独处自摸漏出的鼻音、急喘、敬语破音或假想讨饶，一律写成带引号的真实破碎人声（「唔……嗯……」「慢一点……哈啊……」），严禁用旁白敷衍概括。',
     },
     {
         id: 'tsundere_cracks',
-        label: '⚡ 嘴硬与身体打脸',
+        label: '言行拆台',
         prompt: '【言行错位与生理拆台】：强化嘴上找借口死撑体面与身体诚实失控之间的反差——嘴里越说「没什么」「真麻烦」，夹紧发颤的大腿、蜷紧的脚趾与湿透拉丝的底裤越是当场打脸。',
     },
     {
         id: 'pacing_tension',
-        label: '⏳ 慢火吊胃口停顿',
+        label: '慢热拉扯',
         prompt: '【焦らし慢燃与刻意悬停】：汲取日系焦らし与英文 Slow Burn 精髓——故意拉长似碰非碰的距离感、贴近边缘却停半拍的煎熬等待与刻意克制的呼吸停顿，绝不粗暴一秒直奔终点。',
     },
     {
         id: 'sound_asmr',
-        label: '🎧 布料水声近耳放大',
+        label: '水声耳语',
         prompt: '【近耳 ASMR 微声学特写】：强化安静环境下的微弱声响——丝袜与棉布摩擦声、吞咽口水的喉结轻响、指腹捻过湿热软肉的细微水泽声，以及被捂在掌心或袖口里闷不住的湿软气音。',
     },
     {
         id: 'afterglow_snap',
-        label: '🫧 退潮余韵与回魂反扑',
+        label: '事后余韵',
         prompt: '【退潮脆弱与回魂反差（Aftercare）】：绝不高潮一结束就草草收尾！重点写攀顶退潮后那几分钟汗湿脱力、嗓音微哑、贪恋安抚的软糯空隙，以及回过神来羞恼蒙被子或嘴硬不认账的活人余韵。',
     },
 ];

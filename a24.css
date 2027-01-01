@@ -3603,8 +3603,11 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     color: var(--nsfw-ink-soft);
     border-radius: 999px;
     padding: 4px 10px;
-    min-height: 29px;
+    min-inline-size: 40px;
+    min-block-size: 30px;
+    text-align: center;
     font-size: 11.8px;
+    font-weight: 500;
     line-height: 1.2;
     cursor: pointer;
     transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -3627,6 +3630,18 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     border-color: var(--nsfw-accent);
     color: var(--nsfw-accent-ink);
     font-weight: 600;
+}
+
+:where(
+    .nsfw-kink-pill,
+    .nsfw-will-pill,
+    .nsfw-sensory-pill,
+    .nsfw-part-pill,
+    .nsfw-diary-pin-chip,
+    .nsfw-diary-count-btn
+):focus-visible {
+    outline: 2px solid var(--nsfw-accent);
+    outline-offset: 2px;
 }
 
 .nsfw-diary-count-row {
@@ -3765,13 +3780,24 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     gap: 5px;
 }
 
+@media (pointer: coarse) {
+    .nsfw-kink-pill,
+    .nsfw-will-pill,
+    .nsfw-sensory-pill,
+    .nsfw-part-pill,
+    .nsfw-diary-pin-chip,
+    .nsfw-diary-count-btn {
+        min-block-size: 34px;
+    }
+}
+
 @media (max-width: 540px) {
     .nsfw-gacha-grid,
     .nsfw-gvu-matrix {
         grid-template-columns: minmax(0, 1fr);
     }
     .nsfw-will-wrap {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
@@ -3789,9 +3815,16 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
         padding: 5px 8px;
         font-size: 11.6px;
     }
-    .nsfw-lens-wrap,
-    .nsfw-will-wrap {
+    .nsfw-lens-wrap {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .nsfw-will-wrap {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+    }
+    .nsfw-will-pill {
+        padding: 5px 4px;
+        font-size: 11.4px;
     }
     .nsfw-sim-bars {
         grid-template-columns: minmax(0, 1fr);
