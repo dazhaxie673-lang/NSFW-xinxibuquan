@@ -3556,10 +3556,222 @@ html body #nsfw_tendency_dialog .nsfw-sheet-title {
     margin: 10px 0;
 }
 
+/* ── v3.3 全球性癖偏好区（常规 + 非常规反差）与 16 模板批量随机手账 ── */
+.nsfw-kink-block {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    min-width: 0;
+}
+
+.nsfw-kink-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.nsfw-kink-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.nsfw-kink-group-label {
+    font-size: 11.2px;
+    color: var(--nsfw-muted);
+    letter-spacing: 0.02em;
+}
+
+.nsfw-kink-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-width: 0;
+}
+
+.nsfw-kink-pill {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-surface);
+    color: var(--nsfw-ink-soft);
+    border-radius: 999px;
+    padding: 4px 10px;
+    min-height: 29px;
+    font-size: 11.8px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    max-width: 100%;
+    word-break: break-word;
+}
+
+.nsfw-kink-pill.is-niche {
+    border-style: dashed;
+}
+
+.nsfw-kink-pill:hover {
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+}
+
+.nsfw-kink-pill.is-active {
+    background: var(--nsfw-accent);
+    border-style: solid;
+    border-color: var(--nsfw-accent);
+    color: var(--nsfw-accent-ink);
+    font-weight: 600;
+}
+
+.nsfw-diary-count-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.nsfw-diary-count-pills {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.nsfw-diary-count-btn {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    color: var(--nsfw-ink-soft);
+    border-radius: 999px;
+    padding: 3px 9px;
+    min-height: 27px;
+    font-size: 11.5px;
+    cursor: pointer;
+}
+
+.nsfw-diary-count-btn.is-active {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 600;
+}
+
+.nsfw-diary-pool-details {
+    border-top: 1px dashed var(--nsfw-border);
+    padding-top: 7px;
+    min-width: 0;
+}
+
+.nsfw-diary-pool-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11.8px;
+    color: var(--nsfw-ink-soft);
+    cursor: pointer;
+    list-style: none;
+    flex-wrap: wrap;
+}
+
+.nsfw-diary-pool-summary::-webkit-details-marker {
+    display: none;
+}
+
+.nsfw-diary-pin-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+    min-width: 0;
+}
+
+.nsfw-diary-pin-chip {
+    appearance: none;
+    border: 1px solid var(--nsfw-border);
+    background: var(--nsfw-bg-elev);
+    color: var(--nsfw-ink-soft);
+    border-radius: 8px;
+    padding: 4px 8px;
+    min-height: 29px;
+    font-size: 11.5px;
+    cursor: pointer;
+    max-width: 100%;
+    word-break: break-word;
+}
+
+.nsfw-diary-pin-chip.is-pinned {
+    background: var(--nsfw-accent-soft);
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    font-weight: 600;
+}
+
+.nsfw-diary-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.nsfw-diary-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.nsfw-diary-mode-tag {
+    font-size: 10.6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--nsfw-border);
+    color: var(--nsfw-muted);
+    background: var(--nsfw-surface);
+}
+
+.nsfw-diary-mode-tag.is-pinned {
+    border-color: var(--nsfw-border-strong);
+    color: var(--nsfw-ink);
+    background: var(--nsfw-accent-soft);
+}
+
+.nsfw-diary-time-tag {
+    font-size: 11px;
+    color: var(--nsfw-muted);
+}
+
+.nsfw-diary-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--nsfw-ink);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.nsfw-will-wrap {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+}
+
 @media (max-width: 540px) {
     .nsfw-gacha-grid,
     .nsfw-gvu-matrix {
         grid-template-columns: minmax(0, 1fr);
+    }
+    .nsfw-will-wrap {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 

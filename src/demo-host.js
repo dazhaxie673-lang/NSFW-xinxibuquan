@@ -453,43 +453,102 @@ function buildMockCollapseSteps(charName, useAncient = false) {
     ];
 }
 
-function buildMockPlayfulDiaryText(sysPrompt = '', userPrompt = '') {
+function buildMockPlayfulDiaryBatchText(sysPrompt = '', userPrompt = '') {
     const useAncient = detectAncientModeFromPrompt(sysPrompt, userPrompt);
     const cname = userPrompt.match(/角色：([^\n]+)/)?.[1]?.trim() || '林知夏';
-    const wardrobeLine = userPrompt.match(/今日贴身小细节参考：([^\n]+)/)?.[1]?.trim() || '浅杏无钢圈软棉内衣 / 黑色密织过膝棉袜';
+    const wardrobeLine = userPrompt.match(/今日贴身小细节参考[^：]*：([^\n]+)/)?.[1]?.trim() || '浅杏无钢圈软棉内衣 / 黑色密织过膝棉袜';
+    const underwear = wardrobeLine.split('/')[0]?.trim() || '纯棉贴身内衣';
+    const requestedIds = [...userPrompt.matchAll(/id="([a-z_]+)"/g)].map(m => m[1]);
+    const ids = requestedIds.length > 0 ? requestedIds : ['denial_diary', 'dream_afterglow', 'anon_treehole', 'cart_confession'];
 
-    let text = '';
-    if (sysPrompt.includes('凌晨 03:17')) {
-        text = [
-            `### 03:17 · 加密备忘（绝对不许第二个人看见）`,
-            `完了……刚醒过来手心全是汗，呼吸到现在还没平下去。明明十一点半关掉数位屏的时候只是正常躺下睡觉的，怎么又做那种荒唐到没法见人的梦了……`,
-            `梦里被人从背后按在画架边上，温热的气息一直往我耳后和锁骨窝里钻，吓得我想推都使不上劲。刚才惊醒的时候双腿还死死夹着被角，身上这套${wardrobeLine.split('/')[0].trim()}贴在胸口烫得吓人，底下棉质底裤更是湿黏黏地糊了一小片，连大腿根都滑腻发酸。`,
-            `天亮八点半还有助教早课，黑眼圈要是遮不住可怎么跟学生交代啊……先爬起来去浴室偷偷换一条干净的，刚才梦里那种丢死人的画面绝对不准再回想第二遍了！`,
-        ].join('\n\n');
-    } else if (sysPrompt.includes('永远不敢寄出去')) {
-        text = [
-            `### 锁在抽屉最底层的废稿（写完就藏起来）`,
-            `反正这封东西永远不会递到你手上，我也就借着关灯后的胆子写这一回。`,
-            `白天你在旁边看我改画、或者离我不到半步说话的时候，我总是下意识把针织开衫领口往上拽，回话也干巴巴的——其实根本不是嫌你烦。我是怕你再往前靠半寸，就会听见我突然乱掉的心跳，或者看见我耳根红透的蠢样子。`,
-            `今天我甚至偷偷穿了${wardrobeLine}，在穿衣镜前站了半天又心虚得全遮进宽松外衣底下。要是有哪天夜里下了雨、房间里没开大灯，你真敢不听我那些嘴硬借口，伸手按住我发抖的手腕往怀里带……我大概连三秒钟的架子都端不住吧。`,
-        ].join('\n\n');
-    } else if (sysPrompt.includes('个人身体敏感度与失控记录小档案')) {
-        text = [
-            `### ${cname} · 私密身体观察小手卡（严禁外泄）`,
-            `**【近期贴身衣袜勒痕与麻烦部位】**\n最近赶稿总穿${wardrobeLine}。胸口稍微跑快两步就闷胀晃动得厉害，只能靠宽松外衣遮；久坐一下午后过膝袜口在大腿根勒出的那圈浅粉压痕又热又痒，晚上脱袜子时自己指尖擦过都会打颤。`,
-            `**【最扛不住的致命死穴实测】**\n头号软肋还是耳垂后方到锁骨窝那一小片——洗澡时花洒温水冲上去都会呼吸乱拍、膝盖发软；乳尖和腿根内侧更是连细软布料磨久了都会悄悄充血发硬。`,
-            `**【本月独处没忍住的丢人检讨】**\n周三雨夜和今晚一共没忍住两次……明明每次都发誓只是隔着棉布揉一下就睡，结果最后总是咬着袖口憋声把底裤弄得湿透，事后还得做贼一样连夜搓洗干净。下周绝对要克制一点！`,
-        ].join('\n\n');
-    } else {
-        text = [
-            `### 11月14日 · 夜雨 · 带锁日记本`,
-            `今天在画室待到快十点才回来，总觉得空调暖风开得太闷了，害得我穿了一整天的${wardrobeLine}一直贴在皮肤上发潮。对，纯粹就是屋里太闷加上布料不够透气，~~才不是因为傍晚改画时脑子里突然走神乱想被人从背后贴着耳根说话，结果站在讲台边底下就偷偷湿了一小块~~！`,
-            `刚才洗完澡擦身体的时候也是，穿衣镜上全是水雾，我只是顺手检查了一下内衣下围和过膝袜口有没有勒伤皮肤而已。~~其实手指刚碰到锁骨下面和发胀的乳尖，腿根就酸软得差点站不稳，对着雾蒙蒙的镜子夹着腿喘了好半天~~……总之这种换季皮肤敏感很正常，谁都会有的！`,
-            `睡前把刚换下来的底裤顺手洗掉了，绝对只是因为我有睡前洗衣物的卫生好习惯，~~要是留到明天早上看见上面那片黏糊糊的湿痕我肯定会羞死过去~~。好了不写了，锁进抽屉最底下，明天早上必须把开衫扣子系到最上面一颗！`,
-        ].join('\n\n');
-    }
+    const mockLibrary = {
+        denial_diary: {
+            title: '带锁笔记 · 空调开太热了而已',
+            time: '周四晚 · 22:48 雨后',
+            body: `今天画室空调暖风肯定坏了，害得我穿了一整天的${underwear}一直闷得发潮。对，纯属天气闷加上布料不透气，~~才不是午休时不小心走神妄想被人贴着耳后说话，站在讲台边底下就偷偷湿了一小块~~！\n\n刚洗澡照镜子我只是认真检查一下袜口有没有勒伤皮肤而已，~~其实指尖刚蹭过锁骨窝腿就发软了，对着雾镜夹着腿喘了半天~~。好了不写了，明天必须把领扣系到最上面一颗！`,
+        },
+        dream_afterglow: {
+            title: '午睡刚醒 · 脑子一片发懵',
+            time: '周六午后 · 14:12',
+            body: `完了……明明只是趴在窗边打了个四十分钟的盹，怎么一醒来手心全是汗、呼吸还没平下去。梦里不知怎么被逼到墙角，温热的气息一直往耳垂和锁骨窝里钻，想推都使不上劲。\n\n刚才直起身时才发现双腿还死死并着，身上这件${underwear}贴得发烫，底裤更是潮湿黏人。窗外还有鸟叫呢，大白天的做这种没法见人的梦，待会儿怎么若无其事出门买咖啡啊！`,
+        },
+        unsent_letter: {
+            title: '塞在抽屉最底层的废稿',
+            time: '周二深夜 · 台灯将熄',
+            body: `反正这页纸永远不会递到你手上，我就借着关灯后的胆子写这一回。\n\n平时你离我不到半步看东西时，我总下意识拽领口、说话也干巴巴的——其实才不是嫌你烦。我是怕你再往前靠半寸，就会听见我乱掉的心跳，或者发现我耳根红透的样子。要是有哪天真被你按住手腕逼近，不听我那些嘴硬借口……我大概连三秒架子都端不住吧。`,
+        },
+        secret_checkup: {
+            title: `${cname} · 个人敏感观察手卡`,
+            time: '月末周日 · 晚浴后',
+            body: `**【近期最折磨人的贴身压痕】**\n最近连着穿${wardrobeLine.split('/').slice(0, 2).join('与')}，久坐后大腿根那一圈浅粉勒痕又热又痒，晚上褪下来时手指擦过都会轻颤。\n\n**【头号高危软肋实测】**\n耳后到锁骨窝绝对排第一——花洒温水扫上去都会呼吸乱拍、膝弯发软。\n\n**【本月没忍住检讨】**\n上周雨夜和今晚一共没忍住两次，明明发誓隔着棉布揉一下就睡，结果总是咬着袖口憋声把底裤弄潮。下个月绝对要克制！`,
+        },
+        cart_confession: {
+            title: '私密购物车 · 买完就删记录',
+            time: '周五傍晚 · 通勤地铁上',
+            body: `本来只想随便买几双耐穿的纯棉袜，结果手指滑着滑着不知道怎么就点进了酒红色细带半透蕾丝和超薄油亮马油丝……\n\n一边告诉自己「这种款式买了也绝对不敢穿出门」，一边手很诚实地勾选了『隐私发货 · 面单只写日用品』。算了，就当买回来关着门自己试穿两分钟看看尺码，反正绝不会让第二个人知道！`,
+        },
+        fitting_room_note: {
+            title: '雾镜前的偷瞄破功',
+            time: '周三晚 · 浴室未开大灯',
+            body: `擦完镜面上那半块水雾本来只想看看肩带是不是滑了，偏偏余光撞见镜里泛红的眼尾、微湿粘在锁骨上的碎发，还有${underwear}边缘陷进软肉的浅红印。\n\n明明该立刻移开视线抓起毛巾披上的，脚却像钉在瓷砖上一样动不了——盯着镜中那个和平日端正人设完全不像自己的模样，小腹莫名烧起一阵滚烫发紧的慌乱。`,
+        },
+        anon_treehole: {
+            title: '「替我朋友问一下…」匿名求助帖',
+            time: '匿名小号 · 刚发帖',
+            body: `rt，真的只是替我一个平时特别正经、穿衣服扣子都扣严实的朋友问问：\n\n她最近总是因为一点贴身勒痕或者脑补被人贴耳夸一句就腿软发湿，还要在赶稿/干活半途夹紧腿硬忍着……这算正常现象吗？在线等挺急的！补充一下我朋友绝不是那种随便的人，她就是、就是最近换季衣服太贴身了而已！（顺便问怎么消除袜口红印，朋友急用）`,
+        },
+        voice_memo_draft: {
+            title: '录了又秒删的 14 秒语音',
+            time: '雨夜 · 未发送草稿',
+            body: `「……喂？没、没什么事……就是刚才屋里太安静了……唔，你别突然笑啊，我嗓子干才有点哑的……算了，刚想说……要是你今晚真过来的话，灯、灯不准开太亮……算了算了这段删掉，简直像我在主动撒娇一样羞死人了！」\n\n（已于回放第 6 秒慌忙长按删除）`,
+        },
+        thin_wall_record: {
+            title: '差半步撞破 · 惊魂复盘',
+            time: '周一傍晚 · 刚送走来人',
+            body: `天啊刚才心脏差点跳出嗓子眼……我才刚刚躲在屋里把发烫的袜口褪下半截、呼吸还乱成一团，门外突然就响起了敲门声！\n\n那一瞬间我连大气都不敢喘，手忙脚乱把衣服往下拽平、死死咬着嘴唇憋住颤音才应了一声「来了」。隔着门板说话时小腿肚子还在抖，底裤湿潮贴着皮肤冰凉凉的，差点就把老底全交代在玄关了！`,
+        },
+        laundry_evidence: {
+            title: '蹲在盆边毁尸灭迹的夜晚',
+            time: '周五深夜 · 洗手池边',
+            body: `明明家里有洗衣机，偏偏贴身这一件绝对不敢扔进去跟外衣一块转。只好关紧浴室门、开小水流拿香皂使劲搓掉中间那小片黏糊糊的湿印。\n\n搓着搓着又忍不住怨念：棉布贴身倒是舒服，湿起来是真显眼、晾在阳台内侧干得也慢……还得拿一件大衬衫挡在前面遮住，活像刚干完什么坏事一样心虚。`,
+        },
+        tipsy_ramble: {
+            title: '半杯微醺 · 防线悄悄滑坡',
+            time: '周六晚 · 晚风窗边',
+            body: `就喝了一小杯果酒而已，脸颊怎么就烫成这样……平时白天死死守着的那点矜持和体面好像突然松开了两条缝。\n\n说实话，有时候真的很累啊。人前装得越冷静规矩，关起门后就越发疯一样盼着有谁能别听我嘴硬，直接把我整个人拢进怀里按住后颈哄一哄。算了，明天酒醒绝对不认自己写过这行字。`,
+        },
+        fantasy_script: {
+            title: '写一半羞到喊停的脑内分镜',
+            time: '周末下午 · 记事本末页',
+            body: `【纯脑内未然草稿 · 禁止外传】\n假设有那么一天下雨停电、屋里只剩一点微光，平时再怎么端庄也没法逃——要是将来真被喜欢的人一手扣住手腕、另一只手顺着${wardrobeLine.split('/')[1]?.trim() || '袜口边缘'}慢慢往上滑，嘴里还低声拆穿我「怎么又发抖了」……\n\n……停停停！写到这里自己耳根都快烧熟了，划掉合本子！再往下想今晚别想睡觉了！`,
+        },
+        aftermath_blame: {
+            title: '冷静回魂后的气急败坏检讨',
+            time: '清醒后十分钟 · 自我清算',
+            body: `**${cname} 严肃自我检讨书：**\n1. 本次检讨原因：刚才太不争气，明明只是稍微多蹭了两下就失控湿透，还漏出那么丢人的气音；\n2. 改进措施：从明天起少看惹人想太多的画面，洗澡擦快点，不许再对着镜子发呆；\n3. 最后一条……算了，真到忍耐不住的时候好像还是没法讲道理，先睡一觉再说。`,
+        },
+        sensory_trigger_log: {
+            title: '个人高危扳机 · 绝对禁碰清单',
+            time: '随时更新 · 内部绝密',
+            body: `- **一级高危｜贴耳压低嗓音**：呼吸喷进耳廓时脊椎会瞬间过电，说话直接卡壳。\n- **二级高危｜夸奖配坏笑拆穿**：一边夸「乖」一边戳破我发抖发潮，十秒内防线清零。\n- **三级高危｜刚脱袜子 0~3 分钟**：脚踝勒痕还没散、微潮热气正往上漫，这时哪怕被凉指尖擦过都会缩紧脚趾。`,
+        },
+        garment_dress_journal: {
+            title: '贴身织物 · 一整天的体温演变',
+            time: '秋雨黄昏 · 脱衣前记录',
+            body: `早晨刚套上时，${underwear}是干爽微凉的柔顺剂气息，贴在皮肤上乖巧平整。到了傍晚走动与久坐之后，里层棉布慢慢吸饱了体温与不易察觉的薄汗，变得温热微潮，领边与下围压出一条舍不得消退的浅粉印子。\n\n衣物比嘴更诚实——它记住了我一整天每一次不敢言说的走神、加速的心跳与暗自夹紧双腿的细微摩擦。`,
+        },
+        pillow_talk_echo: {
+            title: '退潮几分钟 · 软得不像我自己',
+            time: '风暴停歇后 · 被窝静默',
+            body: `刚才那阵浪潮终于退下去一点了，浑身像泡过热水一样使不上半点力气，发梢黏在汗湿的颈侧，嗓子哑得连自己都吓一跳。\n\n难得没立刻嘴硬翻脸去擦身——这时候其实什么硬壳都不想端了，只想就这么被暖乎乎的被子裹着，听窗外安静的风声，等人耐着性子替我拭干脸颊再轻声哄一句「没事了」。`,
+        },
+    };
 
-    return useAncient ? tintClassicalStyle(text) : sanitizeModernTerms(text);
+    return ids.map(id => {
+        const entry = mockLibrary[id] || mockLibrary.denial_diary;
+        const body = useAncient ? tintClassicalStyle(entry.body) : sanitizeModernTerms(entry.body);
+        return `<<<DIARY_ITEM id="${id}" title="${entry.title}" time="${entry.time}">>>\n${body}\n<<<END_DIARY_ITEM>>>`;
+    }).join('\n\n');
 }
 
 function buildMockSoulXrayJson(charName = '林知夏') {
@@ -776,14 +835,20 @@ function buildMockOpenUiProgram({ sysPrompt = '', userPrompt = '' }) {
         lines.push(`step_${stepId} = CollapseStep("${stepId}", "${phase}", "${trigger}", "${reaction}")`);
     }
 
-    pickedIds.forEach(id => {
+    const kinkMatch = userPrompt.match(/## 角色隐秘性癖与情欲偏好[\s\S]*?- 【(?:非常规)?性癖：([^】]+)】/);
+    const kinkHint = kinkMatch ? kinkMatch[1].split('/')[0].trim() : '';
+
+    pickedIds.forEach((id, pIdx) => {
         const meta = MODULE_INDEX.get(id);
         const hit = bank.parts[id];
         const pName = meta?.name || id;
         const tease = hit ? hit[0] : `白天藏得严实，夜深独处或春梦里最先发热失控的一处`;
-        const prose = hit
+        let prose = hit
             ? hit[1]
             : `说起我的${pName}，平时哪怕隔着贴身衣物摩擦重一点我都会不自在；每逢夜深洗澡时自己指尖无意擦过、或是在春梦里妄想将来被喜欢的人贴上来耐心亲吻摩挲时，这具身子就像不听使唤似的发热发软，连呼吸都变得急促湿热。`;
+        if (kinkHint && pIdx === 0) {
+            prose += `\\n\\n尤其遇到跟「${kinkHint}」擦边的刺激时，我平时勉强撑住的冷静分寸散得更快，呼吸和腿心都会先一步诚实起反应。`;
+        }
         lines.push(`part_${id} = BodyPartCard("${id}", "${pName}", "${tease}", "${prose}")`);
     });
 
@@ -821,7 +886,7 @@ globalThis.__NSFW_LORE_MOCK_STREAM__ = async ({ messages, signal, onChunk }) => 
         }
         fullText = JSON.stringify({ items });
     } else if (sys.includes('纯娱乐番外读物')) {
-        fullText = buildMockPlayfulDiaryText(sys, usr);
+        fullText = buildMockPlayfulDiaryBatchText(sys, usr);
     } else if (sys.includes('灵魂X光机')) {
         const cMatch = usr.match(/角色名：([^\n]+)/);
         fullText = buildMockSoulXrayJson(cMatch ? cMatch[1].trim() : '林知夏');
@@ -866,6 +931,10 @@ try {
             proseStyleId: 'modern_daily',
             rewriteMode: 'auto',
             writeMode: 'smart_entry',
+            willpowerState: 'auto',
+            diaryCount: 4,
+            diaryPinnedFormats: [],
+            fetishTags: [],
             tendency: '',
             modules: ['neck_collar', 'breasts_nipples', 'calves_feet', 'vulva_scent', 'moans_dirtytalk'],
         }));

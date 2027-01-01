@@ -1,9 +1,9 @@
 /**
- * 私密自述补全 · 移动端优先反套路工作台 (v3.1.0)
- * - 六大不可靠自白叙事透镜（含 ~~嘴硬划掉真话~~）+ 意愿表里四态 + 四套直白器官语域锁 + 17 款精选文风；
- * - 🎰 今日贴身衣橱/鞋袜叠穿/香氛微时态四槽拉霸盲盒 + 酒馆 `{{pick::...}}` 动态抽签条目与 🥚 低概率突发窘境小彩蛋；
- * - 🧬 `NSFW_v7-GVU` 兼容九部位活人体测建档卡（自我探索与双人实战解绑 + 首楼 `<GlobalUpdateVariable_nsfw_body>` 补丁一键复制）；
- * - 正反双面 SVG 人体敏感热区图 + 四阶破防因果链 + 分层破防递进绿灯组 + 实景物理与衣袜/留痕总账多轮破防试戏沙盒。
+ * 私密自述补全 · 移动端优先反套路工作台 (v3.3.0)
+ * - 世界书主流程严守全场景常态准确（融合英/日/韩/法 30/30/30/10 情欲张力写作法，零删除线/零单时间点污染）；
+ * - 🔮 性癖与情欲偏好区（12项常规心头好 + 12项非常规全球反差癖）+ 表里心理张力默认「✨ 随人设自定」；
+ * - 📖 独立只读『私房手账』升级为 16 种无固定刻板时间花样池，一键批量随机生成 4 篇（支持固定心仪题材与调节 1~6 篇）；
+ * - 🎰 今日贴身盲盒 + 🧬 NSFW_v7-GVU 九部位体测卡 + 正反双面 SVG 热区图 + 多轮衣袜留痕破防试戏沙盒。
  */
 
 import {
@@ -72,18 +72,30 @@ import {
     resolveActiveProseStyle,
 } from './prose-styles.js';
 import {
+    DIARY_COUNT_OPTIONS,
     ORGAN_REGISTERS,
     ORGAN_REGISTER_INDEX,
+    PLAYFUL_DIARY_FORMATS,
     PLAYFUL_DIARY_INDEX,
     SENSITIVITY_TIER_INDEX,
-    buildPlayfulDiaryMessages,
+    buildPlayfulDiaryBatchMessages,
     buildSoulXrayMessages,
     extractRecentChatContext,
     nextSensitivityTier,
+    parsePlayfulDiaryBatchOutput,
     parseSoulXrayOutput,
+    pickPlayfulDiaryBatch,
     renderPlayfulDiaryPanelHtml,
 } from './narrative-lenses.js';
 import {
+    FETISH_GROUPS,
+    FETISH_TAGS,
+    FETISH_TAG_INDEX,
+    buildFetishPromptBlock,
+    pickRandomFetishIds,
+} from './kink-presets.js';
+import {
+    DEFAULT_WILLPOWER_STATE,
     WILLPOWER_SURFACE_INNER_STATES,
     WILLPOWER_STATE_INDEX,
     buildEasterEggRollMessages,
@@ -179,8 +191,9 @@ const state = {
     easterEggs: [],
     eggBusy: false,
     gvuProfile: null,
-    /** v3.2 纯娱乐私房手账（物理隔离，绝不写入世界书） */
-    diaryText: '',
+    /** v3.3 纯娱乐私房手账（物理隔离，绝不写入世界书，批量随机多篇） */
+    diaryItems: [],
+    diaryPickedFormats: [],
     diaryBusy: false,
     entryUid: null,
     entryContent: '',
@@ -288,18 +301,25 @@ function sanitizeLoadedConfig(raw) {
         cfg.proseStyleId = 'modern_daily';
     }
     cfg.customProseStyle = String(cfg.customProseStyle ?? '');
-    if (!PLAYFUL_DIARY_INDEX.has(cfg.diaryFormat)) {
-        cfg.diaryFormat = 'denial_diary';
-    }
+    const dCount = Number(cfg.diaryCount);
+    cfg.diaryCount = DIARY_COUNT_OPTIONS.includes(dCount)
+        ? dCount
+        : (Number.isFinite(dCount) && dCount >= 1 ? Math.min(6, Math.round(dCount)) : 4);
+    cfg.diaryPinnedFormats = Array.isArray(cfg.diaryPinnedFormats)
+        ? [...new Set(cfg.diaryPinnedFormats.filter(id => PLAYFUL_DIARY_INDEX.has(id)))].slice(0, cfg.diaryCount)
+        : [];
     if (!ORGAN_REGISTER_INDEX.has(cfg.organRegister)) {
         cfg.organRegister = 'natural_colloquial';
     }
     if (!WILLPOWER_STATE_INDEX.has(cfg.willpowerState)) {
-        cfg.willpowerState = 'heart_near_shy';
+        cfg.willpowerState = DEFAULT_WILLPOWER_STATE;
     }
     cfg.useWardrobeGachaInGen = Boolean(cfg.useWardrobeGachaInGen);
     cfg.sensoryTags = Array.isArray(cfg.sensoryTags)
         ? cfg.sensoryTags.filter(id => SENSORY_TAG_INDEX.has(id))
+        : [];
+    cfg.fetishTags = Array.isArray(cfg.fetishTags)
+        ? [...new Set(cfg.fetishTags.filter(id => FETISH_TAG_INDEX.has(id)))]
         : [];
     cfg.partViewMode = cfg.partViewMode === 'bodymap' ? 'bodymap' : 'pills';
 
@@ -749,20 +769,52 @@ function buildProseStyleCardHtml() {
 
         <div class="nsfw-between-row" style="padding-top:2px">
             <span class="nsfw-help-note">✓ 世界书正文保持全场景常态准确（无删除线与单时间点污染）</span>
-            <button type="button" class="nsfw-text-btn" data-action="open-diary-tab" title="打开纯娱乐番外『私房手账』偷看她的涂改日记与春梦备忘（不写入世界书）">📖 娱乐私房手账 ›</button>
+            <button type="button" class="nsfw-text-btn" data-action="open-diary-tab" title="打开纯娱乐番外『私房手账』一次随机偷看多篇小剧场（16种花样池，不写入世界书）">📖 偷看私房手账（16种随机）›</button>
         </div>
     </section>`;
 }
 
+function buildFetishPickerHtml() {
+    const groupsHtml = FETISH_GROUPS.map(grp => {
+        const items = FETISH_TAGS.filter(t => t.group === grp.id);
+        const pills = items.map(t => `
+            <button
+                type="button"
+                class="nsfw-kink-pill ${grp.id === 'niche' ? 'is-niche' : ''}"
+                data-fetish-toggle="${escapeAttr(t.id)}"
+                aria-pressed="false"
+                title="${escapeAttr(t.desc)}"
+            >${escapeHtml(t.label)}</button>`).join('');
+        return `
+        <div class="nsfw-kink-group">
+            <span class="nsfw-kink-group-label">${escapeHtml(grp.label)}</span>
+            <div class="nsfw-kink-wrap">${pills}</div>
+        </div>`;
+    }).join('');
+
+    return `
+    <div class="nsfw-kink-block">
+        <div class="nsfw-kink-head">
+            <span class="nsfw-sensory-label">🔮 性癖与情欲偏好（可多选，不选则随人设）：</span>
+            <div class="nsfw-head-actions">
+                <span class="nsfw-count-tag" data-role="fetish-count">随人设</span>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="roll-random-fetishes" title="一键随机抽取 1 项常规心头好 + 1 项非常规全球反差癖">🎲 抽2个反差癖</button>
+                <button type="button" class="nsfw-text-btn" data-action="clear-fetishes">清空</button>
+            </div>
+        </div>
+        ${groupsHtml}
+    </div>`;
+}
+
 function buildSensoryTagsHtml() {
     const chips = SENSORY_FOCUS_TAGS.map(t => `
-        <button type="button" class="nsfw-sensory-pill" data-sensory-toggle="${t.id}" aria-pressed="false">
+        <button type="button" class="nsfw-sensory-pill" data-sensory-toggle="${t.id}" aria-pressed="false" title="${escapeAttr(t.prompt)}">
             ${escapeHtml(t.label)}
         </button>
     `).join('');
     return `
     <div class="nsfw-sensory-block">
-        <span class="nsfw-sensory-label">AIRP 细节加料（可多选）：</span>
+        <span class="nsfw-sensory-label">✨ 感官与笔法加料（可多选）：</span>
         <div class="nsfw-sensory-wrap">${chips}</div>
     </div>`;
 }
@@ -856,11 +908,11 @@ function buildSetupStepsHtml(scope) {
 
     ${buildProseStyleCardHtml()}
 
-    <!-- 第三步：本次倾向、⚡ AI 灵魂X光推演、🎭 意愿表里四态 & 🎰 今日贴身盲盒 -->
+    <!-- 第三步：性癖偏好、表里心理张力（可选随人设）、本次倾向 & 🎰 今日贴身盲盒 -->
     <section class="nsfw-step-card">
         <div class="nsfw-step-head">
             <span class="nsfw-step-num">3</span>
-            <span class="nsfw-step-title">本次倾向</span>
+            <span class="nsfw-step-title">性癖、张力与倾向</span>
             <div class="nsfw-head-actions">
                 <button type="button" class="nsfw-chip-btn is-blush" data-action="run-soul-xray" title="穿透角色日常职业惯性、自卑伤口与失控悖论，一键推演 3 组反套路暗癖方案并自动标定致命死穴">⚡ 灵魂X光推演</button>
                 <button type="button" class="nsfw-text-btn" data-action="clear-tendency">清空</button>
@@ -874,21 +926,23 @@ function buildSetupStepsHtml(scope) {
         ></textarea>
         <div class="nsfw-xray-tray" data-role="xray-tray" hidden></div>
 
-        <!-- v3.1 意愿表里四态（对齐 NSFW_v7-GVU 表里张力矩阵） -->
+        ${buildFetishPickerHtml()}
+
+        <!-- v3.3 表里心理张力（默认随人设自定，不强制玩家选，点已选预设可取消退回随人设） -->
         <div class="nsfw-will-block">
-            <span class="nsfw-sensory-label">🎭 意愿表里张力（心口错位度）：</span>
-            <div class="nsfw-will-wrap" role="group" aria-label="意愿表里四态">
+            <span class="nsfw-sensory-label">🎭 表里心理张力（不选则随人设自定）：</span>
+            <div class="nsfw-will-wrap" role="group" aria-label="表里心理张力">
                 ${WILLPOWER_SURFACE_INNER_STATES.map(w => `
                 <button
                     type="button"
-                    class="nsfw-will-pill"
+                    class="nsfw-will-pill ${w.id === DEFAULT_WILLPOWER_STATE ? 'is-active' : ''}"
                     data-willpower-select="${escapeAttr(w.id)}"
-                    aria-pressed="${w.id === 'heart_near_shy'}"
+                    aria-pressed="${w.id === DEFAULT_WILLPOWER_STATE}"
                     title="${escapeAttr(w.desc)}"
                 >${escapeHtml(w.label)}</button>`).join('')}
             </div>
             <div class="nsfw-help-note" data-role="willpower-desc">
-                外在被动克制、嘴硬守距甚至故意拿公事岔开，内心其实早系在对方身上、暗自留着靠近的台阶
+                不强行套模板，完全交给模型顺着角色原本性格自由拿捏心口反差与分寸
             </div>
         </div>
 
@@ -1424,6 +1478,18 @@ function renderSensoryTagPills() {
     }
 }
 
+function renderFetishTagPills() {
+    const picked = new Set((state.config.fetishTags || []).filter(id => FETISH_TAG_INDEX.has(id)));
+    for (const pill of $$('[data-fetish-toggle]')) {
+        const on = picked.has(pill.dataset.fetishToggle);
+        pill.classList.toggle('is-active', on);
+        pill.setAttribute('aria-pressed', String(on));
+    }
+    for (const badge of $$('[data-role="fetish-count"]')) {
+        badge.textContent = picked.size > 0 ? `已选 ${picked.size} 项` : '随人设';
+    }
+}
+
 function renderLensAndRegisterControls() {
     const cfg = state.config;
     for (const sel of $$('[data-bind="organRegister"]')) {
@@ -1611,7 +1677,7 @@ function renderBodyPartPills() {
 function renderWillpowerAndMiniGacha() {
     const wid = WILLPOWER_STATE_INDEX.has(state.config.willpowerState)
         ? state.config.willpowerState
-        : 'heart_near_shy';
+        : DEFAULT_WILLPOWER_STATE;
     const willMeta = WILLPOWER_STATE_INDEX.get(wid) || WILLPOWER_SURFACE_INNER_STATES[0];
 
     for (const pill of $$('[data-willpower-select]')) {
@@ -1677,13 +1743,13 @@ function renderGachaAndGvuTab({ force = false } = {}) {
 function renderPlayfulDiaryTab() {
     const sub = currentSubject();
     const subjectName = sub.name || '角色';
-    const bodyHtml = state.diaryText.trim() ? renderSafeMarkdown(state.diaryText) : '';
     const html = renderPlayfulDiaryPanelHtml({
         subjectName,
-        diaryFormatId: state.config.diaryFormat || 'denial_diary',
-        diaryText: state.diaryText,
+        diaryCount: state.config.diaryCount || 4,
+        pinnedFormatIds: state.config.diaryPinnedFormats || [],
+        diaryItems: state.diaryItems || [],
         diaryBusy: state.diaryBusy,
-        bodyHtml,
+        renderMarkdownFn: renderSafeMarkdown,
     });
     for (const box of $$('[data-role="diary-canvas"]')) {
         box.innerHTML = html;
@@ -1868,6 +1934,7 @@ function syncFormControls() {
     renderContextLinkControls();
     renderXrayTray();
     renderSensoryTagPills();
+    renderFetishTagPills();
     renderProfilesSelect();
     renderBodyPartPills();
     renderBookScanPanel();
@@ -2016,8 +2083,9 @@ function refreshComposedPrompt({ force = false } = {}) {
         pinnedIds: state.config.pinnedModules || [],
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
+        fetishTags: state.config.fetishTags || [],
         organRegister: state.config.organRegister || 'natural_colloquial',
-        willpowerState: state.config.willpowerState || 'heart_near_shy',
+        willpowerState: state.config.willpowerState || DEFAULT_WILLPOWER_STATE,
         useWardrobeGachaInGen: Boolean(state.config.useWardrobeGachaInGen),
         wardrobeRoll: state.wardrobeRoll,
         zoneRatings: state.config.zoneRatings || {},
@@ -2149,6 +2217,7 @@ function renderAllViews() {
 
     renderPlayfulDiaryTab();
     renderGachaAndGvuTab();
+    renderFetishTagPills();
     renderWillpowerAndMiniGacha();
     renderSandboxArena();
     renderVersionSelect();
@@ -2296,7 +2365,8 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.simGarment = state.wardrobeRoll?.hosiery?.tag || '日常穿戴完整';
             state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
-            state.diaryText = '';
+            state.diaryItems = [];
+            state.diaryPickedFormats = [];
         }
     } else {
         state.entryContent = '';
@@ -2323,7 +2393,8 @@ async function selectEntry(uid, { preserveDraft = false, isUserSwitch = false } 
             state.simGarment = '日常穿戴完整';
             state.simTrace = '干爽无留痕';
             state.simNextMoves = [];
-            state.diaryText = '';
+            state.diaryItems = [];
+            state.diaryPickedFormats = [];
         }
     }
 
@@ -2762,6 +2833,7 @@ async function onRerollSinglePart({ partId, partName }) {
         systemPrompt: state.config.systemPrompt,
         styleConfig: currentStyleConfig(),
         sensoryTags: state.config.sensoryTags || [],
+        fetishTags: state.config.fetishTags || [],
         organRegister: state.config.organRegister || 'natural_colloquial',
         zoneRatings: state.config.zoneRatings || {},
     });
@@ -3174,7 +3246,8 @@ async function onRunSandboxSim(actionText) {
         styleConfig: currentStyleConfig(),
         simScene: state.simScene || 'dim_lamp',
         wardrobeRoll: state.wardrobeRoll,
-        willpowerState: state.config.willpowerState || 'heart_near_shy',
+        willpowerState: state.config.willpowerState || DEFAULT_WILLPOWER_STATE,
+        fetishTags: state.config.fetishTags || [],
         garmentState: prevGarment,
         traceState: prevTrace,
     });
@@ -3626,6 +3699,18 @@ function onOpenDiaryTab() {
     inlineRes?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 }
 
+function formatSingleDiaryMarkdown(item) {
+    const header = `### ${item.title || item.label || '私房手账'}${item.timeTag ? `（${item.timeTag}）` : ''}`;
+    const meta = `> 体裁：${item.label || item.badge || '私房手账'} · ${item.isPinned ? '📌 已固定' : '🎲 随机抽选'}`;
+    return [header, meta, '', item.body || ''].join('\n').trim();
+}
+
+function formatDiaryBatchMarkdown(subjectName, items) {
+    const title = `# ${subjectName} · 私房娱乐手账合集（共 ${items.length} 篇 · 仅供娱乐阅览）`;
+    const bodies = items.map(it => formatSingleDiaryMarkdown(it)).join('\n\n---\n\n');
+    return `${title}\n\n${bodies}\n`;
+}
+
 async function onGeneratePlayfulDiary() {
     if (state.diaryBusy || state.busy) return;
     if (state.entryUid === null && !state.entryBaseText.trim() && !state.result.trim()) {
@@ -3644,23 +3729,43 @@ async function onGeneratePlayfulDiary() {
 
     const subject = currentSubject();
     const styleInfo = currentResolvedStyle(subject);
-    const fmt = PLAYFUL_DIARY_INDEX.get(state.config.diaryFormat) || PLAYFUL_DIARY_INDEX.get('denial_diary');
-    const messages = buildPlayfulDiaryMessages({
+    const count = Math.max(1, Math.min(6, Number(state.config.diaryCount) || 4));
+    const pickedFormats = pickPlayfulDiaryBatch({
+        pinnedIds: state.config.diaryPinnedFormats || [],
+        count,
+    });
+    const fetishPromptBlock = buildFetishPromptBlock(state.config.fetishTags || [], {
+        hasExplicitPartner: subject.hasExplicitPartner,
+    });
+
+    const messages = buildPlayfulDiaryBatchMessages({
         subjectName: subject.name,
         entryBaseText: state.entryBaseText || state.entryContent,
         resultMarkdown: state.result,
-        diaryFormatId: state.config.diaryFormat || 'denial_diary',
+        pickedFormats,
         wardrobeRoll: state.wardrobeRoll,
+        fetishTags: state.config.fetishTags || [],
+        fetishPromptBlock,
         hasExplicitPartner: subject.hasExplicitPartner,
         stylePromptBlock: styleInfo.promptBlock || '',
         allowArchaic: Boolean(styleInfo.allowArchaic),
     });
 
     state.diaryBusy = true;
-    state.diaryText = '';
+    state.diaryPickedFormats = pickedFormats;
+    state.diaryItems = pickedFormats.map(fmt => ({
+        formatId: fmt.id,
+        label: fmt.label,
+        badge: fmt.badge,
+        isPinned: Boolean(fmt.isPinned),
+        title: fmt.label.replace(/^[^\s]+\s*/, ''),
+        timeTag: '正在翻页…',
+        body: '',
+        streaming: true,
+    }));
     switchTab('diary');
     renderPlayfulDiaryTab();
-    setStatus(`正在生成「${subject.name}」的${fmt?.label || '私房手账'}（纯娱乐阅览 · 不进世界书）…`, 'busy');
+    setStatus(`正在一口气生成「${subject.name}」的 ${pickedFormats.length} 篇私房手账（纯娱乐阅览 · 不进世界书）…`, 'busy');
     await acquireWakeLock();
 
     try {
@@ -3669,18 +3774,22 @@ async function onGeneratePlayfulDiary() {
             apiKey: state.apiKey,
             model: state.config.model,
             messages,
-            temperature: 0.94,
-            maxTokens: 1400,
+            temperature: 0.95,
+            maxTokens: Math.max(2400, pickedFormats.length * 640),
             extraHeaders: parseHeaders(state.config.headers),
             useHostApi: Boolean(state.config.useHostApi),
             timeoutMs: getTimeoutMs(),
             onChunk: ({ text }) => {
-                state.diaryText = String(text ?? '');
-                renderPlayfulDiaryTab();
+                const liveItems = parsePlayfulDiaryBatchOutput(text, pickedFormats);
+                if (liveItems.length > 0) {
+                    state.diaryItems = liveItems;
+                    renderPlayfulDiaryTab();
+                }
             },
         });
-        state.diaryText = parseEntryOutput(out) || String(out ?? '').trim();
-        setStatus(`已翻开「${subject.name}」的一页私房手账（仅供娱乐阅览，不会写入世界书）`, 'ok');
+        const finalItems = parsePlayfulDiaryBatchOutput(out, pickedFormats).map(it => ({ ...it, streaming: false }));
+        state.diaryItems = finalItems;
+        setStatus(`已翻开「${subject.name}」的 ${finalItems.length} 篇私房手账（仅供娱乐阅览，不会写入世界书）`, 'ok');
     } catch (error) {
         setStatus(`生成私房手账失败：${error.message}`, 'error');
         toast('error', error.message);
@@ -3692,21 +3801,29 @@ async function onGeneratePlayfulDiary() {
     }
 }
 
+async function onCopySingleDiary(idx) {
+    const item = state.diaryItems?.[idx];
+    if (!item || !item.body) return;
+    await copyTextSafe(formatSingleDiaryMarkdown(item));
+    setStatus(`已复制「${item.title || item.label}」`, 'ok');
+    toast('success', '已复制本篇手账');
+}
+
 async function onCopyPlayfulDiary() {
-    if (!state.diaryText.trim()) return;
-    await copyTextSafe(state.diaryText);
-    setStatus('已复制私房手账内容到剪贴板', 'ok');
-    toast('success', '已复制这页私房手账');
+    if (!state.diaryItems || state.diaryItems.length === 0) return;
+    const subject = currentSubject();
+    await copyTextSafe(formatDiaryBatchMarkdown(subject.name, state.diaryItems));
+    setStatus(`已复制全部 ${state.diaryItems.length} 篇私房手账`, 'ok');
+    toast('success', '已复制全部私房手账');
 }
 
 function onDownloadPlayfulDiary() {
-    if (!state.diaryText.trim()) return;
+    if (!state.diaryItems || state.diaryItems.length === 0) return;
     const subject = currentSubject();
-    const fmt = PLAYFUL_DIARY_INDEX.get(state.config.diaryFormat);
-    const fname = `${subject.name}_私房娱乐手账_${fmt?.id || 'diary'}.md`;
-    downloadTextBlob(fname, state.diaryText);
-    setStatus(`已存为本地娱乐纪念文件《${fname}》`, 'ok');
-    toast('success', '已保存本地纪念手账 (.md)');
+    const fname = `${subject.name}_私房手账合集_${state.diaryItems.length}篇.md`;
+    downloadTextBlob(fname, formatDiaryBatchMarkdown(subject.name, state.diaryItems));
+    setStatus(`已存为本地娱乐合集《${fname}》`, 'ok');
+    toast('success', `已保存本地手账合集（${state.diaryItems.length} 篇）`);
 }
 
 function onOpenGachaTab() {
@@ -4332,26 +4449,95 @@ function bindAllEvents() {
             return;
         }
 
-        // v3.2 独立私房手账娱乐体裁切换（物理隔离，绝不影响世界书提示词）
-        const diaryFmtBtn = event.target.closest('[data-diary-format]');
-        if (diaryFmtBtn) {
-            const fid = diaryFmtBtn.dataset.diaryFormat;
+        // v3.3 独立私房手账：固定/取消固定题材（物理隔离，绝不影响世界书提示词）
+        const diaryPinBtn = event.target.closest('[data-diary-pin]');
+        if (diaryPinBtn) {
+            const fid = diaryPinBtn.dataset.diaryPin;
             if (PLAYFUL_DIARY_INDEX.has(fid)) {
-                state.config.diaryFormat = fid;
+                const detailsEl = diaryPinBtn.closest('details.nsfw-diary-pool-details');
+                const wasOpen = Boolean(detailsEl?.open);
+                const list = Array.isArray(state.config.diaryPinnedFormats) ? [...state.config.diaryPinnedFormats] : [];
+                const idx = list.indexOf(fid);
+                if (idx >= 0) {
+                    list.splice(idx, 1);
+                } else {
+                    if (list.length >= 6) {
+                        toast('info', '一次最多固定 6 个题材');
+                        return;
+                    }
+                    list.push(fid);
+                    if (list.length > (Number(state.config.diaryCount) || 4)) {
+                        state.config.diaryCount = Math.min(6, list.length);
+                    }
+                }
+                state.config.diaryPinnedFormats = list;
                 renderPlayfulDiaryTab();
+                if (wasOpen) {
+                    for (const det of $$('details.nsfw-diary-pool-details')) det.open = true;
+                }
                 void persistConfig();
             }
             return;
         }
 
-        // v3.1 意愿表里四态切换
+        // v3.3 独立私房手账：调节一次随机生成的篇数 (1/2/3/4/6)
+        const diaryCountBtn = event.target.closest('[data-diary-count]');
+        if (diaryCountBtn) {
+            const nextCount = Math.max(1, Math.min(6, Number(diaryCountBtn.dataset.diaryCount) || 4));
+            const openStates = $$('details.nsfw-diary-pool-details').map(d => d.open);
+            state.config.diaryCount = nextCount;
+            if (Array.isArray(state.config.diaryPinnedFormats) && state.config.diaryPinnedFormats.length > nextCount) {
+                state.config.diaryPinnedFormats = state.config.diaryPinnedFormats.slice(0, nextCount);
+            }
+            renderPlayfulDiaryTab();
+            $$('details.nsfw-diary-pool-details').forEach((d, i) => {
+                if (openStates[i]) d.open = true;
+            });
+            void persistConfig();
+            return;
+        }
+
+        // v3.3 成年向性癖与情欲偏好标签多选切换（12常规 + 12非常规）
+        const fetishBtn = event.target.closest('[data-fetish-toggle]');
+        if (fetishBtn) {
+            const tid = fetishBtn.dataset.fetishToggle;
+            if (FETISH_TAG_INDEX.has(tid)) {
+                const set = new Set(state.config.fetishTags || []);
+                if (set.has(tid)) set.delete(tid);
+                else set.add(tid);
+                state.config.fetishTags = FETISH_TAGS.filter(t => set.has(t.id)).map(t => t.id);
+                renderFetishTagPills();
+                refreshComposedPrompt({ force: false });
+                void persistConfig();
+            }
+            return;
+        }
+
+        // v3.3 表里心理张力切换（再点一次已选预设可退回「随人设自定」）
         const willBtn = event.target.closest('[data-willpower-select]');
         if (willBtn) {
-            const wid = willBtn.dataset.willpowerSelect;
-            if (WILLPOWER_STATE_INDEX.has(wid)) {
-                state.config.willpowerState = wid;
+            const clicked = willBtn.dataset.willpowerSelect;
+            if (WILLPOWER_STATE_INDEX.has(clicked)) {
+                const nextWid = (clicked !== DEFAULT_WILLPOWER_STATE && state.config.willpowerState === clicked)
+                    ? DEFAULT_WILLPOWER_STATE
+                    : clicked;
+                state.config.willpowerState = nextWid;
                 if (state.gvuProfile) {
-                    state.gvuProfile.willSurfaceInner = WILLPOWER_STATE_INDEX.get(wid)?.label || '心近外敛';
+                    const gvuMap = {
+                        true_aligned: '表里如一',
+                        body_hot_mind_aloof: '身动心离',
+                        proud_crumble: '身动心离',
+                        forbearing_yield: '隐忍妥协',
+                        heart_near_shy: '心近外敛',
+                        tease_then_fold: '心近外敛',
+                        clingy_secret: '心近外敛',
+                    };
+                    state.gvuProfile.willSurfaceInner = gvuMap[nextWid] || synthesizeGvuBodyProfile({
+                        subjectName: currentSubject().name || '角色',
+                        entryBaseText: state.entryBaseText,
+                        resultMarkdown: state.result,
+                        willpowerStateId: nextWid,
+                    }).willSurfaceInner;
                 }
                 renderWillpowerAndMiniGacha();
                 renderGachaAndGvuTab({ force: true });
@@ -4539,12 +4725,47 @@ function bindAllEvents() {
                 await onGeneratePlayfulDiary();
                 break;
 
+            case 'copy-single-diary':
+                await onCopySingleDiary(Number(actEl.dataset.diaryIdx));
+                break;
+
             case 'copy-playful-diary':
                 await onCopyPlayfulDiary();
                 break;
 
             case 'download-playful-diary':
                 onDownloadPlayfulDiary();
+                break;
+
+            case 'clear-diary-pins': {
+                event.preventDefault();
+                event.stopPropagation();
+                const openStates = $$('details.nsfw-diary-pool-details').map(d => d.open);
+                state.config.diaryPinnedFormats = [];
+                renderPlayfulDiaryTab();
+                $$('details.nsfw-diary-pool-details').forEach((d, i) => {
+                    if (openStates[i]) d.open = true;
+                });
+                void persistConfig();
+                break;
+            }
+
+            case 'roll-random-fetishes': {
+                const rolled = pickRandomFetishIds(2);
+                state.config.fetishTags = rolled;
+                renderFetishTagPills();
+                refreshComposedPrompt({ force: false });
+                void persistConfig();
+                const labels = rolled.map(id => FETISH_TAG_INDEX.get(id)?.label).filter(Boolean);
+                toast('success', `已抽取反差癖组合：${labels.join(' × ')}`);
+                break;
+            }
+
+            case 'clear-fetishes':
+                state.config.fetishTags = [];
+                renderFetishTagPills();
+                refreshComposedPrompt({ force: false });
+                void persistConfig();
                 break;
 
             case 'open-gacha-tab':

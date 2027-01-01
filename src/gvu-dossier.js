@@ -111,7 +111,19 @@ export function synthesizeGvuBodyProfile({
             ? '极重贴身洁净与指甲发丝齐整，冷天指尖偏凉，衣领与袜口久穿留浅粉压印'
             : '偏重沐浴清香与护手护足，日常素净省事不爱浓妆';
 
-    const willSurfaceLabel = WILLPOWER_STATE_INDEX.get(willpowerStateId)?.label || '心近外敛';
+    let resolvedGvuWill = '心近外敛';
+    if (willpowerStateId === 'true_aligned') resolvedGvuWill = '表里如一';
+    else if (willpowerStateId === 'body_hot_mind_aloof' || willpowerStateId === 'proud_crumble') resolvedGvuWill = '身动心离';
+    else if (willpowerStateId === 'forbearing_yield') resolvedGvuWill = '隐忍妥协';
+    else if (willpowerStateId === 'heart_near_shy' || willpowerStateId === 'tease_then_fold' || willpowerStateId === 'clingy_secret') resolvedGvuWill = '心近外敛';
+    else {
+        // 'auto'：顺着角色原文气质智能推断 GVU 兼容档位
+        if (/直球|豪爽|风流|坦率|坦荡|大胆/.test(combined)) resolvedGvuWill = '表里如一';
+        else if (/高冷|严苛|控制欲|傲气|清醒|冷艳/.test(combined)) resolvedGvuWill = '身动心离';
+        else if (/胆小|顾忌|规矩|怯懦|隐忍/.test(combined)) resolvedGvuWill = '隐忍妥协';
+        else resolvedGvuWill = '心近外敛';
+    }
+
     const hosieryText = wardrobeRoll?.hosiery?.tag || (/过膝/.test(combined) ? '黑色密织过膝棉袜配软底单鞋' : '纯棉短袜配日常单鞋');
     const lingerieText = wardrobeRoll?.lingerie?.tag || (isBusty ? '大罩杯无钢圈纯棉文胸，久穿下围留浅红压痕' : '贴身软棉内衣托承');
     const footScentText = wardrobeRoll?.scent?.tag
@@ -135,7 +147,7 @@ export function synthesizeGvuBodyProfile({
         wombTrait: isVirgin ? '敏感紧闭·深抵宫口易激起小腹酸麻战栗' : '温热吸附·深顶易连带腰骶发软',
         soloHabit,
         willTier: '防备',
-        willSurfaceInner: GVU_SURFACE_INNER_TIERS.includes(willSurfaceLabel) ? willSurfaceLabel : '心近外敛',
+        willSurfaceInner: GVU_SURFACE_INNER_TIERS.includes(resolvedGvuWill) ? resolvedGvuWill : '心近外敛',
         asymmetricCare,
         handTexture: handCallus,
         lingerieState: lingerieText,

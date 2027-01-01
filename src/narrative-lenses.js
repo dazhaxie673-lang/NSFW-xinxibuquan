@@ -18,46 +18,158 @@ export const WORLDBOOK_ACCURACY_GUARDRAIL = `【世界书全场景准确性铁�
   3. **绝对禁止第二人称书信喊话**：世界书里严禁对着「你」写信或对话，避免模型在提示词中产生指代错乱。`;
 
 /**
- * 4 款纯娱乐阅览向「📖 私房手账 / 偷看日记」体裁：
- * 物理隔离于世界书写入流程之外——仅供玩家偷看、把玩或导出本地纪念小读物，绝不写入世界书！
+ * 16 款纯娱乐阅览向「📖 私房手账 / 偷看小剧场」体裁池：
+ * 物理隔离于世界书写入流程之外——一次点击自动批量随机抽写多篇（默认 4 篇，支持固定心仪题材与调节 1~6 篇）；
+ * 严禁把所有题材锁死在同一个刻板时间点（如“凌晨 3:17”），每篇各自选取贴合角色日常作息与时代的随机时刻！
  */
+export const DIARY_COUNT_OPTIONS = [1, 2, 3, 4, 6];
+
 export const PLAYFUL_DIARY_FORMATS = [
     {
         id: 'denial_diary',
         label: '📝 嘴硬涂改日记',
         badge: '带锁笔记本 · 涂改漏嘴页',
-        desc: '一边一本正经找借口洗白自己，一边不小心写漏嘴又慌张拿笔划掉（~~...~~）的私密日记。',
-        prompt: `你现在是角色本人，正在自己带锁的私密日记本上写一页**绝对不给外人看的深夜私房日记**（纯娱乐番外读物，不进世界书）。
-- 我死要面子又羞耻心重，一边试图用「只是衣服布料太糙」「只是屋里太闷」给自己找借口洗白，一边频繁写漏嘴，然后慌张用 Markdown 删除线 \`~~被划掉的漏嘴真心话~~\` 涂掉！
-- 全篇穿插 **4~6 处 \`~~划掉的羞耻生理实话~~\`**，后面紧跟欲盖弥彰的嘴硬找补（如：「今天画室空调坏了才出汗的，~~才不是因为午休梦见被人吻锁骨直接把棉质底裤湿透了~~……总之明天绝不穿那条裙子了！」），把活人反差感和色气拉满！`,
+        desc: '一本正经拿天气/布料/太累给自己洗白，却频频写漏嘴慌忙划掉（~~...~~）的私密日记。',
+        prompt: '在带锁的私密日记本上写一页绝对不给外人看的日记：先找正经借口洗白，中间穿插 3~4 处 `~~不小心写漏嘴又慌张涂掉的羞耻真心话~~`，后面立刻欲盖弥彰地找补！',
     },
     {
-        id: 'insomnia_memo',
-        label: '🌙 凌晨3:17春梦备忘',
-        badge: '手机私密备忘录 · 03:17',
-        desc: '刚从荒唐春梦或偷偷排解里湿透惊醒的凌晨三点，呼吸未平、抓过手机语无伦次记下的余温备忘。',
-        prompt: `你现在是角色本人，时间锁死在**凌晨 03:17**——刚刚从一场荒唐过火的春梦（或熬不住躲在被窝偷偷排解的高潮余韵）里惊醒不到三分钟，抓过手机在加密备忘录里胡乱记下这一页（纯娱乐番外读物）。
-- 用此时此刻尚未退潮的潮热呼吸、发软发颤的腰腿、湿黏贴在皮肤上的底裤与「完了天亮还要装作若无其事见人」的羞耻懊恼，写出极具临场余温感的私密碎片记录！`,
+        id: 'dream_afterglow',
+        label: '🌙 梦醒余温备忘',
+        badge: '私密备忘录 · 梦醒余悸',
+        desc: '午休小憩、雨夜熟睡或周末清早从荒唐春梦里惊醒不到三分钟，呼吸未平胡乱敲下的余温碎片。',
+        prompt: '刚从一场荒唐春梦（或半睡半醒间偷偷排解的余韵）里惊醒不到三分钟，抓起纸笔或手机记下潮热发软、贴身衣物发潮的狼狈现场与「待会儿怎么装若无其事」的慌乱懊恼；时刻随机贴合作息（如午睡醒、清早、梅雨夜，绝不千篇一律写凌晨三点）。',
     },
     {
         id: 'unsent_letter',
-        label: '✉️ 抽屉底未寄出私信',
-        badge: '锁在抽屉最底层的废稿信',
-        desc: '深夜独处对着不敢点破的“你”写下的羞耻幻想与身体坦白，写完羞得团起来锁进抽屉底。',
-        prompt: `你现在是角色本人，深夜锁好门后对着心里那个不敢点破的「你」（若原设无伴侣则为春梦假想中的心上人；若有伴侣则直指伴侣），写下一封**永远不敢寄出去、写完立刻锁进抽屉最底层的私密信**（纯娱乐番外读物）。
-- 允许带着羞怯、试探或幽怨直接称呼「你」，坦白那些白天当面打死也不肯承认的身体软肋、偷穿衣袜的小心思与渴望被怎么欺负的滚烫念头。`,
+        label: '✉️ 抽屉底未寄私信',
+        badge: '抽屉底层 · 废稿信笺',
+        desc: '对着不敢点破的「你」写下的羞怯试探与身体坦白，写完自己羞得揉皱塞进抽屉最底层。',
+        prompt: '对着心里那个不敢当面点破的「你」（原设无伴侣则为假想中的心上人；有伴侣则直指伴侣），写一封永远不敢寄出去的私密废稿信，坦白白天死活不肯承认的软肋、偷穿衣袜的小心思与滚烫念头。',
     },
     {
         id: 'secret_checkup',
-        label: '🗂️ 私房身体自检小档案',
+        label: '🗂️ 私密体测手账',
         badge: '个人秘密观察手卡',
-        desc: '背着所有人偷偷记录自己最近内衣勒痕、排卵期敏感度变化与独处失控次数的私密观察手账。',
-        prompt: `你现在是角色本人，背着所有人偷偷在本子上做一页**「个人身体敏感度与失控记录小档案」**（纯娱乐番外读物）。
-- 用我自己的性格口吻（自卑吐槽、严肃记账又破功害臊、或得意点评），分段记录【近期贴身衣袜勒痕与麻烦部位】、【最扛不住的致命死穴实测】与【本月春梦/独处没忍住的丢人次数与检讨】，既像私房小档案又充满活人羞耻感！`,
+        desc: '背着所有人偷偷记录内衣压痕、排卵期敏感变化与本月失控次数的个人小档案。',
+        prompt: '用角色自己的性格口吻做一张「个人敏感度与衣袜体感观察手卡」，简短分段记下【最近勒痕最烦的贴身衣物】、【最扛不住的软肋实测】和【近期没忍住的丢人次数与嘴硬检讨】。',
+    },
+    {
+        id: 'cart_confession',
+        label: '🛍️ 秘密置装清单',
+        badge: '隐秘购物车 · 心理拉锯',
+        desc: '半夜刷到不敢穿出门的细带蕾丝、薄透丝袜或香氛，加购又删掉、最后偷偷下单的心虚备注。',
+        prompt: '记录一次偷偷逛贴身衣袜/香膏清单的心虚纠结（现代写加密购物车与隐蔽包裹备注，古风/奇幻写裁缝铺私订或集市偷藏）：列出 2~3 件平时端庄人设打死不会买的反差物件，边嫌弃「买了肯定没地方穿」边给自己找理由付款。',
+    },
+    {
+        id: 'fitting_room_note',
+        label: '🪞 试衣与雾镜便签',
+        badge: '镜前独处 · 视觉破功',
+        desc: '刚洗完澡起雾的镜子前或狭小试衣间里，无意瞥见自己泛红皮肤、勒痕轮廓与湿透边缝的心惊一瞥。',
+        prompt: '写一段在浴室雾镜前或狭小试衣间里独处的瞬时记录：原本只是想检查衣服合不合身或擦汗，却不小心看清镜里自己泛红的眼尾、紧绷衣袜下的曲线与微妙潮热反应，慌张转开眼却又忍不住偷瞄第二眼。',
+    },
+    {
+        id: 'anon_treehole',
+        label: '🕳️ 匿名树洞小号帖',
+        badge: '匿名马甲 · 深夜求助',
+        desc: '切小号装作「我有一个朋友」发帖求助，字里行间破绽百出，一眼就能看出说的是她自己。',
+        prompt: '用角色切小号/匿名发帖（古风/奇幻则为不署名折子或匿名投递问心签）的口气求助：「替我朋友问一下，平时很正经的人如果因为〇〇就腿软发湿正常吗？」——全程死撑不是自己，却不断漏出本人职业与穿搭细节穿帮。',
+    },
+    {
+        id: 'voice_memo_draft',
+        label: '🎙️ 删掉的语音转字',
+        badge: '未发送录音 · 破碎气音',
+        desc: '本来录好了一段带着微哑喘息或情绪上头的话，听了一遍羞得耳根烧透立刻按掉撤回的转写残稿。',
+        prompt: '写成一段「按住说话录下、回放时羞得当场删除」的语音转文字残稿：包含停顿省略号、吸气声、说了一半急刹车改口的碎句与自己最后慌乱按掉发送键的心虚自白。',
+    },
+    {
+        id: 'thin_wall_record',
+        label: '🚪 险些撞破惊魂记',
+        badge: '隔墙禁声 · 劫后余生',
+        desc: '刚在被窝/屋里动情到一半，门外突然响起脚步或敲门声，死死咬袖憋声逃过一劫的心悸复盘。',
+        prompt: '写一次「差半步就被人撞破失态」的惊魂实录：刚因为贴身刺激或自我排解呼吸发乱、衣袜半乱，外面偏偏传来敲门、脚步或隔壁声响；写透死死捂嘴憋声、心虚胡乱拽平衣摆开门装镇定时的腿软余悸。',
+    },
+    {
+        id: 'laundry_evidence',
+        label: '🫧 毁尸灭迹洗衣单',
+        badge: '洗护日常 · 灭证现场',
+        desc: '蹲在洗手池边做贼一样搓洗沾湿底裤或揉平褶皱丝袜，生怕被室友/旁人看见的憋屈碎念。',
+        prompt: '从「事后偷偷清洗贴身衣物销毁证据」的烟火气视角落笔：蹲在洗漱台或木盆边拿香皂拼命搓掉那小片羞人湿痕，顺带吐槽自己贴身布料湿了干得慢、藏哪里晾才不会被别人瞧见。',
+    },
+    {
+        id: 'tipsy_ramble',
+        label: '🍷 微醺松防碎念',
+        badge: '微醺放空 · 防线滑坡',
+        desc: '小酌几口或彻底累到放空后脸颊发烫，平日里死撑的冷静体面松开两条缝，吐出平时绝不敢讲的实话。',
+        prompt: '写在微醺两杯或疲惫放空后的松弛语境里：平日咬紧的克制和矜持稍微溶开了一点，句式变慢变软，带着一点滚烫鼻音半迷糊地招认平日死活藏着的欲望、敏感处和莫名想被抱紧的念头。',
+    },
+    {
+        id: 'fantasy_script',
+        label: '🎬 脑内妄想草稿',
+        badge: '午夜剧场 · 未然分镜',
+        desc: '趁没人发现偷偷在心里排练的「假如真有那一天」私密分镜草稿，写着写着自己先红透脸喊停。',
+        prompt: '用略带偷感的小说草稿/脑内剧场体写下角色偷偷臆想过的「假如将来某天……」未然情节（严格遵守无伴侣时不编造既有性史！）：写到越界刺激那半拍突然自己羞得打住涂掉或合上本子骂自己没出息。',
+    },
+    {
+        id: 'aftermath_blame',
+        label: '💢 回魂羞恼检讨书',
+        badge: '冷静复盘 · 气急败坏',
+        desc: '快感退潮彻底清醒后的自我清算，一边咬牙写检讨发誓下不为例，一边心虚知道下次照样破功。',
+        prompt: '写成一篇气急败坏又嘴硬的「自我检讨书」（可带 1、2、3 条款）：在彻底冷静下来后羞恼复盘自己怎么这么不经撩、哪处软肋太不争气、发誓往后守住体面，却在最后一条自己都心虚泄了气。',
+    },
+    {
+        id: 'sensory_trigger_log',
+        label: '📌 高危扳机避雷表',
+        badge: '危险预警 · 绝对禁碰',
+        desc: '一本正经整理出来的「一旦被碰到/听到绝对会破功」私房避雷清单，看着像防备指南，实则全是弱点自白。',
+        prompt: '用清单体列出 3~4 条「日常高危避雷项」（如：某类贴身衣袜勒痕、贴耳说话声线、某个光线环境或冷热温差），每条标出危险等级与自己中招后嘴硬撑不住的具体生理破绽。',
+    },
+    {
+        id: 'garment_dress_journal',
+        label: '👗 贴身织物触感志',
+        badge: '法式私记 · 衣物与温度',
+        desc: '借鉴法式私密日记传统，借今天贴身内衣、丝袜、潮气与布料褶皱的变化，侧写内心暗涌的情欲热度。',
+        prompt: '借鉴 Anaïs Nin 等法式私密手记笔触：克制不流俗，专注记录贴身织物（棉布/蕾丝/丝袜/衬衣）一整天从干爽微凉到被体温薄汗烘热潮湿、贴合身体起伏与摩擦留印的细腻感官演变，暗藏滚烫欲望。',
+    },
+    {
+        id: 'pillow_talk_echo',
+        label: '🛏️ 枕边余韵碎记',
+        badge: '退潮软糯 · 卸防坦白',
+        desc: '日系事后ピロートーク风味：风暴停歇后整个人窝在被窝里防备归零，罕见地卸下硬壳流露出软糯依赖。',
+        prompt: '捕捉高潮或激烈心动彻底退潮后的几分钟——浑身发软汗湿、嗓音微哑、窗外静下来；防备暂时归零，用格外柔和坦率的短句记下此刻贪恋暖被、希望被人轻拍哄着安抚或替自己擦净留痕的脆弱私心。',
     },
 ];
 
 export const PLAYFUL_DIARY_INDEX = new Map(PLAYFUL_DIARY_FORMATS.map(d => [d.id, d]));
+
+/**
+ * 根据固定题材 ID 与生成篇数（默认 4 篇）抽取本批私房手账组合
+ */
+export function pickPlayfulDiaryBatch({ pinnedIds = [], count = 4 } = {}) {
+    const safeCount = Math.max(1, Math.min(6, Math.round(Number(count) || 4)));
+    const validPinned = [];
+    const seen = new Set();
+    if (Array.isArray(pinnedIds)) {
+        for (const id of pinnedIds) {
+            if (PLAYFUL_DIARY_INDEX.has(id) && !seen.has(id)) {
+                seen.add(id);
+                validPinned.push(PLAYFUL_DIARY_INDEX.get(id));
+                if (validPinned.length >= safeCount) break;
+            }
+        }
+    }
+
+    const pool = PLAYFUL_DIARY_FORMATS.filter(f => !seen.has(f.id));
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    const picked = validPinned.map(fmt => ({ ...fmt, isPinned: true }));
+    while (picked.length < safeCount && pool.length > 0) {
+        picked.push({ ...pool.shift(), isPinned: false });
+    }
+    return picked;
+}
 
 /**
  * 4 套「直白器官与情色语域锁」（提炼自酒馆写卡工程 adult-events §7）：
@@ -453,38 +565,49 @@ export function generateLocalFallbackXray(charName = '她') {
 }
 
 /**
- * 构建纯娱乐向「📖 私房手账 / 偷看日记」AI 生成消息（与世界书彻底物理隔离，仅供阅览欣赏）
+ * 构建纯娱乐向「📖 私房手账 / 批量随机小剧场」AI 生成消息（默认一次随机生成 4 篇，与世界书彻底物理隔离）
  */
-export function buildPlayfulDiaryMessages({
+export function buildPlayfulDiaryBatchMessages({
     subjectName = '角色',
     entryBaseText = '',
     resultMarkdown = '',
-    diaryFormatId = 'denial_diary',
+    pickedFormats = [],
     wardrobeRoll = null,
+    fetishTags = [],
+    fetishPromptBlock = '',
     hasExplicitPartner = false,
     stylePromptBlock = '',
     allowArchaic = false,
 }) {
-    const fmt = PLAYFUL_DIARY_INDEX.get(diaryFormatId) || PLAYFUL_DIARY_FORMATS[0];
+    const list = Array.isArray(pickedFormats) && pickedFormats.length > 0
+        ? pickedFormats
+        : pickPlayfulDiaryBatch({ count: 4 });
     const partnerRule = hasExplicitPartner
         ? '可自然呼应原设写明的真实伴侣，绝不编造第三人。'
-        : '原设尚未写明伴侣：严禁编造既有性史！所有羞耻反应均来自贴身衣袜勒痕、独处自我试探、春梦惊醒或对未来心上人的假想。';
+        : '原设尚未写明伴侣：严禁编造既有性史或凭空冒出「他/她」！所有羞耻反应均来自贴身衣袜勒痕、独处自我试探、春梦惊醒或「假如将来……」的未然假想。';
     const eraRule = allowArchaic
         ? '可带适度古典私房手记韵味，保持鲜活白话可读性。'
         : '必须使用干净自然的当代日常口语，严禁冒出小衣、亵裤、榻上、花唇等古风词！';
     const wardrobeHint = wardrobeRoll?.lingerie
-        ? `今日贴身小细节参考：${wardrobeRoll.lingerie.tag} / ${wardrobeRoll.hosiery.tag} / ${wardrobeRoll.scent.tag}`
+        ? `今日贴身小细节参考（不必每篇硬塞，挑自然处融入）：${wardrobeRoll.lingerie.tag} / ${wardrobeRoll.hosiery.tag} / ${wardrobeRoll.scent.tag}`
         : '';
+    const formatListText = list.map((fmt, idx) => (
+        `${idx + 1}. id="${fmt.id}"（${fmt.label}）\n   要求：${fmt.prompt}`
+    )).join('\n');
 
     return [
         {
             role: 'system',
             content: [
-                fmt.prompt,
+                '你现在是角色本人，正在生成一组**纯娱乐番外读物（「私房手账 / 偷看小剧场」合集，绝对不写入酒馆世界书）**。',
+                `本次请**一次性连续写完 ${list.length} 篇风格迥异、时刻完全不同的私房小剧场**，每篇必须贴合角色的真实脾气（自卑嫌弃、保守嘴硬、骄傲护短或直球坦荡），吸收英/日/韩/法高口碑成年人向创作质感（克制五感细节、贴身织物温差、气音停顿、焦らし拉扯与退潮余韵）。`,
+                '【时刻多样化铁律】：每篇各自挑选一个自然贴合角色日常作息与时代背景的具体时刻/场景（如：午休惊醒、周二加班后雨夜、洗完澡雾镜前、周末整理衣柜、刚收快递拆包等），**严禁全部扎堆在凌晨三点，更禁止千篇一律写“03:17”！**',
                 stylePromptBlock,
+                fetishPromptBlock,
                 partnerRule,
                 eraRule,
-                '篇幅 280~450 字，直接输出这篇私房手账/日记正文（可用简短日期/时间小标题开头，不要代码块围栏，不要解释说明，严禁“不是…而是…”等 AI 八股套话）。',
+                '严禁“不是…而是…”等 AI 八股套话；不要代码块围栏，不要解释说明。',
+                `【严格分隔输出格式（每篇 150~250 字，必须用以下标签包裹每篇）】：\n<<<DIARY_ITEM id="填入对应id" title="角色自拟的鲜活小标题" time="贴合作息的随机时刻/日期">>>\n正文内容\n<<<END_DIARY_ITEM>>>`,
             ].filter(Boolean).join('\n\n'),
         },
         {
@@ -492,12 +615,84 @@ export function buildPlayfulDiaryMessages({
             content: [
                 `角色：${subjectName}`,
                 wardrobeHint,
-                `原设定基准：\n${String(entryBaseText || '').slice(0, 1600)}`,
-                resultMarkdown ? `准确自述设定参考：\n${String(resultMarkdown).slice(0, 1600)}` : '',
-                `请以「${subjectName}」本人的口吻写下这页【${fmt.label}】：`,
+                Array.isArray(fetishTags) && fetishTags.length > 0 ? `偏爱风味标签数：${fetishTags.length}` : '',
+                `原设定基准：\n${String(entryBaseText || '').slice(0, 1400)}`,
+                resultMarkdown ? `准确自述设定参考：\n${String(resultMarkdown).slice(0, 1400)}` : '',
+                `请按顺序一次性输出以下 ${list.length} 篇私房手账：\n${formatListText}`,
             ].filter(Boolean).join('\n\n'),
         },
     ];
+}
+
+/**
+ * 流式/终态解析批量手账输出为结构化卡片数组
+ */
+export function parsePlayfulDiaryBatchOutput(rawText = '', pickedFormats = []) {
+    const text = String(rawText ?? '').replace(/\r\n/g, '\n');
+    if (!text.trim()) return [];
+
+    const pickedById = new Map((pickedFormats || []).map(f => [f.id, f]));
+    const items = [];
+    const blockRe = /<<<DIARY_ITEM\s+([^>]*?)>>>\s*([\s\S]*?)(?:<<<END_DIARY_ITEM>>>|$)/g;
+    let match;
+    while ((match = blockRe.exec(text)) !== null) {
+        const attrRaw = match[1] || '';
+        const bodyRaw = match[2] || '';
+        const isClosed = match[0].includes('<<<END_DIARY_ITEM>>>');
+        const idMatch = attrRaw.match(/id="([^"]*)"/);
+        const titleMatch = attrRaw.match(/title="([^"]*)"/);
+        const timeMatch = attrRaw.match(/time="([^"]*)"/);
+        const fmtId = (idMatch?.[1] || '').trim();
+        const fmtMeta = pickedById.get(fmtId)
+            || PLAYFUL_DIARY_INDEX.get(fmtId)
+            || pickedFormats?.[items.length]
+            || PLAYFUL_DIARY_FORMATS[items.length % PLAYFUL_DIARY_FORMATS.length];
+
+        items.push({
+            formatId: fmtMeta.id,
+            label: fmtMeta.label,
+            badge: fmtMeta.badge,
+            isPinned: Boolean(pickedById.get(fmtMeta.id)?.isPinned),
+            title: (titleMatch?.[1] || '').trim() || fmtMeta.label.replace(/^[^\s]+\s*/, ''),
+            timeTag: (timeMatch?.[1] || '').trim(),
+            body: bodyRaw.replace(/<<<END_DIARY_ITEM>>>[\s\S]*$/, '').trim(),
+            streaming: !isClosed,
+        });
+    }
+
+    if (items.length > 0) return items;
+
+    // 兼容回退：如果模型没有按 <<<DIARY_ITEM>>> 输出，则按 ### 标题或整段兜底呈现
+    const sections = text.split(/\n(?=###\s+)/).map(s => s.trim()).filter(Boolean);
+    if (sections.length > 1) {
+        return sections.map((sec, idx) => {
+            const fmtMeta = pickedFormats?.[idx] || PLAYFUL_DIARY_FORMATS[idx % PLAYFUL_DIARY_FORMATS.length];
+            const firstLine = sec.split('\n')[0].replace(/^###\s+/, '').trim();
+            const rest = sec.split('\n').slice(1).join('\n').trim();
+            return {
+                formatId: fmtMeta.id,
+                label: fmtMeta.label,
+                badge: fmtMeta.badge,
+                isPinned: Boolean(fmtMeta.isPinned),
+                title: firstLine || fmtMeta.label.replace(/^[^\s]+\s*/, ''),
+                timeTag: '',
+                body: rest || sec,
+                streaming: false,
+            };
+        });
+    }
+
+    const fallbackFmt = pickedFormats?.[0] || PLAYFUL_DIARY_FORMATS[0];
+    return [{
+        formatId: fallbackFmt.id,
+        label: fallbackFmt.label,
+        badge: fallbackFmt.badge,
+        isPinned: Boolean(fallbackFmt.isPinned),
+        title: fallbackFmt.label.replace(/^[^\s]+\s*/, ''),
+        timeTag: '',
+        body: text.trim(),
+        streaming: false,
+    }];
 }
 
 function escapeDiaryHtml(str) {
@@ -509,63 +704,120 @@ function escapeDiaryHtml(str) {
 }
 
 /**
- * 渲染纯娱乐向「📖 私房手账（仅供玩家阅览 · 绝不写入世界书）」面板 HTML
+ * 渲染纯娱乐向「📖 私房手账（16种花样池 · 批量随机生成 · 仅供阅览绝不写入世界书）」面板 HTML
  */
 export function renderPlayfulDiaryPanelHtml({
     subjectName = '她',
-    diaryFormatId = 'denial_diary',
-    diaryText = '',
+    diaryCount = 4,
+    pinnedFormatIds = [],
+    diaryItems = [],
     diaryBusy = false,
-    bodyHtml = '',
+    renderMarkdownFn = s => escapeDiaryHtml(s).replace(/\n/g, '<br>'),
 }) {
-    const activeFmt = PLAYFUL_DIARY_INDEX.get(diaryFormatId) || PLAYFUL_DIARY_FORMATS[0];
-    const pills = PLAYFUL_DIARY_FORMATS.map(f => {
-        const active = f.id === activeFmt.id;
+    const safeCount = Math.max(1, Math.min(6, Math.round(Number(diaryCount) || 4)));
+    const pinSet = new Set((pinnedFormatIds || []).filter(id => PLAYFUL_DIARY_INDEX.has(id)));
+    const pinCount = Math.min(pinSet.size, safeCount);
+    const randomCount = Math.max(0, safeCount - pinCount);
+
+    const countPills = DIARY_COUNT_OPTIONS.map(n => `
+        <button
+            type="button"
+            class="nsfw-diary-count-btn ${n === safeCount ? 'is-active' : ''}"
+            data-diary-count="${n}"
+            aria-pressed="${n === safeCount}"
+        >${n} 篇</button>`).join('');
+
+    const pinChips = PLAYFUL_DIARY_FORMATS.map(f => {
+        const pinned = pinSet.has(f.id);
         return `
         <button
             type="button"
-            class="nsfw-will-pill ${active ? 'is-active' : ''}"
-            data-diary-format="${escapeDiaryHtml(f.id)}"
-            aria-pressed="${active}"
+            class="nsfw-diary-pin-chip ${pinned ? 'is-pinned' : ''}"
+            data-diary-pin="${escapeDiaryHtml(f.id)}"
+            aria-pressed="${pinned}"
             title="${escapeDiaryHtml(f.desc)}"
-        >${escapeDiaryHtml(f.label)}</button>`;
+        >${pinned ? '📌 ' : ''}${escapeDiaryHtml(f.label)}</button>`;
     }).join('');
 
-    const hasContent = Boolean(String(diaryText || '').trim());
+    const ctaLabel = diaryBusy
+        ? `✍️ 正在偷写 ${safeCount} 篇私房手账…`
+        : pinCount > 0 && randomCount > 0
+            ? `🎲 一键生成 ${safeCount} 篇（固定 ${pinCount} + 随机 ${randomCount}）`
+            : pinCount === safeCount
+                ? `📌 一键生成已固定的 ${safeCount} 篇手账`
+                : `🎲 一键随机偷看 ${safeCount} 篇手账`;
+
+    const summaryText = pinCount > 0
+        ? `📌 已固定 ${pinCount} 项（生成时其余 ${randomCount} 篇从剩余花样池随机抽）`
+        : `📌 固定心仪题材：当前全随机（共 ${PLAYFUL_DIARY_FORMATS.length} 种花样）`;
+
+    const hasItems = Array.isArray(diaryItems) && diaryItems.length > 0;
+    const cardsHtml = hasItems
+        ? diaryItems.map((item, idx) => `
+        <article class="nsfw-diary-paper ${item.streaming ? 'is-streaming' : ''}">
+            <header class="nsfw-diary-paper-head">
+                <div class="nsfw-diary-card-meta">
+                    <span class="nsfw-diary-badge">${escapeDiaryHtml(item.label || item.badge || '私房手账')}</span>
+                    <span class="nsfw-diary-mode-tag ${item.isPinned ? 'is-pinned' : ''}">${item.isPinned ? '📌 固定' : '🎲 随机'}</span>
+                    ${item.timeTag ? `<span class="nsfw-diary-time-tag">${escapeDiaryHtml(item.timeTag)}</span>` : ''}
+                </div>
+                <button type="button" class="nsfw-text-btn" data-action="copy-single-diary" data-diary-idx="${idx}">复制本篇</button>
+            </header>
+            ${item.title ? `<h4 class="nsfw-diary-title">${escapeDiaryHtml(item.title)}</h4>` : ''}
+            <div class="nsfw-diary-paper-body oui-prose">
+                ${item.body ? renderMarkdownFn(item.body) : '<span class="oui-muted">正在落笔……</span>'}
+            </div>
+        </article>`).join('')
+        : `
+        <article class="nsfw-diary-paper is-empty">
+            <header class="nsfw-diary-paper-head">
+                <span class="nsfw-diary-badge">16 种花样池 · 不固定刻板时间</span>
+                <span class="nsfw-diary-owner">${escapeDiaryHtml(subjectName)} · 私藏勿看</span>
+            </header>
+            <div class="nsfw-diary-paper-body oui-prose">
+                <p class="oui-muted">不用自己一篇篇挑！直接点上方按钮，一次随机抽写 <strong>${safeCount} 篇</strong>风格完全不同的「${escapeDiaryHtml(subjectName)}」私房小剧场（含嘴硬涂改日记、匿名小号求助帖、秘密购物车、试衣雾镜便签、毁尸灭迹洗衣单、法式贴身织物志、枕边余韵碎记等 16 种）。想必看某几个题材，展开「固定心仪题材」点一下即可钉住。</p>
+            </div>
+        </article>`;
 
     return `
     <div class="nsfw-diary-shell">
         <div class="nsfw-diary-isolation-note">
-            <span>🔒 <strong>纯娱乐番外读物 · 不会写入世界书</strong> —— 世界书主条目保持干净准确；嘴硬划掉真话、凌晨春梦备忘等小剧场收纳在此仅供偷看把玩。</span>
+            <span>🔒 <strong>纯娱乐番外读物 · 不会写入世界书</strong> —— 世界书主条目保持全场景准确；下面 16 种私房小剧场仅供偷看把玩或存为本地纪念。</span>
         </div>
 
         <div class="nsfw-diary-controls">
-            <div class="nsfw-will-wrap" role="group" aria-label="选择私房手账娱乐体裁">
-                ${pills}
+            <div class="nsfw-diary-count-row">
+                <span class="nsfw-sensory-label">每次生成：</span>
+                <div class="nsfw-diary-count-pills" role="group" aria-label="每次生成手账篇数">
+                    ${countPills}
+                </div>
             </div>
-            <div class="nsfw-help-note">${escapeDiaryHtml(activeFmt.desc)}</div>
+
             <div class="nsfw-gacha-banner-btns">
                 <button type="button" class="nsfw-btn nsfw-btn-primary nsfw-btn-compact" data-action="generate-playful-diary" ${diaryBusy ? 'disabled' : ''}>
-                    ${diaryBusy ? '✍️ 正在偷写私房手账…' : `✨ 偷看一页「${escapeDiaryHtml(subjectName)}」的${escapeDiaryHtml(activeFmt.label.replace(/^[^\s]+\s*/, ''))}`}
+                    ${escapeDiaryHtml(ctaLabel)}
                 </button>
-                ${hasContent ? `
-                <button type="button" class="nsfw-chip-btn" data-action="copy-playful-diary">📋 复制手账</button>
-                <button type="button" class="nsfw-chip-btn is-blush" data-action="download-playful-diary">💾 存为本地纪念 (.md)</button>
+                ${hasItems ? `
+                <button type="button" class="nsfw-chip-btn" data-action="copy-playful-diary">📋 复制全部</button>
+                <button type="button" class="nsfw-chip-btn is-blush" data-action="download-playful-diary">💾 导出合集 (.md)</button>
                 ` : ''}
             </div>
+
+            <details class="nsfw-diary-pool-details">
+                <summary class="nsfw-diary-pool-summary">
+                    <span>${escapeDiaryHtml(summaryText)}</span>
+                    ${pinCount > 0 ? `<button type="button" class="nsfw-text-btn" data-action="clear-diary-pins">清空固定</button>` : ''}
+                </summary>
+                <div class="nsfw-diary-pin-grid" role="group" aria-label="固定私房手账题材">
+                    ${pinChips}
+                </div>
+            </details>
         </div>
 
-        <article class="nsfw-diary-paper">
-            <header class="nsfw-diary-paper-head">
-                <span class="nsfw-diary-badge">${escapeDiaryHtml(activeFmt.badge)}</span>
-                <span class="nsfw-diary-owner">${escapeDiaryHtml(subjectName)} · 私藏勿看</span>
-            </header>
-            <div class="nsfw-diary-paper-body oui-prose">
-                ${hasContent
-                    ? bodyHtml
-                    : `<p class="oui-muted">点上方按钮，让「${escapeDiaryHtml(subjectName)}」背着人偷偷写下一页带个人小脾气的私房日记或秘密自检手卡吧（仅供娱乐阅读，绝不污染你的世界书条目）。</p>`}
-            </div>
-        </article>
+        <div class="nsfw-diary-stack">
+            ${cardsHtml}
+        </div>
     </div>`;
 }
+
 

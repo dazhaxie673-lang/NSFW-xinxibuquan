@@ -1,7 +1,7 @@
-/** 扩展常量与默认配置 (v3.2.0)。 */
+/** 扩展常量与默认配置 (v3.3.0)。 */
 
 export const EXT_ID = 'nsfw-lore-gen';
-export const EXT_VERSION = '3.2.0';
+export const EXT_VERSION = '3.3.0';
 export const STORE_NS = 'nsfw-lore-gen';
 export const CONFIG_KEY = 'config';
 export const SECRET_KEY = 'apiKey';
@@ -126,12 +126,15 @@ export const DEFAULT_CONFIG = {
     proseStyleId: 'modern_daily',
     customProseStyle: '',
     importedStyles: [],
-    /** v3.2 娱乐私房手账体裁（仅用于独立娱乐阅览面板，绝不混入世界书）：'denial_diary' | 'insomnia_memo' | 'unsent_letter' | 'secret_checkup' */
-    diaryFormat: 'denial_diary',
+    /** v3.3 娱乐私房手账：一次随机生成篇数（默认 4）与固定题材列表（绝不混入世界书） */
+    diaryCount: 4,
+    diaryPinnedFormats: [],
     /** v3.0 直白器官语域锁：'natural_colloquial' | 'jp_acg_eroge' | 'raw_vulgar' | 'clinical_cold' */
     organRegister: 'natural_colloquial',
-    /** 勾选的 AIRP 感官特写开关 ID 列表 */
+    /** 勾选的全球感官与笔法加料 ID 列表 */
     sensoryTags: [],
+    /** v3.3 勾选的成年向性癖与情欲偏好 ID 列表（12 常规 + 12 非常规全球反差） */
+    fetishTags: [],
     /** v3.0 身体部位点选视图：'pills' (分组胶囊) | 'bodymap' (正反双面交互式人体热区图) */
     partViewMode: 'pills',
     /** v3.0 各部位敏感度梯度字典：{ [moduleId]: 'normal' | 'fatal' | 'denial' | 'taboo' } */
@@ -148,8 +151,8 @@ export const DEFAULT_CONFIG = {
     useChatMemory: false,
     /** v3.0 同书暗中对比参照角色条目 UID（null 表示不启用） */
     contrastUid: null,
-    /** v3.1 意愿表里四态：'heart_near_shy' | 'true_aligned' | 'body_hot_mind_aloof' | 'forbearing_yield' */
-    willpowerState: 'heart_near_shy',
+    /** v3.3 表里心理张力（默认 'auto' 随人设自由发挥，不强迫玩家硬选） */
+    willpowerState: 'auto',
     /** v3.1 生成自述时是否自动融合当前摇出的贴身衣橱/鞋袜叠穿/香氛微时态盲盒 */
     useWardrobeGachaInGen: false,
     useHostApi: false,

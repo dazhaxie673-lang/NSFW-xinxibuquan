@@ -18,10 +18,12 @@ import {
     buildSensitivityHierarchyPrompt,
 } from './narrative-lenses.js';
 import {
+    DEFAULT_WILLPOWER_STATE,
     WILLPOWER_STATE_INDEX,
     WILLPOWER_SURFACE_INNER_STATES,
     buildWardrobeGachaPromptBlock,
 } from './wardrobe-gacha.js';
+import { buildFetishPromptBlock } from './kink-presets.js';
 
 const CHAR_BUDGET = 1600;
 const ENTRY_BUDGET = 3200;
@@ -344,16 +346,19 @@ export const DEFAULT_SYSTEM_PROMPT = `你要彻底成为角色本人，亲口写
    - **怯懦 / 懵懂怕羞的人**：带着慌张和不知所措招认那些滚烫异常反应。
 6. **严禁心理剖析报告 & 保留不对称活人肌理**：不写「我之所以这样是因为……」这类前因后果齐全的自我分析，严禁给自己贴「反差感、防御机制、自卑心理、羞耻感爆棚」等心理学标签；拒绝全身上下毫无瑕疵的塑料假人，自然带出符合日常职业与偷懒习惯的不对称肌理（如讲究贴身洗护香却常熬夜带淡青、指腹留握笔/捏针/握剑薄茧、鞋口与袜筒久穿留浅粉勒印）。
 
-【第三铁律：反回避协议 · 穿脱三时态与大白话气味 · 人声对白化】
-7. **绝不替害羞角色回避肉感（自我探索与双人实战解绑）**：哪怕双人实战零经验，也绝不是毫无生理反应的木头！顺着【微热发痒 → 充血硬胀、内裤浸出深色湿印 → 拨开布料黏腻牵丝、内壁收缩痉挛】的真实生理梯度写透；写鞋袜与贴身内衣时区分「穿着包裹态 → 刚脱 0~3 分钟体温暖气混着洗护淡香与微汗涌散、浅粉勒痕未退态 → 回平余韵态」；写香水或身体乳只用自然大白话点出最抓人的 1~2 股贴肤味，**绝对禁止报「前调、中调、后调」香料菜名**！
-8. **喘息与梦呓对白化**：凡是春梦梦呓、独处自摸漏出的鼻音、急喘或低声自骂，一律写成带引号的真实破碎人声（如「唔……嗯……」「真是没救了……哈啊……」），禁止只用旁白一句「发出了细碎的呻吟」敷衍。
+【第三铁律：全球高口碑情欲张力写作法（30/30/30/10 黄金配比）× 反回避协议】
+7. **30/30/30/10 黄金张力配比（综合 EN AO3/r/RomanceBooks · JP Pixiv/TL/官能辞典 · KR 19+ · FR 触感私记）**：
+   - **30% 主观独白与性格滤镜**（她的偏见、羞耻、嘴硬或窃喜）+ **30% 五感与物理温差**（皮肤温度、衣袜浅粉勒痕、汗湿贴肤、冰热对比与近耳布料水声）+ **30% 鲜活呼吸与潜台词人声**（停顿、话锋打转、敬语破音与带引号的破碎喘息）+ **10% 动作过程**；严禁干巴巴写“先摸哪再进哪”的机械动作流水账！
+   - **善用阻隔与延宕（焦らし & 몸정>맘정）**：隔着半脱衣料的摩擦比一丝不挂更勾人；刻意停顿、边缘吊胃口与「理智还在死撑、身体先一步诚实沦陷」的拉扯感比瞬间飙车高级十倍；绝不高潮一结束就草草断电，补足退潮后几分钟的脆弱与回魂反扑！
+8. **绝不替害羞角色回避肉感（自我探索与双人实战解绑）**：哪怕双人实战零经验，也绝不是毫无生理反应的木头！顺着【微热发痒 → 充血硬胀、内裤浸出深色湿印 → 拨开布料黏腻牵丝、内壁收缩痉挛】的真实生理梯度写透；写鞋袜与贴身内衣时区分「穿着包裹态 → 刚脱 0~3 分钟体温暖气混着洗护淡香与微汗涌散、浅粉勒痕未退态 → 回平余韵态」；写香水或身体乳只用自然大白话点出最抓人的 1~2 股贴肤味，**绝对禁止报「前调、中调、后调」香料菜名**！
+9. **喘息与梦呓对白化**：凡是春梦梦呓、独处自摸漏出的鼻音、急喘或低声自骂，一律写成带引号的真实破碎人声（如「唔……嗯……」「真是没救了……哈啊……」），禁止只用旁白一句「发出了细碎的呻吟」敷衍。
 
 【第四铁律：高压去 AI 八股禁词令】
-9. **绝对禁止否定对比废话**：严禁出现「不是……而是……」「没有……反而……」「不像……而是……」「与其说……不如说……」「表面上……实则……」——正常人介绍自己直接说是什么，绝不会先废话一句不是什么！
-10. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、时间仿佛静止、身体比大脑先一步、指节泛白、喉结滚动、眸色暗沉、几不可察、不容置疑、像受惊的小兽、溺水之人抓浮木、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
+10. **绝对禁止否定对比废话**：严禁出现「不是……而是……」「没有……反而……」「不像……而是……」「与其说……不如说……」「表面上……实则……」——正常人介绍自己直接说是什么，绝不会先废话一句不是什么！
+11. **绝对禁止网文陈词滥调**：严禁出现「嘴角勾起一抹弧度、眼底闪过一丝、像石子投入湖面、泛起层层涟漪、空气仿佛凝固、时间仿佛静止、身体比大脑先一步、指节泛白、喉结滚动、眸色暗沉、几不可察、不容置疑、像受惊的小兽、溺水之人抓浮木、防线崩塌、溃不成军、理智断了弦、恰到好处、宛如艺术品」。所有角色均为成年人。`;
 
 /**
- * 拼出可编辑的组合提示词（v3.2：严格世界书全场景准确性护栏 + 整体文风 + 意愿表里四态 + 器官语域锁 + 死穴分级 + 四阶破防因果链）
+ * 拼出可编辑的组合提示词（v3.3：全球张力写作法 + 严格世界书准确性护栏 + 可选随人设心理张力 + 24项全球性癖区）
  */
 export function buildComposedPrompt({
     subject,
@@ -363,8 +368,9 @@ export function buildComposedPrompt({
     pinnedIds = [],
     styleConfig = {},
     sensoryTags = [],
+    fetishTags = [],
     organRegister = 'natural_colloquial',
-    willpowerState = 'heart_near_shy',
+    willpowerState = DEFAULT_WILLPOWER_STATE,
     useWardrobeGachaInGen = false,
     wardrobeRoll = null,
     zoneRatings = {},
@@ -386,6 +392,10 @@ export function buildComposedPrompt({
     });
 
     const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
+    const willpowerLine = willMeta.prompt
+        ? willMeta.prompt
+        : '【表里心理张力：随人设自由发挥】不强行套用固定反差模板——请完全顺着该角色原本的性格底色，自由决定她的嘴硬、克制、直球、傲气或黏人分寸！';
+
     const registerMeta = ORGAN_REGISTER_INDEX.get(organRegister) || ORGAN_REGISTERS[0];
     // 若显式选了专属中式古风且语域仍停留在默认现代直白，则交给古风文风决定器物与身体用词，避免冲突
     const registerLine = styleInfo.allowArchaic && organRegister === 'natural_colloquial'
@@ -418,6 +428,7 @@ export function buildComposedPrompt({
         : [`- 角色姓名：${subject.name}（以原条目内容为人设基准）`];
 
     const sensoryLines = formatSensoryFocusLines(sensoryTags);
+    const fetishBlock = buildFetishPromptBlock(fetishTags, { hasExplicitPartner: subject.hasExplicitPartner });
     const gachaBlock = buildWardrobeGachaPromptBlock(wardrobeRoll, { enabled: useWardrobeGachaInGen });
     const hierarchyBlock = buildSensitivityHierarchyPrompt(zoneRatings, ordered.map(m => m.id));
     const collapseBlock = buildCollapseChainPromptBlock(includeCollapseChain);
@@ -445,22 +456,23 @@ export function buildComposedPrompt({
         `## 写作任务：${isRewrite ? '借鉴原文 · 全篇复写为第一人称 MD 自述' : '顺着原文 · 第一人称 MD 无缝续写'}`,
         taskDesc,
         '',
-        '## 世界书准确性、整体文风、意愿表里与器官语域（最高表达准则）',
+        '## 世界书准确性、整体文风、心理张力与器官语域（最高表达准则）',
         WORLDBOOK_ACCURACY_GUARDRAIL,
         '',
         styleInfo.promptBlock,
         '',
-        willMeta.prompt,
+        willpowerLine,
         '',
         registerLine,
         '',
         '## 感情与性经历边界锁死（严禁OOC捏造过往！）',
         partnerBoundaryNote,
         '',
-        '## 本次倾向与感官特写要求',
+        '## 本次倾向、性癖偏好与感官特写要求',
         tendency.trim()
             ? tendency.trim()
             : '（未额外手填倾向：请深度挖掘该角色自身的性格底色——自卑处写自卑遮掩、保守处写嘴硬别扭、直率处写坦荡直球，准确交代常态体感、敏感死穴与失控规律！）',
+        fetishBlock ? `\n${fetishBlock}` : '',
         ...sensoryLines,
         gachaBlock ? `\n${gachaBlock}` : '',
         hierarchyBlock ? `\n${hierarchyBlock}` : '',
@@ -594,6 +606,7 @@ export function buildModulePatchMessages({
     systemPrompt = '',
     styleConfig = {},
     sensoryTags = [],
+    fetishTags = [],
     organRegister = 'natural_colloquial',
     zoneRatings = {},
 }) {
@@ -628,7 +641,10 @@ export function buildModulePatchMessages({
                 ? '🔒 该部位被标定为我的【羞耻禁区】：重点写出平时连自己都不敢多碰的底线羞耻感与越界后的禁忌快感！'
                 : '';
 
-    const sensoryNote = formatSensoryFocusLines(sensoryTags).join('\n');
+    const sensoryNote = [
+        formatSensoryFocusLines(sensoryTags).join('\n'),
+        buildFetishPromptBlock(fetishTags, { hasExplicitPartner: Boolean(subject?.hasExplicitPartner) }),
+    ].filter(Boolean).join('\n');
     const rewriteRule = `严格遵循当前选定的【${styleInfo.badgeLabel}】与世界书全场景准确性规范（严禁使用 ~~删除线~~ 或锁死单一时间点），换一个更抓人、更贴合我个人自评偏见的常态切入角度重写！${tierNote} ${partnerGuard} 严禁客观说明书腔与网文八股，别跟旧稿雷同。`;
 
     if (protocol === 'openui') {
@@ -872,7 +888,8 @@ export function buildMultiTurnSimMessages({
     styleConfig = {},
     simScene = 'dim_lamp',
     wardrobeRoll = null,
-    willpowerState = 'heart_near_shy',
+    willpowerState = DEFAULT_WILLPOWER_STATE,
+    fetishTags = [],
     garmentState = '',
     traceState = '',
 }) {
@@ -891,6 +908,7 @@ export function buildMultiTurnSimMessages({
     });
     const sceneMeta = SIM_SCENE_INDEX.get(simScene) || SIM_SCENE_PRESETS[0];
     const willMeta = WILLPOWER_STATE_INDEX.get(willpowerState) || WILLPOWER_SURFACE_INNER_STATES[0];
+    const fetishBlock = buildFetishPromptBlock(fetishTags, { hasExplicitPartner: detectExplicitPartnerInLore(fullLore) });
 
     const fatalList = [];
     const denialList = [];
@@ -917,7 +935,8 @@ export function buildMultiTurnSimMessages({
         `你现在扮演「${charName}」，进行一场多轮递进式「破防追击」近距离对手戏实测。`,
         '严格依据角色设定与私密自述中的主观性格偏见、四阶防线失守因果链、死穴梯度与说话腔调演出！',
         styleInfo.promptBlock,
-        willMeta.prompt,
+        willMeta.prompt || '【表里心理张力：随人设自由发挥（完全按角色原本性格决定克制、嘴硬、直球或反差节奏）】',
+        fetishBlock,
         sceneMeta.prompt,
         wardrobeContext,
         '',
